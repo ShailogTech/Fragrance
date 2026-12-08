@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Flame, ShoppingCart, Heart, Star, Search, Menu, X, Minus, Plus,
-  MapPin, Phone, Mail, ChevronRight, Truck, Shield, Award,
+  Phone, Mail, ChevronRight, Truck, Shield, Award,
   Sparkles, Lamp, Flower2, Sun, Eye, Share2, Check, ArrowUp,
   Gem, FlameKindling, CircleDot, User, BookOpen, ChevronDown
 } from 'lucide-react'
@@ -27,6 +27,7 @@ import { addOrder } from '@/lib/orders'
 import { fetchWishlist, toggleWishlist as toggleWishlistBackend, type WishEntry } from '@/lib/wishlist'
 import { ensureAdminSeed, getSession, logout as authLogout, subscribeAuth, type Session } from '@/lib/auth'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
+import SiteFooter from '@/components/ShriNudgeFooter'
 import { LogOut, LogIn } from 'lucide-react'
 
 // ====== TYPES ======
@@ -349,7 +350,6 @@ export default function Home() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
-  const [email, setEmail] = useState('')
   // Catalog comes from the admin panel only (shri:admin:products localStorage).
   // Empty on SSR + first render so hydration matches; populated after mount.
   const [products, setProducts] = useState<Product[]>([])
@@ -485,14 +485,6 @@ export default function Home() {
   })
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
-
-  const handleNewsletterSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (email) {
-      toast({ title: 'Subscribed!', description: 'You will receive sacred fragrance updates and offers.' })
-      setEmail('')
-    }
-  }
 
   return (
     <div className="min-h-screen bg-temple-cream">
@@ -1134,129 +1126,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ====== NEWSLETTER ====== */}
-        <section id="contact" className="relative py-16 sm:py-20 deep-maroon-gradient overflow-hidden">
-          {/* Kolam overlay */}
-          <div className="absolute inset-0 opacity-[0.04]">
-            <KolamPattern className="absolute top-5 right-5 w-[300px] h-[300px]" />
-          </div>
-
-          {/* Temple bell decorations */}
-          <div className="absolute top-10 left-10 hidden md:block opacity-20">
-            <TempleBell className="w-8 h-14" />
-          </div>
-          <div className="absolute top-10 right-10 hidden md:block opacity-20">
-            <TempleBell className="w-8 h-14" />
-          </div>
-
-          <div className="relative max-w-2xl mx-auto px-4 sm:px-6 text-center">
-            <div className="reveal-up">
-              <div className="animate-diya mx-auto mb-5">
-                <DiyaFlame size={40} />
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
-                Stay Blessed with Sacred Updates
-              </h2>
-              <p className="text-sm text-white/55 mb-8">
-                Subscribe to receive exclusive offers, new fragrance launches, and sacred festival reminders.
-              </p>
-              <form onSubmit={handleNewsletterSubmit} className="flex gap-3 max-w-md mx-auto">
-                <Input
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 bg-white/10 border-temple-gold/25 text-white placeholder:text-white/40 focus:border-temple-gold/50"
-                  type="email"
-                />
-                <Button type="submit"
-                  className="saffron-gradient text-white hover:brightness-110 px-6 h-11 font-semibold text-sm transition-all shadow-lg shadow-temple-saffron/25">
-                  Subscribe
-                </Button>
-              </form>
-            </div>
-          </div>
-        </section>
-
-        {/* ====== FOOTER ====== */}
-        <footer className="bg-temple-maroon pt-14 pb-6 relative overflow-hidden">
-          {/* Decorative top border */}
-          <div className="absolute top-0 left-0 right-0 h-1 gold-gradient-h" />
-
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
-              {/* Brand */}
-              <div className="col-span-2 md:col-span-1">
-                <div className="flex items-center gap-2 mb-4">
-                  <img src="/images/logo.png" alt="Logo" width={36} height={36} className="rounded-full" />
-                  <div>
-                    <h3 className="font-bold text-white text-sm tracking-wider">SHRI FRAGRANCE</h3>
-                    <p className="text-[9px] text-temple-amber/60 tracking-wider">SACRED TEMPLE AGARBATHI</p>
-                  </div>
-                </div>
-                <p className="text-xs text-white/40 leading-relaxed max-w-[220px]">
-                  Handcrafted with devotion, blessed in sacred temples, delivered with love to your home.
-                </p>
-                <div className="flex items-center gap-2 mt-4">
-                  <DiyaFlame size={16} />
-                  <span className="text-[10px] text-temple-amber/50">Illuminating homes since 1948</span>
-                </div>
-              </div>
-
-              {/* Quick Links */}
-              <div>
-                <h4 className="font-semibold text-temple-gold text-xs tracking-wider mb-4 uppercase">Quick Links</h4>
-                <ul className="space-y-2">
-                  {['Home', 'Collections', 'Heritage', 'Pooja Guide', 'Contact'].map(item => (
-                    <li key={item}>
-                      <a href={`#${item.toLowerCase().replace(' ', '-')}`} className="text-xs text-white/50 hover:text-temple-gold transition-colors">{item}</a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Categories */}
-              <div>
-                <h4 className="font-semibold text-temple-gold text-xs tracking-wider mb-4 uppercase">Categories</h4>
-                <ul className="space-y-2">
-                  {['Premium Incense', 'Floral Collection', 'Classic Blends', 'Herbal Range', 'Pooja Kits'].map(item => (
-                    <li key={item}>
-                      <a href="#products" className="text-xs text-white/50 hover:text-temple-gold transition-colors">{item}</a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Contact */}
-              <div>
-                <h4 className="font-semibold text-temple-gold text-xs tracking-wider mb-4 uppercase">Contact</h4>
-                <ul className="space-y-3">
-                  <li className="flex items-start gap-2 text-xs text-white/50">
-                    <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    42, Temple Street, Chennai 600017
-                  </li>
-                  <li className="flex items-center gap-2 text-xs text-white/50">
-                    <Phone className="w-3.5 h-3.5 shrink-0" />
-                    +91 98765 43210
-                  </li>
-                  <li className="flex items-center gap-2 text-xs text-white/50">
-                    <Mail className="w-3.5 h-3.5 shrink-0" />
-                    info@shrifragrance.com
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            {/* Bottom bar */}
-            <div className="border-t border-temple-gold/10 pt-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <p className="text-[11px] text-white/30">© 2025 Shri Fragrance. All rights reserved.</p>
-              <div className="flex items-center gap-4 text-[11px] text-white/30">
-                <a href="#" className="hover:text-temple-gold transition-colors">Privacy Policy</a>
-                <a href="#" className="hover:text-temple-gold transition-colors">Terms of Service</a>
-                <a href="#" className="hover:text-temple-gold transition-colors">Refund Policy</a>
-              </div>
-            </div>
-          </div>
-        </footer>
+        {/* ====== FOOTER (includes Sacred Updates Newsletter #contact) ====== */}
+        <SiteFooter />
       </main>
 
 
