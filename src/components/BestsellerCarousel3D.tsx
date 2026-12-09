@@ -281,7 +281,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
             isPointerDown.current = true
             pointerStartX.current = e.clientX
           }}
-          className="carousel-stage relative w-full h-[435px] sm:h-[475px] max-w-[1440px] mx-auto cursor-grab active:cursor-grabbing"
+          className="carousel-stage relative w-full h-[455px] sm:h-[495px] max-w-[1440px] mx-auto cursor-grab active:cursor-grabbing"
           aria-label="3D Bestsellers Product Carousel"
         >
           {products.map((p, idx) => {
@@ -319,7 +319,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                         onQuickView(p)
                       }
                     }}
-                    className="relative h-52 sm:h-56 rounded-2xl bg-gradient-to-b from-[#F5EFE4] to-[#EBDCC4] border border-[#B88A3B]/25 mb-3.5 flex items-center justify-center overflow-hidden cursor-pointer"
+                    className="relative h-56 sm:h-64 rounded-2xl bg-gradient-to-b from-[#F5EFE4] to-[#EBDCC4] border border-[#B88A3B]/25 mb-3.5 p-3 sm:p-4 flex items-center justify-center overflow-hidden cursor-pointer"
                   >
                     <div
                       className="absolute inset-0 opacity-50 pointer-events-none"
@@ -361,12 +361,14 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </svg>
 
                     {/* Levitating Real Product Photo */}
-                    <img
-                      src={p.image}
-                      alt={p.name}
-                      loading="eager"
-                      className="animate-carousel-levitate relative z-10 h-44 sm:h-48 w-auto max-w-[85%] object-contain drop-shadow-[0_14px_20px_rgba(45,20,16,0.22)]"
-                    />
+                    <div className="relative z-10 w-full h-full flex items-center justify-center px-4 py-1">
+                      <img
+                        src={p.image}
+                        alt={p.name}
+                        loading="eager"
+                        className="product-image animate-carousel-levitate drop-shadow-[0_14px_20px_rgba(45,20,16,0.22)]"
+                      />
+                    </div>
 
                     {/* Wishlist Heart */}
                     <button
@@ -550,7 +552,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     src={p.image}
                     alt=""
                     aria-hidden="true"
-                    className="w-4 h-4 rounded-full object-cover bg-white/80"
+                    className="w-4 h-4 rounded-sm object-contain bg-white/90"
                   />
                   <span className="max-w-[96px] truncate">{label}</span>
                 </button>

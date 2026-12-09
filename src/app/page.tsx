@@ -12,19 +12,13 @@ import {
   X,
   ChevronDown,
   ArrowRight,
-  Truck,
-  ShieldCheck,
-  Flower2,
-  Headphones,
   Check,
   Flame,
   FlameKindling,
   Package,
   User,
   LogOut,
-  LogIn,
   ChevronsRight,
-  Sparkles,
   Phone,
   Mail,
 } from 'lucide-react'
@@ -193,18 +187,18 @@ function ProductShowcaseCard({
   return (
     <article className="group bg-[#F9F4EB] border border-[#E6DAC4] rounded-xl p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(94,18,27,0.18)]">
       <div>
-        <div className="relative aspect-[4/4.2] w-full rounded-lg bg-[#EFE6D7] overflow-hidden">
+        <div className="relative aspect-square w-full rounded-lg bg-[#EFE6D7] overflow-hidden">
           <button
             type="button"
             onClick={() => onQuickView(product)}
             aria-label={`Quick view ${product.name}`}
-            className="w-full h-full p-2.5 sm:p-3.5 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
+            className="w-full h-full p-2 sm:p-3 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
           >
             <img
               src={product.image}
               alt={product.name}
               loading={eager ? 'eager' : 'lazy'}
-              className="w-full h-full object-contain drop-shadow-[0_8px_14px_rgba(45,20,16,0.18)] transition-transform duration-300 group-hover:scale-[1.04]"
+              className="product-image drop-shadow-[0_8px_14px_rgba(45,20,16,0.18)] transition-transform duration-300 group-hover:scale-[1.03]"
             />
           </button>
 
@@ -215,7 +209,7 @@ function ProductShowcaseCard({
               onToggleWishlist(product)
             }}
             aria-label={`Save ${product.name} to wishlist`}
-            className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-white/90 border border-[#E6DAC4] flex items-center justify-center text-[#5E121B] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:border-[#5E121B] transition-all"
+            className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-white/90 border border-[#E6DAC4] flex items-center justify-center text-[#5E121B] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:border-[#5E121B] transition-all"
           >
             <Heart className={`w-3.5 h-3.5 ${isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''}`} />
           </button>
@@ -490,39 +484,30 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#2D1410]">
-      {/* ====== 1. PREMIUM ANNOUNCEMENT BAR ====== */}
-      <div className="w-full bg-gradient-to-r from-[#450B12] via-[#5E121B] to-[#450B12] text-[#FAF3E6] py-2 px-4 text-center border-b border-[#B88A3B]/25">
-        <p className="text-[11px] sm:text-xs tracking-[0.08em] font-medium flex items-center justify-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
-          <span>Bring Home Positive Vibes with Our Premium Fragrances</span>
-          <Sparkles className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
-        </p>
-      </div>
-
-      {/* ====== 2. ELEGANT NAVIGATION HEADER ====== */}
+      {/* ====== HEADER ====== */}
       <header className="sticky top-0 z-40 bg-[#FBF7F0]/95 backdrop-blur-md border-b border-[#E6DAC4]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
           {/* Left: Mobile Menu + Brand Mark */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden flex items-center justify-center w-10 h-10 rounded-lg text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors shrink-0"
+              className="lg:hidden flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <Link href="/" className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
               <img
                 src={BRAND_LOGO_URL}
                 alt="Shri Fragrance"
-                width={42}
-                height={34}
-                className="h-8 sm:h-9 w-auto object-contain shrink-0"
+                width={40}
+                height={32}
+                className="h-7 sm:h-9 w-auto object-contain shrink-0"
               />
               <span
-                className="text-sm sm:text-[19px] font-semibold tracking-[0.06em] text-[#5E121B] truncate"
+                className="text-[13px] sm:text-[18px] font-semibold tracking-[0.04em] sm:tracking-[0.06em] text-[#5E121B] whitespace-nowrap"
                 style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
               >
                 SHRI FRAGRANCE
@@ -730,12 +715,12 @@ export default function Home() {
             <div className="absolute inset-0 bg-gradient-to-b from-[#F4ECDF]/96 via-[#EFE4D1]/92 to-[#4A2218]/85 lg:bg-gradient-to-r lg:from-[#F4ECDF] lg:via-[#EFE4D1]/88 lg:via-45% lg:to-[#3B1710]/78" />
           </div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-14 lg:py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
               {/* Left Editorial Copy */}
               <div className="lg:col-span-5 text-center lg:text-left">
                 <h1
-                  className="text-4xl sm:text-5xl lg:text-[54px] font-bold text-[#5E121B] leading-[1.08] tracking-tight"
+                  className="text-3xl sm:text-5xl lg:text-[54px] font-bold text-[#5E121B] leading-[1.08] tracking-tight"
                   style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
                 >
                   A Fragrance
@@ -745,14 +730,14 @@ export default function Home() {
                   Sacred Moment
                 </h1>
 
-                <p className="mt-5 text-sm sm:text-base text-[#4A2B20]/90 max-w-sm mx-auto lg:mx-0 leading-relaxed">
+                <p className="mt-4 sm:mt-5 text-sm sm:text-base text-[#4A2B20]/90 max-w-sm mx-auto lg:mx-0 leading-relaxed">
                   Elevate your prayers, fill your home with positivity.
                 </p>
 
-                <div className="mt-7 flex justify-center lg:justify-start">
+                <div className="mt-6 sm:mt-7 flex justify-center lg:justify-start">
                   <Link
                     href="#products"
-                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
                   >
                     <span>Explore Collections</span>
                     <ArrowRight className="w-4 h-4" />
@@ -760,33 +745,32 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Right Editorial Packaging Stage (Existing Real Products) */}
+              {/* Right Editorial Packaging Stage (Full Uncropped Real Products) */}
               <div className="lg:col-span-7">
-                <div className="relative mx-auto max-w-2xl pt-2 pb-4">
+                <div className="relative mx-auto max-w-2xl pt-1 pb-3">
                   {/* Warm sanctuary candlelight aura behind boxes */}
                   <div className="absolute -inset-x-6 top-6 bottom-4 bg-radial from-[#D4A853]/20 via-transparent to-transparent blur-2xl pointer-events-none" />
                   {/* Dark wood/temple table surface shadow */}
-                  <div className="absolute inset-x-4 bottom-0 h-8 bg-gradient-to-t from-[#1E0804]/80 via-[#3B1710]/45 to-transparent rounded-full blur-md pointer-events-none" />
+                  <div className="absolute inset-x-4 bottom-0 h-8 bg-gradient-to-t from-[#1E0804]/70 via-[#3B1710]/35 to-transparent rounded-full blur-md pointer-events-none" />
 
-                  <div className="relative grid grid-cols-3 gap-2.5 sm:gap-4 items-end px-1 sm:px-2">
+                  <div className="relative grid grid-cols-3 gap-2 sm:gap-4 items-end px-0.5 sm:px-2">
                     {heroShowcaseProducts.map((item, idx) => (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => setQuickViewProduct(item)}
                         aria-label={`View ${item.name}`}
-                        className={`group relative rounded-md overflow-hidden ring-1 ring-[#D4A853]/45 shadow-[0_22px_40px_-10px_rgba(18,5,3,0.75)] transition-all duration-300 hover:-translate-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
-                          idx === 1 ? '-translate-y-1.5 sm:-translate-y-3 z-10' : ''
+                        className={`group relative rounded-lg overflow-hidden bg-[#2D100A]/65 p-1 sm:p-1.5 ring-1 ring-[#D4A853]/45 shadow-[0_20px_36px_-10px_rgba(18,5,3,0.7)] transition-all duration-300 hover:-translate-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
+                          idx === 1 ? '-translate-y-1 sm:-translate-y-2.5 z-10' : ''
                         }`}
                       >
-                        <div className="aspect-[2/2.8] w-full bg-[#240B06]">
+                        <div className="aspect-[4/5] w-full flex items-center justify-center rounded bg-[#FAF6EE]/[0.06]">
                           <img
                             src={item.image}
                             alt={item.name}
-                            className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                            className="product-image transition-transform duration-500 group-hover:scale-[1.03]"
                           />
                         </div>
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#1E0804]/45 to-transparent" />
                       </button>
                     ))}
                   </div>
@@ -796,37 +780,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ====== 4. BRAND BENEFITS / TRUST INDICATORS ====== */}
-        <section
-          aria-label="Brand Benefits"
-          className="bg-[#FAF6EE] border-y border-[#E6DAC4]"
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E6DAC4]">
-              {[
-                { icon: Truck, label: 'Fast & Reliable Delivery' },
-                { icon: ShieldCheck, label: 'Trusted Quality' },
-                { icon: Flower2, label: 'Spiritual Wellness' },
-                { icon: Headphones, label: 'Dedicated Support' },
-              ].map((benefit, idx) => (
-                <div
-                  key={benefit.label}
-                  className={`flex items-center justify-center gap-3 py-4 sm:py-5 px-3 ${
-                    idx % 2 === 1 ? 'border-l border-[#E6DAC4] lg:border-l-0' : ''
-                  }`}
-                >
-                  <benefit.icon className="w-5 h-5 text-[#5E121B] stroke-[1.5] shrink-0" />
-                  <span className="text-xs sm:text-sm font-medium text-[#3D1D17]">
-                    {benefit.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ====== 5. DISCOVER BY RITUAL CATEGORY SECTION ====== */}
-        <section className="py-12 sm:py-16 bg-[#FAF6EE]">
+        {/* ====== DISCOVER BY RITUAL CATEGORY SECTION ====== */}
+        <section className="py-10 sm:py-14 bg-[#FAF6EE]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
               <span className="hidden sm:block h-px w-20 bg-[#D9C7A8]" />
@@ -1150,11 +1105,11 @@ export default function Home() {
                 {quickViewProduct.parentCategory} · ₹{quickViewProduct.price}
               </DialogDescription>
               <div className="flex flex-col sm:flex-row gap-5 p-1">
-                <div className="flex-1 bg-white rounded-xl p-4 border border-[#B88A3B]/15 flex items-center justify-center aspect-square">
+                <div className="flex-1 bg-white rounded-xl p-4 border border-[#B88A3B]/15 flex items-center justify-center aspect-square max-h-72">
                   <img
                     src={quickViewProduct.image}
                     alt={quickViewProduct.name}
-                    className="max-w-full max-h-full w-auto h-auto object-contain"
+                    className="product-image"
                   />
                 </div>
                 <div className="flex-1 flex flex-col justify-between space-y-4">
