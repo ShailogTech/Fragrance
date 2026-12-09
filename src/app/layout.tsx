@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Tiro_Devanagari_Hindi, Mukta, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
-import WishWillowSplash from "@/components/WishWillowSplash";
+import IncenseBoxIntro from "@/components/IncenseBoxIntro";
 
 const tiroDevanagari = Tiro_Devanagari_Hindi({
   variable: "--font-tiro",
@@ -51,7 +51,7 @@ export default function RootLayout({
       <body
         className={`${mukta.variable} ${tiroDevanagari.variable} ${playfairDisplay.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
-        <WishWillowSplash />
+        <IncenseBoxIntro />
         {children}
         <Toaster />
       </body>

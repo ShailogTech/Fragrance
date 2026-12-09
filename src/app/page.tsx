@@ -715,8 +715,8 @@ export default function Home() {
             <div className="absolute inset-0 bg-gradient-to-b from-[#F4ECDF]/96 via-[#EFE4D1]/92 to-[#4A2218]/85 lg:bg-gradient-to-r lg:from-[#F4ECDF] lg:via-[#EFE4D1]/88 lg:via-45% lg:to-[#3B1710]/78" />
           </div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-14 lg:py-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4 sm:pt-10 sm:pb-6 lg:py-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-center">
               {/* Left Editorial Copy */}
               <div className="lg:col-span-5 text-center lg:text-left">
                 <h1
@@ -730,11 +730,11 @@ export default function Home() {
                   Sacred Moment
                 </h1>
 
-                <p className="mt-4 sm:mt-5 text-sm sm:text-base text-[#4A2B20]/90 max-w-sm mx-auto lg:mx-0 leading-relaxed">
+                <p className="mt-3 sm:mt-4 text-sm sm:text-base text-[#4A2B20]/90 max-w-sm mx-auto lg:mx-0 leading-relaxed">
                   Elevate your prayers, fill your home with positivity.
                 </p>
 
-                <div className="mt-6 sm:mt-7 flex justify-center lg:justify-start">
+                <div className="mt-4 sm:mt-6 flex justify-center lg:justify-start">
                   <Link
                     href="#products"
                     className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
@@ -747,11 +747,11 @@ export default function Home() {
 
               {/* Right Editorial Packaging Stage (Full Uncropped Real Products) */}
               <div className="lg:col-span-7">
-                <div className="relative mx-auto max-w-2xl pt-1 pb-3">
+                <div className="relative mx-auto max-w-2xl">
                   {/* Warm sanctuary candlelight aura behind boxes */}
-                  <div className="absolute -inset-x-6 top-6 bottom-4 bg-radial from-[#D4A853]/20 via-transparent to-transparent blur-2xl pointer-events-none" />
+                  <div className="absolute -inset-x-6 top-4 bottom-2 bg-radial from-[#D4A853]/20 via-transparent to-transparent blur-2xl pointer-events-none" />
                   {/* Dark wood/temple table surface shadow */}
-                  <div className="absolute inset-x-4 bottom-0 h-8 bg-gradient-to-t from-[#1E0804]/70 via-[#3B1710]/35 to-transparent rounded-full blur-md pointer-events-none" />
+                  <div className="absolute inset-x-4 bottom-0 h-5 bg-gradient-to-t from-[#1E0804]/60 via-[#3B1710]/30 to-transparent rounded-full blur-md pointer-events-none" />
 
                   <div className="relative grid grid-cols-3 gap-2 sm:gap-4 items-end px-0.5 sm:px-2">
                     {heroShowcaseProducts.map((item, idx) => (
@@ -760,11 +760,11 @@ export default function Home() {
                         type="button"
                         onClick={() => setQuickViewProduct(item)}
                         aria-label={`View ${item.name}`}
-                        className={`group relative rounded-lg overflow-hidden bg-[#2D100A]/65 p-1 sm:p-1.5 ring-1 ring-[#D4A853]/45 shadow-[0_20px_36px_-10px_rgba(18,5,3,0.7)] transition-all duration-300 hover:-translate-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
-                          idx === 1 ? '-translate-y-1 sm:-translate-y-2.5 z-10' : ''
+                        className={`group relative rounded-lg overflow-hidden bg-[#2D100A]/65 p-1 sm:p-1.5 ring-1 ring-[#D4A853]/45 shadow-[0_16px_30px_-10px_rgba(18,5,3,0.65)] transition-all duration-300 hover:-translate-y-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
+                          idx === 1 ? 'sm:-translate-y-2 z-10' : ''
                         }`}
                       >
-                        <div className="aspect-[4/5] w-full flex items-center justify-center rounded bg-[#FAF6EE]/[0.06]">
+                        <div className="aspect-[3/4] sm:aspect-[4/5] w-full flex items-center justify-center rounded bg-[#FAF6EE]/[0.06]">
                           <img
                             src={item.image}
                             alt={item.name}
@@ -781,9 +781,9 @@ export default function Home() {
         </section>
 
         {/* ====== DISCOVER BY RITUAL CATEGORY SECTION ====== */}
-        <section className="py-10 sm:py-14 bg-[#FAF6EE]">
+        <section className="pt-6 pb-10 sm:pt-8 sm:pb-12 bg-[#FAF6EE]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
+            <div className="flex items-center justify-center gap-4 mb-5 sm:mb-7">
               <span className="hidden sm:block h-px w-20 bg-[#D9C7A8]" />
               <h2
                 className="text-2xl sm:text-3xl font-bold text-[#5E121B] text-center"
