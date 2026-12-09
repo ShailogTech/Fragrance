@@ -1,297 +1,270 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  Flame, ShoppingCart, Heart, Star, Search, Menu, X, Minus, Plus,
-  Phone, Mail, ChevronRight, Truck, Shield, Award,
-  Sparkles, Lamp, Flower2, Sun, Eye, Share2, Check, ArrowUp,
-  Gem, FlameKindling, CircleDot, User, BookOpen, ChevronDown
+  ShoppingBag,
+  Heart,
+  Star,
+  Search,
+  Menu,
+  X,
+  ChevronDown,
+  ArrowRight,
+  Truck,
+  ShieldCheck,
+  Flower2,
+  Headphones,
+  Check,
+  Flame,
+  FlameKindling,
+  Package,
+  User,
+  LogOut,
+  LogIn,
+  ChevronsRight,
+  Sparkles,
+  Phone,
+  Mail,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
 import {
-  Dialog, DialogContent, DialogTitle, DialogDescription
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
 } from '@/components/ui/dialog'
-import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter
-} from '@/components/ui/sheet'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { loadCart, saveCart, fetchCart, type CartLine } from '@/lib/cart'
-import { addOrder } from '@/lib/orders'
-import { fetchWishlist, toggleWishlist as toggleWishlistBackend, type WishEntry } from '@/lib/wishlist'
-import { ensureAdminSeed, getSession, logout as authLogout, subscribeAuth, type Session } from '@/lib/auth'
+import {
+  fetchWishlist,
+  toggleWishlist as toggleWishlistBackend,
+  type WishEntry,
+} from '@/lib/wishlist'
+import {
+  ensureAdminSeed,
+  getSession,
+  logout as authLogout,
+  subscribeAuth,
+  type Session,
+} from '@/lib/auth'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
-import SiteFooter from '@/components/ShriNudgeFooter'
-import { LogOut, LogIn } from 'lucide-react'
+import {
+  BRAND_LOGO_URL,
+  adminProductsSeed,
+  buildCategoryTree,
+  isProductBestSeller,
+  isProductOnHomepage,
+  isProductVisible,
+  parseProductPrice,
+  resolveParentCategory,
+  resolveProductImage,
+  resolveSubcategory,
+  sortCatalogProducts,
+  type AdminProduct,
+} from '@/lib/catalog-data'
+import { MobileCategoryNav } from '@/components/MobileCategoryNav'
+import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
 
-// ====== TYPES ======
-interface Product {
+interface StoreProduct {
   id: number
   name: string
-  subtitle: string
-  fragrance: string
-  description?: string
+  category: string
+  parentCategory: string
+  subcategory: string
   price: number
   originalPrice: number
   image: string
-  category: string
-  badge: string
-  badgeColor: string
+  status: string
+  stock: number
   rating: number
   reviews: number
+  showOnHomepage: boolean
+  isBestSeller: boolean
 }
 
-interface CartItem extends Product {
+interface CartItem {
+  id: number
+  name: string
+  price: number
+  image: string
   quantity: number
 }
 
-// ====== DATA ======
-
-// Read the admin-managed catalog from localStorage and shape it into the
-// homepage Product type. Returns an empty array on the server so SSR/CSR match.
-function parsePriceToNumber(value: unknown): number {
-  if (typeof value === 'number') return value
-  if (typeof value !== 'string') return 0
-  const n = parseInt(value.replace(/[^\d]/g, ''), 10)
-  return Number.isFinite(n) ? n : 0
-}
-function loadAdminProducts(): Product[] {
-  return loadAdminCatalog().map((p) => {
-    const price = parsePriceToNumber(p.price)
-    const badge =
-      p.status === 'Out of Stock' ? 'Out of Stock' :
-      p.status === 'Low Stock' ? 'Low Stock' :
-      'Available'
-    const badgeColor =
-      p.status === 'Out of Stock' ? 'bg-red-500 text-white' :
-      p.status === 'Low Stock' ? 'bg-amber-500 text-white' :
-      'bg-temple-saffron text-white'
-    return {
-      id: p.id,
-      name: p.name,
-      subtitle: p.category ?? 'Catalog',
-      fragrance: p.category ?? '',
-      price,
-      originalPrice: Math.max(price, Math.round(price * 1.35)),
-      image: p.image || '/images/product1.png',
-      category: p.category || 'Others',
-      badge,
-      badgeColor,
-      rating: p.rating ?? 4.5,
-      reviews: p.sales ?? 0,
-    }
-  })
-}
-
-const testimonials = [
-  {
-    name: 'Priya Venkatesh', location: 'Chennai, Tamil Nadu',
-    rating: 5, text: 'The Chandanam Sandalwood agarbathi reminds me of my visits to Tirupati temple. The fragrance is absolutely divine and fills our entire pooja room with sacred aroma.',
-    avatar: 'PV'
-  },
-  {
-    name: 'Rajesh Iyer', location: 'Bangalore, Karnataka',
-    rating: 5, text: 'We have been using Shri Fragrance products for our daily pooja for over 10 years. The quality has remained consistently excellent. The Nag Champa is our family favorite.',
-    avatar: 'RI'
-  },
-  {
-    name: 'Lakshmi Sharma', location: 'Hyderabad, Telangana',
-    rating: 5, text: 'The Sambrani Herbal incense has become essential for our evening aarti. The natural fragrance purifies the entire home. My grandmother approves!',
-    avatar: 'LS'
-  }
-]
-
-const trustBadges = [
-  { icon: Truck, title: 'Free Delivery', desc: 'On orders above ₹500' },
-  { icon: Shield, title: '100% Natural', desc: 'No chemicals or additives' },
-  { icon: Award, title: 'Temple Trusted', desc: 'Used in 500+ temples' },
-  { icon: Sparkles, title: 'Handcrafted', desc: 'Traditional methods' }
-]
-
-const poojaSteps = [
-  { step: 1, title: 'Prepare', desc: 'Clean the pooja room and arrange the altar with flowers and sacred items', icon: Sparkles },
-  { step: 2, title: 'Light', desc: 'Light the agarbathi and diya to invite divine presence and purify the space', icon: Flame },
-  { step: 3, title: 'Offer', desc: 'Present flowers, naivedyam, and sacred water with devotion and reverence', icon: Flower2 },
-  { step: 4, title: 'Chant', desc: 'Recite mantras and stotrams to connect with the divine consciousness', icon: BookOpen },
-  { step: 5, title: 'Meditate', desc: 'Sit in silence, absorb the sacred fragrance, and experience inner peace', icon: Sun }
-]
-
-// ====== ANIMATED COUNTER ======
-function AnimatedCounter({ target, suffix = '' }: { target: number; suffix?: string }) {
-  const [count, setCount] = useState(0)
-  const ref = useRef<HTMLDivElement>(null)
-  const hasAnimated = useRef(false)
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !hasAnimated.current) {
-        hasAnimated.current = true
-        let start = 0
-        const duration = 1500
-        const step = (timestamp: number) => {
-          if (!start) start = timestamp
-          const progress = Math.min((timestamp - start) / duration, 1)
-          setCount(Math.floor(progress * target))
-          if (progress < 1) requestAnimationFrame(step)
-        }
-        requestAnimationFrame(step)
+function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
+  return sortCatalogProducts(raw)
+    .filter(isProductVisible)
+    .map((p, idx) => {
+      const price = parseProductPrice(p.price)
+      return {
+        id: p.id,
+        name: p.name,
+        category: p.category || 'Bathis',
+        parentCategory: resolveParentCategory(p),
+        subcategory: resolveSubcategory(p),
+        price,
+        originalPrice: price,
+        image: resolveProductImage(p, idx),
+        status: p.status || 'Active',
+        stock: p.stock ?? 0,
+        rating: p.rating ?? 4.5,
+        reviews: p.sales ?? 0,
+        showOnHomepage: isProductOnHomepage(p, idx),
+        isBestSeller: isProductBestSeller(p),
       }
-    }, { threshold: 0.3 })
-    if (ref.current) observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [target])
-
-  return <div ref={ref}>{count}{suffix}</div>
+    })
 }
 
-// Round computed SVG coords to a fixed precision so server and client
-// serialize identical attribute strings (prevents hydration mismatch).
-const svgCoord = (n: number) => Math.round(n * 1000) / 1000
-
-// ====== KOLAM SVG PATTERN ======
-function KolamPattern({ className = '' }: { className?: string }) {
+function LotusOutlineIcon({ className = 'w-14 h-14' }: { className?: string }) {
   return (
-    <svg className={`opacity-[0.04] ${className}`} viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="100" cy="100" r="80" stroke="#C5972E" strokeWidth="0.5" />
-      <circle cx="100" cy="100" r="60" stroke="#C5972E" strokeWidth="0.5" />
-      <circle cx="100" cy="100" r="40" stroke="#C5972E" strokeWidth="0.5" />
-      <circle cx="100" cy="100" r="20" stroke="#C5972E" strokeWidth="0.5" />
-      {[0, 45, 90, 135, 180, 225, 270, 315].map(angle => (
-        <line key={angle}
-          x1="100" y1="100"
-          x2={svgCoord(100 + 80 * Math.cos((angle * Math.PI) / 180))}
-          y2={svgCoord(100 + 80 * Math.sin((angle * Math.PI) / 180))}
-          stroke="#C5972E" strokeWidth="0.5" />
-      ))}
-      {[0, 45, 90, 135].map(angle => (
-        <circle key={`d${angle}`}
-          cx={svgCoord(100 + 70 * Math.cos((angle * Math.PI) / 180))}
-          cy={svgCoord(100 + 70 * Math.sin((angle * Math.PI) / 180))}
-          r="4" fill="#C5972E" />
-      ))}
+    <svg
+      viewBox="0 0 64 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M32 6C26 16 26 28 32 38C38 28 38 16 32 6Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 38C22 33 17 22 20 12C25 16 29 25 32 38Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 38C42 33 47 22 44 12C39 16 35 25 32 38Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 38C18 37 10 30 9 20C15 21 24 27 32 38Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 38C46 37 54 30 55 20C49 21 40 27 32 38Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16 42H48"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
     </svg>
   )
 }
 
-// ====== MANDALA SPIN ======
-function MandalaSpin({ size = 120, className = '' }: { size?: number; className?: string }) {
+function ProductShowcaseCard({
+  product,
+  isWished,
+  justAdded,
+  eager,
+  onQuickView,
+  onToggleWishlist,
+  onAddToCart,
+}: {
+  product: StoreProduct
+  isWished: boolean
+  justAdded: boolean
+  eager?: boolean
+  onQuickView: (p: StoreProduct) => void
+  onToggleWishlist: (p: StoreProduct) => void
+  onAddToCart: (p: StoreProduct) => void
+}) {
+  const isOutOfStock = product.status === 'Out of Stock' || product.stock === 0
+
   return (
-    <div className={`animate-mandala ${className}`} style={{ width: size, height: size }}>
-      <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-        <circle cx="60" cy="60" r="55" stroke="url(#mandalaGold)" strokeWidth="0.5" />
-        <circle cx="60" cy="60" r="45" stroke="url(#mandalaGold)" strokeWidth="0.5" />
-        <circle cx="60" cy="60" r="35" stroke="url(#mandalaGold)" strokeWidth="0.5" />
-        {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(angle => (
-          <line key={angle} x1="60" y1="60"
-            x2={svgCoord(60 + 55 * Math.cos((angle * Math.PI) / 180))}
-            y2={svgCoord(60 + 55 * Math.sin((angle * Math.PI) / 180))}
-            stroke="#C5972E" strokeWidth="0.3" />
-        ))}
-        {[0, 60, 120, 180, 240, 300].map(angle => (
-          <circle key={`p${angle}`}
-            cx={svgCoord(60 + 50 * Math.cos((angle * Math.PI) / 180))}
-            cy={svgCoord(60 + 50 * Math.sin((angle * Math.PI) / 180))}
-            r="3" fill="#C5972E" opacity="0.5" />
-        ))}
-        <circle cx="60" cy="60" r="8" fill="#C5972E" opacity="0.3" />
-        <defs>
-          <linearGradient id="mandalaGold" x1="0" y1="0" x2="120" y2="120">
-            <stop offset="0%" stopColor="#C5972E" />
-            <stop offset="50%" stopColor="#FFD700" />
-            <stop offset="100%" stopColor="#C5972E" />
-          </linearGradient>
-        </defs>
-      </svg>
-    </div>
+    <article className="group bg-[#F9F4EB] border border-[#E6DAC4] rounded-xl p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(94,18,27,0.18)]">
+      <div>
+        <div className="relative aspect-[4/4.2] w-full rounded-lg bg-[#EFE6D7] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onQuickView(product)}
+            aria-label={`Quick view ${product.name}`}
+            className="w-full h-full p-2.5 sm:p-3.5 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
+          >
+            <img
+              src={product.image}
+              alt={product.name}
+              loading={eager ? 'eager' : 'lazy'}
+              className="w-full h-full object-contain drop-shadow-[0_8px_14px_rgba(45,20,16,0.18)] transition-transform duration-300 group-hover:scale-[1.04]"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleWishlist(product)
+            }}
+            aria-label={`Save ${product.name} to wishlist`}
+            className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-white/90 border border-[#E6DAC4] flex items-center justify-center text-[#5E121B] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:border-[#5E121B] transition-all"
+          >
+            <Heart className={`w-3.5 h-3.5 ${isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''}`} />
+          </button>
+
+          {isOutOfStock && (
+            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#5E121B] text-[#FAF6EE] text-[10px] font-semibold uppercase tracking-wider">
+              Sold Out
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onQuickView(product)}
+          className="w-full text-center mt-3.5 px-1 cursor-pointer focus-visible:outline-none"
+        >
+          <h3 className="text-[13px] sm:text-[14px] font-medium text-[#2D1410] leading-snug line-clamp-2 min-h-[2.4rem] flex items-center justify-center">
+            {product.name}
+          </h3>
+          <p className="text-sm sm:text-[15px] font-semibold text-[#5E121B] tabular-nums mt-1">
+            ₹{product.price}
+          </p>
+        </button>
+      </div>
+
+      <div className="mt-3 flex justify-center">
+        <button
+          type="button"
+          disabled={isOutOfStock}
+          onClick={() => onAddToCart(product)}
+          className="inline-flex items-center justify-center gap-1.5 px-6 h-8 sm:h-9 rounded-full bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-50 text-[#FAF6EE] text-xs font-medium tracking-wide transition-colors cursor-pointer shadow-xs"
+        >
+          {justAdded ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-[#E5C16C]" />
+              <span>Added</span>
+            </>
+          ) : (
+            <>
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Add to Bag</span>
+            </>
+          )}
+        </button>
+      </div>
+    </article>
   )
 }
 
-// ====== TEMPLE BELL SVG ======
-function TempleBell({ className = '' }: { className?: string }) {
-  return (
-    <div className={`animate-bell ${className}`} style={{ transformOrigin: 'top center' }}>
-      <svg viewBox="0 0 40 60" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-        <rect x="18" y="0" width="4" height="8" fill="#C5972E" />
-        <path d="M8 45 Q8 20 20 12 Q32 20 32 45 Z" fill="url(#bellGrad)" stroke="#B8860B" strokeWidth="0.5" />
-        <ellipse cx="20" cy="46" rx="14" ry="4" fill="#C5972E" />
-        <circle cx="20" cy="50" r="3" fill="#D4722A" />
-        <defs>
-          <linearGradient id="bellGrad" x1="8" y1="12" x2="32" y2="45">
-            <stop offset="0%" stopColor="#FFD700" />
-            <stop offset="50%" stopColor="#C5972E" />
-            <stop offset="100%" stopColor="#B8860B" />
-          </linearGradient>
-        </defs>
-      </svg>
-    </div>
-  )
-}
-
-// ====== DIYA SVG ======
-function DiyaFlame({ size = 32, className = '' }: { size?: number; className?: string }) {
-  return (
-    <div className={`animate-diya ${className}`} style={{ width: size, height: size }}>
-      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-        {/* Flame */}
-        <ellipse cx="16" cy="10" rx="4" ry="8" fill="url(#flameGrad)" opacity="0.9" />
-        <ellipse cx="16" cy="12" rx="2" ry="5" fill="#FFD700" opacity="0.8" />
-        {/* Diya bowl */}
-        <path d="M6 22 Q6 18 16 18 Q26 18 26 22 L24 28 Q24 30 16 30 Q8 30 8 28 Z" fill="url(#diyaGrad)" />
-        <ellipse cx="16" cy="22" rx="10" ry="3" fill="#D4722A" />
-        <defs>
-          <linearGradient id="flameGrad" x1="12" y1="2" x2="20" y2="18">
-            <stop offset="0%" stopColor="#FF6F00" />
-            <stop offset="40%" stopColor="#FFD700" />
-            <stop offset="100%" stopColor="#FFBF00" />
-          </linearGradient>
-          <linearGradient id="diyaGrad" x1="6" y1="18" x2="26" y2="30">
-            <stop offset="0%" stopColor="#C5972E" />
-            <stop offset="100%" stopColor="#8B6914" />
-          </linearGradient>
-        </defs>
-      </svg>
-    </div>
-  )
-}
-
-// ====== LOTUS SVG ======
-function LotusIcon({ size = 40, className = '' }: { size?: number; className?: string }) {
-  return (
-    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} style={{ width: size, height: size }}>
-      {/* Petals */}
-      {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => (
-        <ellipse key={i}
-          cx="20" cy="12" rx="4" ry="10"
-          fill={i % 2 === 0 ? '#C5972E' : '#D4722A'}
-          opacity={i % 2 === 0 ? 0.6 : 0.4}
-          transform={`rotate(${angle} 20 20)`}
-        />
-      ))}
-      {/* Center */}
-      <circle cx="20" cy="20" r="5" fill="#FFD700" opacity="0.8" />
-      <circle cx="20" cy="20" r="3" fill="#FFBF00" />
-    </svg>
-  )
-}
-
-// ====== ORNAMENTAL DIVIDER ======
-function OrnamentalDivider({ className = '' }: { className?: string }) {
-  return (
-    <div className={`flex items-center justify-center gap-3 py-4 ${className}`}>
-      <div className="flex-1 h-px bg-gradient-to-r from-transparent via-temple-gold/30 to-temple-gold/50" />
-      <DiyaFlame size={20} />
-      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-temple-gold/30 to-temple-gold/50" />
-    </div>
-  )
-}
-
-// ====== MAIN COMPONENT ======
 export default function Home() {
   const { toast } = useToast()
   const router = useRouter()
@@ -300,880 +273,944 @@ export default function Home() {
   useEffect(() => {
     ensureAdminSeed()
     const refresh = () => setSession(getSession())
-    refresh()
+    queueMicrotask(refresh)
     return subscribeAuth(refresh)
   }, [])
+
   const handleAuthLogout = useCallback(() => {
-    authLogout()
+    void authLogout()
     toast({ title: 'Signed out', description: 'See you again soon.' })
   }, [toast])
 
   const [cart, setCart] = useState<CartItem[]>([])
   const cartHydrated = useRef(false)
   const [wishlist, setWishlist] = useState<number[]>([])
+  const [justAdded, setJustAdded] = useState<number | null>(null)
 
-  // Wishlist is backed by Firestore (cached locally); we keep just the ids in
-  // state for fast "is this wished?" checks. Re-fetched on auth change.
   useEffect(() => {
     let active = true
     const load = async () => {
       const items = await fetchWishlist()
-      if (active) setWishlist(items.map(i => i.id))
+      if (active) setWishlist(items.map((i) => i.id))
     }
     void load()
-    const unsub = subscribeAuth(() => { void load() })
-    return () => { active = false; unsub() }
+    const unsub = subscribeAuth(() => {
+      void load()
+    })
+    return () => {
+      active = false
+      unsub()
+    }
   }, [])
 
-  // Load the shared cart: instant from the local cache, then reconciled with
-  // the backend (and re-synced whenever the auth session changes).
   useEffect(() => {
-    setCart(loadCart() as CartItem[])
-    cartHydrated.current = true
     let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      setCart(loadCart() as CartItem[])
+      cartHydrated.current = true
+    })
     const sync = async () => {
       const items = await fetchCart()
-      if (active) setCart(items as CartItem[])
+      if (active) {
+        setCart(items as CartItem[])
+        cartHydrated.current = true
+      }
     }
     void sync()
-    const unsub = subscribeAuth(() => { void sync() })
-    return () => { active = false; unsub() }
+    const unsub = subscribeAuth(() => {
+      void sync()
+    })
+    return () => {
+      active = false
+      unsub()
+    }
   }, [])
 
   useEffect(() => {
     if (!cartHydrated.current) return
     saveCart(cart as CartLine[])
   }, [cart])
-  const [activeCategory, setActiveCategory] = useState('All')
+
+  const [rawCatalog, setRawCatalog] = useState<AdminProduct[]>(adminProductsSeed)
+  useEffect(() => {
+    let active = true
+    const refresh = () => {
+      if (!active) return
+      setRawCatalog(loadAdminCatalog())
+    }
+    queueMicrotask(refresh)
+    void fetchCatalog().then((list) => {
+      if (!active) return
+      setRawCatalog(list)
+    })
+    window.addEventListener('storage', refresh)
+    window.addEventListener('shri:catalog-change', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('shri:catalog-change', refresh)
+    }
+  }, [])
+
   const [searchQuery, setSearchQuery] = useState('')
   const [showSearch, setShowSearch] = useState(false)
+  const [shopMenuOpen, setShopMenuOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
-  const [showScrollTop, setShowScrollTop] = useState(false)
-  // Catalog comes from the admin panel only (shri:admin:products localStorage).
-  // Empty on SSR + first render so hydration matches; populated after mount.
-  const [products, setProducts] = useState<Product[]>([])
-  useEffect(() => {
-    const refresh = () => setProducts(loadAdminProducts())
-    refresh()
-    void fetchCatalog().then(() => refresh()) // pull catalog from the backend
-    window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
-  }, [])
+  const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null)
+  const [storyExpanded, setStoryExpanded] = useState(false)
+  const [newsletterEmail, setNewsletterEmail] = useState('')
 
-  // Scroll detection with throttling
-  useEffect(() => {
-    let ticking = false
-    const handleScroll = () => {
-      if (!ticking) {
-        ticking = true
-        requestAnimationFrame(() => {
-          setShowScrollTop(window.scrollY > 500)
-          const scrollTop = window.scrollY
-          const docHeight = document.documentElement.scrollHeight - window.innerHeight
-          const progress = docHeight > 0 ? scrollTop / docHeight : 0
-          document.documentElement.style.setProperty('--scroll-progress', `${progress * 100}%`)
-          ticking = false
-        })
-      }
+  const allVisibleProducts = useMemo(() => mapCatalogProducts(rawCatalog), [rawCatalog])
+  const categoryTree = useMemo(() => buildCategoryTree(rawCatalog), [rawCatalog])
+
+  const signatureProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (q) {
+      return allVisibleProducts.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.parentCategory.toLowerCase().includes(q) ||
+          p.subcategory.toLowerCase().includes(q),
+      )
     }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+    const featured = allVisibleProducts.filter((p) => p.showOnHomepage)
+    return (featured.length >= 4 ? featured : allVisibleProducts).slice(0, 4)
+  }, [allVisibleProducts, searchQuery])
 
-  // IntersectionObserver for section reveals. A MutationObserver watches
-  // for nodes added later (e.g. product cards rendered after the catalog
-  // loads) and attaches the IntersectionObserver to them too.
-  useEffect(() => {
-    const selectors = ['section[id]', '.reveal-up', '.reveal-left', '.reveal-right', '.reveal-scale']
-    const selectorList = selectors.join(',')
+  const bestSellerProducts = useMemo(() => {
+    const sellers = allVisibleProducts.filter((p) => p.isBestSeller)
+    return sellers.length >= 5 ? sellers : allVisibleProducts
+  }, [allVisibleProducts])
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) entry.target.classList.add('revealed')
-        }
+  const heroShowcaseProducts = useMemo(
+    () => allVisibleProducts.slice(0, 3),
+    [allVisibleProducts],
+  )
+
+  const ritualCategories = useMemo(
+    () => [
+      {
+        title: 'Bathis',
+        subtitle: 'Sacred Temple Agarbathi',
+        href: '/collection?category=Bathis',
+        image: '/images/product1.png',
       },
-      { threshold: 0.08, rootMargin: '0px 0px -40px 0px' },
-    )
+      {
+        title: 'Cups',
+        subtitle: 'Pure Sambrani & Resins',
+        href: '/collection?category=Cups',
+        image: '/images/product4.png',
+      },
+      {
+        title: 'Combos',
+        subtitle: 'Festival Gift Hampers',
+        href: '/collection?category=Combos',
+        image: '/images/hero-banner-sticks.jpg',
+      },
+      {
+        title: 'Best Sellers',
+        subtitle: 'Devotee Favorites',
+        href: '/collection?category=Best+Sellers',
+        image: '/images/about-bg.png',
+      },
+    ],
+    [],
+  )
 
-    const observe = (root: ParentNode) => {
-      root.querySelectorAll(selectorList).forEach(el => io.observe(el))
-    }
-    observe(document)
-
-    const mo = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        m.addedNodes.forEach((node) => {
-          if (node.nodeType === 1) {
-            const el = node as Element
-            if (el.matches?.(selectorList)) io.observe(el)
-            observe(el)
-          }
+  const addToCart = useCallback(
+    (product: StoreProduct, silent = false) => {
+      if (!product.price) {
+        toast({ title: 'Price unavailable', description: 'This product has no price set.' })
+        return false
+      }
+      setCart((prev) => {
+        const existing = prev.find((item) => item.id === product.id)
+        if (existing) {
+          return prev.map((item) =>
+            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
+          )
+        }
+        return [
+          ...prev,
+          {
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            image: product.image,
+            quantity: 1,
+          },
+        ]
+      })
+      setJustAdded(product.id)
+      setTimeout(() => setJustAdded((curr) => (curr === product.id ? null : curr)), 1200)
+      if (!silent) {
+        toast({
+          title: 'Added to Bag',
+          description: `${product.name} added to your cart.`,
         })
       }
-    })
-    mo.observe(document.body, { childList: true, subtree: true })
+      return true
+    },
+    [toast],
+  )
 
-    return () => { io.disconnect(); mo.disconnect() }
-  }, [])
+  const handleBuyNow = useCallback(
+    (product: StoreProduct) => {
+      const ok = addToCart(product, true)
+      if (ok) router.push('/checkout')
+    },
+    [addToCart, router],
+  )
 
-  // Cart functions
-  const addToCart = useCallback((product: Product) => {
-    setCart(prev => {
-      const existing = prev.find(item => item.id === product.id)
-      if (existing) {
-        return prev.map(item =>
-          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-        )
-      }
-      return [...prev, { ...product, quantity: 1 }]
-    })
-    toast({
-      title: 'Added to Cart',
-      description: `${product.name} — view your cart to checkout`,
-    })
-  }, [toast])
-
-  const addPoojaSet = useCallback(() => {
-    const bundle: Product = {
-      id: 999,
-      name: 'Complete Pooja Collection',
-      subtitle: 'Festive Bundle • 40% Off',
-      fragrance: 'Curated set of sacred fragrances',
-      description: 'A handpicked festive bundle of our most beloved temple fragrances — perfect for daily pooja and special celebrations.',
-      price: 1499,
-      originalPrice: 2499,
-      image: '/images/product3.png',
-      category: 'Premium',
-      badge: 'Festive Set',
-      badgeColor: 'bg-temple-amber text-temple-deep',
-      rating: 4.9,
-      reviews: 412,
+  const handleToggleWishlist = useCallback((p: StoreProduct) => {
+    const entry: WishEntry = {
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      originalPrice: p.originalPrice,
+      image: p.image,
     }
-    addToCart(bundle)
-    router.push('/cart')
-  }, [addToCart, router])
-
-  const updateQuantity = useCallback((id: number, delta: number) => {
-    setCart(prev => prev.map(item => {
-      if (item.id === id) {
-        const newQty = item.quantity + delta
-        return newQty > 0 ? { ...item, quantity: newQty } : item
-      }
-      return item
-    }).filter(item => item.quantity > 0))
+    const next = toggleWishlistBackend(entry)
+    setWishlist(next.map((i) => i.id))
   }, [])
 
-  const removeFromCart = useCallback((id: number) => {
-    setCart(prev => prev.filter(item => item.id !== id))
-  }, [])
-
-  const toggleWishlist = useCallback((p: WishEntry) => {
-    const next = toggleWishlistBackend(p)
-    setWishlist(next.map(i => i.id))
-  }, [])
+  const handleNewsletterSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    const trimmed = newsletterEmail.trim()
+    if (!trimmed) return
+    toast({
+      title: 'Subscribed!',
+      description: 'You will receive sacred fragrance updates and offers.',
+    })
+    setNewsletterEmail('')
+  }
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
-  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
-
-  const filteredProducts = products.filter(p => {
-    const matchCategory = activeCategory === 'All' || p.category === activeCategory
-    const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.fragrance.toLowerCase().includes(searchQuery.toLowerCase())
-    return matchCategory && matchSearch
-  })
-
-  const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
   return (
-    <div className="min-h-screen bg-temple-cream">
-      {/* Scroll progress bar */}
-      <div className="scroll-progress-bar" />
+    <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#2D1410]">
+      {/* ====== 1. PREMIUM ANNOUNCEMENT BAR ====== */}
+      <div className="w-full bg-gradient-to-r from-[#450B12] via-[#5E121B] to-[#450B12] text-[#FAF3E6] py-2 px-4 text-center border-b border-[#B88A3B]/25">
+        <p className="text-[11px] sm:text-xs tracking-[0.08em] font-medium flex items-center justify-center gap-2">
+          <Sparkles className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
+          <span>Bring Home Positive Vibes with Our Premium Fragrances</span>
+          <Sparkles className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
+        </p>
+      </div>
 
-      {/* ====== HEADER ====== */}
-      <header className="sticky top-0 z-50 bg-temple-cream/95 border-b border-temple-gold/15" style={{ backdropFilter: 'blur(12px)' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          {/* Top bar */}
-          <div className="flex items-center justify-between py-1.5 text-[11px] text-temple-gold/80 border-b border-temple-gold/8">
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> +91 98765 43210</span>
-              <span className="hidden sm:flex items-center gap-1"><Mail className="w-3 h-3" /> info@shrifragrance.com</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Flame className="w-3 h-3 animate-diya" />
-              <span>Free Delivery on Orders Above ₹500</span>
-            </div>
+      {/* ====== 2. ELEGANT NAVIGATION HEADER ====== */}
+      <header className="sticky top-0 z-40 bg-[#FBF7F0]/95 backdrop-blur-md border-b border-[#E6DAC4]">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+          {/* Left: Mobile Menu + Brand Mark */}
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+              className="lg:hidden flex items-center justify-center w-10 h-10 rounded-lg text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <img
+                src={BRAND_LOGO_URL}
+                alt="Shri Fragrance"
+                width={42}
+                height={34}
+                className="h-8 sm:h-9 w-auto object-contain shrink-0"
+              />
+              <span
+                className="text-sm sm:text-[19px] font-semibold tracking-[0.06em] text-[#5E121B] truncate"
+                style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+              >
+                SHRI FRAGRANCE
+              </span>
+            </Link>
           </div>
 
-          {/* Main nav */}
-          <div className="flex items-center justify-between py-3 gap-4">
-            {/* Logo */}
-            <Link href="/" className="flex items-center gap-3 shrink-0">
-              <div className="relative">
-                <img src="/images/logo.png" alt="Shri Fragrance Logo" width={44} height={44} className="rounded-full" />
-                <div className="absolute -inset-1 rounded-full border border-temple-gold/20 animate-gold-border" />
-              </div>
-              <div className="hidden sm:block">
-                <h1 className="text-lg font-bold tracking-wider gold-text-static">SHRI FRAGRANCE</h1>
-                <p className="text-[9px] tracking-[0.2em] text-temple-saffron/80 uppercase">Sacred Temple Agarbathi</p>
-              </div>
-            </Link>
+          {/* Center: Luxury Desktop Links (mapped strictly to existing categories & routes) */}
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-7">
+            <div
+              className="relative"
+              onMouseEnter={() => setShopMenuOpen(true)}
+              onMouseLeave={() => setShopMenuOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => setShopMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] py-2 transition-colors cursor-pointer"
+              >
+                <span>Shop</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              </button>
 
-            {/* Desktop Nav */}
-            <nav className="hidden lg:flex items-center gap-1">
-              {[
-                { label: 'Home', href: '#home' },
-                { label: 'Collections', href: '/collection' },
-                { label: 'About', href: '#heritage' },
-                { label: 'Pooja Guide', href: '#pooja-guide' },
-                { label: 'Contact', href: '#contact' }
-              ].map(item => (
-                <Link key={item.label} href={item.href}
-                  className="px-3 py-2 text-sm font-medium text-temple-deep/80 hover:text-temple-saffron rounded-md hover:bg-temple-gold/5 transition-colors">
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+              {shopMenuOpen && (
+                <div className="absolute left-0 top-full pt-1 w-52 z-50">
+                  <div className="rounded-xl bg-[#FBF7F0] border border-[#E6DAC4] shadow-lg py-2">
+                    {[
+                      { label: 'View All Products', href: '/collection' },
+                      { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
+                      { label: 'Bathis', href: '/collection?category=Bathis' },
+                      { label: 'Cups', href: '/collection?category=Cups' },
+                      { label: 'Combos', href: '/collection?category=Combos' },
+                    ].map((sub) => (
+                      <Link
+                        key={sub.label}
+                        href={sub.href}
+                        onClick={() => setShopMenuOpen(false)}
+                        className="block px-4 py-2 text-xs font-medium text-[#3D1D17] hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
+                      >
+                        {sub.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
 
-            {/* Right actions */}
-            <div className="flex items-center gap-1">
-              {showSearch && (
+            {[
+              { label: 'Bathis', href: '/collection?category=Bathis' },
+              { label: 'Cups', href: '/collection?category=Cups' },
+              { label: 'Combos', href: '/collection?category=Combos' },
+              { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
+            ].map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          {/* Right: Search, Account, Cart */}
+          <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+            {showSearch && (
+              <div className="hidden md:flex items-center relative">
                 <Input
                   placeholder="Search fragrances..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 w-48 text-sm bg-white/90 border-temple-gold/25"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' })
+                    }
+                  }}
+                  className="h-9 w-44 lg:w-56 text-sm bg-white border-[#B88A3B]/35 focus:border-[#5E121B] pr-8"
                   autoFocus
                 />
-              )}
-              <Button variant="ghost" size="icon" onClick={() => { setShowSearch(!showSearch); if (showSearch) setSearchQuery('') }}
-                className="text-temple-deep/70 hover:text-temple-saffron h-10 w-10">
-                <Search className="w-[18px] h-[18px]" />
-              </Button>
-              <Link href="/cart">
-                <Button variant="ghost" size="icon"
-                  className="relative text-temple-deep/70 hover:text-temple-saffron h-10 w-10">
-                  <ShoppingCart className="w-[18px] h-[18px]" />
-                  {cartCount > 0 && (
-                    <Badge className="absolute -top-0.5 -right-0.5 h-4 w-4 flex items-center justify-center p-0 bg-temple-saffron text-white text-[9px] animate-diya">
-                      {cartCount}
-                    </Badge>
-                  )}
-                </Button>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2 text-[#7A5C38] hover:text-[#5E121B]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowSearch((curr) => !curr)
+                if (showSearch) setSearchQuery('')
+              }}
+              aria-label="Search products"
+              className="flex items-center justify-center w-10 h-10 rounded-full text-[#3D1D17] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors cursor-pointer"
+            >
+              <Search className="w-[18px] h-[18px]" />
+            </button>
+
+            {session ? (
+              <div className="flex items-center gap-0.5">
+                <Link
+                  href={session.role === 'admin' ? '/admin' : '/dashboard'}
+                  aria-label="Account"
+                  className="flex items-center gap-1.5 px-2 h-10 rounded-full text-xs font-medium text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
+                >
+                  <User className="w-[18px] h-[18px]" />
+                  <span className="hidden xl:inline max-w-[90px] truncate">
+                    {session.role === 'admin' ? 'Admin' : session.name.split(' ')[0]}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleAuthLogout}
+                  aria-label="Sign out"
+                  className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full text-[#5E121B]/75 hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                aria-label="Sign In"
+                className="flex items-center justify-center w-10 h-10 rounded-full text-[#3D1D17] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
+              >
+                <User className="w-[18px] h-[18px]" />
               </Link>
-              {session ? (
-                <>
-                  <Link href={session.role === 'admin' ? '/admin' : '/dashboard'} className="hidden sm:block">
-                    <Button variant="ghost" size="sm"
-                      className="text-temple-deep/80 hover:text-temple-saffron hover:bg-temple-gold/5 gap-2 px-2">
-                      <span className="w-7 h-7 rounded-full saffron-gradient text-white text-[11px] font-bold flex items-center justify-center">
-                        {session.name.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="text-xs font-medium max-w-[110px] truncate">{session.name.split(' ')[0]}</span>
-                    </Button>
-                  </Link>
-                  <Link href={session.role === 'admin' ? '/admin' : '/dashboard'} className="sm:hidden">
-                    <Button variant="ghost" size="icon" className="text-temple-deep/70 hover:text-temple-saffron h-10 w-10">
-                      <User className="w-[18px] h-[18px]" />
-                    </Button>
-                  </Link>
-                  <Button variant="ghost" size="icon" onClick={handleAuthLogout} aria-label="Logout"
-                    className="text-temple-deep/70 hover:text-temple-saffron h-10 w-10">
-                    <LogOut className="w-[18px] h-[18px]" />
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Link href="/login" className="hidden sm:block">
-                    <Button variant="ghost" size="sm"
-                      className="text-temple-deep/80 hover:text-temple-saffron text-xs font-medium">
-                      <LogIn className="w-4 h-4 mr-1" /> Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/signup" className="hidden sm:block">
-                    <Button size="sm"
-                      className="bg-temple-deep text-temple-gold hover:bg-temple-maroon border border-temple-gold/30 text-xs font-semibold">
-                      Sign Up
-                    </Button>
-                  </Link>
-                  <Link href="/login" className="sm:hidden">
-                    <Button variant="ghost" size="icon" className="text-temple-deep/70 hover:text-temple-saffron h-10 w-10">
-                      <User className="w-[18px] h-[18px]" />
-                    </Button>
-                  </Link>
-                </>
+            )}
+
+            <Link
+              href="/cart"
+              aria-label="Shopping cart"
+              className="relative flex items-center justify-center w-10 h-10 rounded-full text-[#3D1D17] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
+            >
+              <ShoppingBag className="w-[18px] h-[18px]" />
+              <span className="absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold flex items-center justify-center tabular-nums">
+                {cartCount}
+              </span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Mobile search input */}
+        {showSearch && (
+          <div className="md:hidden px-3 pb-3 pt-2 border-t border-[#E6DAC4] bg-[#FBF7F0]">
+            <div className="relative flex items-center">
+              <Search className="w-4 h-4 text-[#7A5C38] absolute left-3 pointer-events-none" />
+              <Input
+                placeholder="Search fragrances, cups, combos..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' })
+                  }
+                }}
+                className="pl-9 pr-9 h-10 text-sm bg-white border-[#B88A3B]/35"
+                autoFocus
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 text-[#7A5C38]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               )}
-              <Button variant="ghost" size="icon" aria-label="Open menu"
-                className="lg:hidden text-temple-deep/70 h-10 w-10"
-                onClick={() => setMobileMenuOpen(true)}>
-                <Menu className="w-5 h-5" />
-              </Button>
             </div>
           </div>
-
-          {/* Mobile Menu Drawer */}
-          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-            <SheetContent side="left" className="w-[82%] max-w-sm bg-temple-cream border-r-temple-gold/15 p-0">
-              <SheetHeader className="border-b border-temple-gold/12 px-5 py-4">
-                <SheetTitle className="flex items-center gap-3 text-temple-deep">
-                  <img src="/images/logo.png" alt="Shri Fragrance Logo" width={36} height={36} className="rounded-full" />
-                  <span className="text-base font-bold tracking-wider gold-text-static">SHRI FRAGRANCE</span>
-                </SheetTitle>
-              </SheetHeader>
-              <nav className="flex flex-col gap-1 px-3 py-4">
-                {[
-                  { label: 'Home', href: '#home' },
-                  { label: 'Collections', href: '/collection' },
-                  { label: 'About', href: '#heritage' },
-                  { label: 'Pooja Guide', href: '#pooja-guide' },
-                  { label: 'Contact', href: '#contact' }
-                ].map(item => (
-                  <Link key={item.label} href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between px-4 py-3.5 text-base font-medium text-temple-deep/85 hover:bg-temple-gold/10 active:bg-temple-gold/15 rounded-lg transition-colors">
-                    {item.label}
-                    <ChevronRight className="w-4 h-4 opacity-30" />
-                  </Link>
-                ))}
-              </nav>
-            </SheetContent>
-          </Sheet>
-        </div>
+        )}
       </header>
 
-      <main>
-        {/* ====== HERO SECTION ====== */}
-        <section id="home" className="relative min-h-[92vh] flex items-center overflow-hidden">
-          {/* Background image */}
-          <div className="absolute inset-0">
-            <img src="/images/hero-bg.png" alt="Temple background" className="absolute inset-0 w-full h-full object-cover" loading="eager" />
-            <div className="absolute inset-0 bg-gradient-to-br from-temple-maroon/94 via-temple-deep/88 to-temple-maroon/80" />
+      <MobileCategoryNav
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        categoryTree={categoryTree}
+        cartCount={cartCount}
+        session={session}
+      />
+
+      <main className="flex-1">
+        {/* ====== 3. LARGE EDITORIAL HERO SECTION ====== */}
+        <section
+          id="home"
+          className="relative overflow-hidden bg-gradient-to-r from-[#EFE5D4] via-[#DFCDB4] to-[#4A2218]"
+        >
+          {/* Ambient Temple Background Layer on Right */}
+          <div className="absolute inset-0 pointer-events-none">
+            <img
+              src="/images/hero-bg.png"
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover object-right opacity-45"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#F4ECDF]/96 via-[#EFE4D1]/92 to-[#4A2218]/85 lg:bg-gradient-to-r lg:from-[#F4ECDF] lg:via-[#EFE4D1]/88 lg:via-45% lg:to-[#3B1710]/78" />
           </div>
 
-          {/* Kolam pattern overlay */}
-          <div className="absolute inset-0 opacity-[0.03]">
-            <KolamPattern className="absolute top-10 right-10 w-[300px] h-[300px]" />
-            <KolamPattern className="absolute bottom-10 left-10 w-[250px] h-[250px]" />
-          </div>
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+              {/* Left Editorial Copy */}
+              <div className="lg:col-span-5 text-center lg:text-left">
+                <h1
+                  className="text-4xl sm:text-5xl lg:text-[54px] font-bold text-[#5E121B] leading-[1.08] tracking-tight"
+                  style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+                >
+                  A Fragrance
+                  <br />
+                  for Every
+                  <br />
+                  Sacred Moment
+                </h1>
 
-          {/* Floating gold particles */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="gold-particle"
-                style={{
-                  left: `${15 + i * 15}%`,
-                  bottom: `${10 + i * 8}%`,
-                  animationDelay: `${i * 0.7}s`,
-                  animationDuration: `${4 + i * 0.5}s`
-                }} />
-            ))}
-          </div>
+                <p className="mt-5 text-sm sm:text-base text-[#4A2B20]/90 max-w-sm mx-auto lg:mx-0 leading-relaxed">
+                  Elevate your prayers, fill your home with positivity.
+                </p>
 
-          {/* Mandala decoration */}
-          <div className="absolute right-[-80px] top-1/2 -translate-y-1/2 hidden xl:block opacity-[0.06]">
-            <MandalaSpin size={400} />
-          </div>
-
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 w-full">
-            <div className="max-w-2xl">
-              {/* Sacred badge */}
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/8 border border-temple-gold/20 mb-8 backdrop-blur-sm">
-                <DiyaFlame size={16} />
-                <span className="text-xs text-temple-amber/90 font-medium tracking-wide">Sacred Temple Traditions Since 1948</span>
+                <div className="mt-7 flex justify-center lg:justify-start">
+                  <Link
+                    href="#products"
+                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
+                  >
+                    <span>Explore Collections</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
               </div>
 
-              <h2 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-white mb-6 leading-[1.08]">
-                Shri Agarbathi<br />
-                <span className="gold-text">Premium Quality</span><br />
-                Sacred Origins
-              </h2>
+              {/* Right Editorial Packaging Stage (Existing Real Products) */}
+              <div className="lg:col-span-7">
+                <div className="relative mx-auto max-w-2xl pt-2 pb-4">
+                  {/* Warm sanctuary candlelight aura behind boxes */}
+                  <div className="absolute -inset-x-6 top-6 bottom-4 bg-radial from-[#D4A853]/20 via-transparent to-transparent blur-2xl pointer-events-none" />
+                  {/* Dark wood/temple table surface shadow */}
+                  <div className="absolute inset-x-4 bottom-0 h-8 bg-gradient-to-t from-[#1E0804]/80 via-[#3B1710]/45 to-transparent rounded-full blur-md pointer-events-none" />
 
-              <p className="text-base sm:text-lg text-white/65 mb-10 max-w-lg leading-relaxed">
-                Crafted to capture the sacred ambience, spiritual depth, and timeless fragrance
-                traditions of South Indian temples — bringing their serene essence into every moment.
-              </p>
-
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 mb-10 sm:mb-16">
-                <Button asChild size="lg"
-                  className="w-full sm:w-auto saffron-gradient text-white hover:brightness-110 px-8 py-6 text-base sm:text-sm font-semibold shadow-lg shadow-temple-saffron/30 transition-all animate-glow">
-                  <a href="#products">
-                    <Flame className="w-4 h-4 mr-2" />
-                    Explore Collection
-                  </a>
-                </Button>
-                <Button asChild variant="outline" size="lg"
-                  className="w-full sm:w-auto border-temple-gold/30 text-white/90 hover:bg-temple-gold/10 hover:border-temple-gold/50 px-8 py-6 text-base sm:text-sm bg-transparent">
-                  <a href="#pooja-guide">
-                    <Lamp className="w-4 h-4 mr-2" />
-                    Pooja Guide
-                  </a>
-                </Button>
-              </div>
-
-              {/* Stats */}
-              <div className="flex gap-8 sm:gap-14">
-                {[
-                  { value: 8, suffix: '', label: 'Sacred Fragrances' },
-                  { value: 75, suffix: '+', label: 'Years of Tradition' },
-                  { value: 500, suffix: 'K+', label: 'Happy Families' }
-                ].map((stat, i) => (
-                  <div key={i} className="text-center">
-                    <div className="text-2xl sm:text-3xl font-bold gold-text">
-                      <AnimatedCounter target={stat.value} suffix={stat.suffix} />
-                    </div>
-                    <p className="text-[11px] text-white/40 mt-1 tracking-wide">{stat.label}</p>
+                  <div className="relative grid grid-cols-3 gap-2.5 sm:gap-4 items-end px-1 sm:px-2">
+                    {heroShowcaseProducts.map((item, idx) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setQuickViewProduct(item)}
+                        aria-label={`View ${item.name}`}
+                        className={`group relative rounded-md overflow-hidden ring-1 ring-[#D4A853]/45 shadow-[0_22px_40px_-10px_rgba(18,5,3,0.75)] transition-all duration-300 hover:-translate-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
+                          idx === 1 ? '-translate-y-1.5 sm:-translate-y-3 z-10' : ''
+                        }`}
+                      >
+                        <div className="aspect-[2/2.8] w-full bg-[#240B06]">
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#1E0804]/45 to-transparent" />
+                      </button>
+                    ))}
                   </div>
-                ))}
+                </div>
               </div>
-            </div>
-          </div>
-
-          {/* Scroll indicator */}
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-temple-gold/40">
-            <span className="text-[10px] tracking-[0.3em] uppercase">Scroll</span>
-            <div style={{ animation: 'scroll-bounce 2s ease-in-out infinite' }}>
-              <ChevronDown className="w-5 h-5" />
             </div>
           </div>
         </section>
 
-        {/* ====== MARQUEE STRIP WITH THORANAM ====== */}
-        <div className="relative">
-          {/* Thoranam top */}
-          <div className="h-3 bg-gradient-to-r from-temple-gold/0 via-temple-gold/80 to-temple-gold/0" />
-          <div className="deep-maroon-gradient py-3 overflow-hidden">
-            <div className="flex animate-marquee whitespace-nowrap">
-              {['Free Delivery on Orders Above ₹500', '100% Natural Ingredients', 'Trusted by 500+ Temples', 'Handcrafted with Devotion', '75+ Years of Sacred Tradition', 'Festive Season Sale - Up to 40% Off',
-                'Free Delivery on Orders Above ₹500', '100% Natural Ingredients', 'Trusted by 500+ Temples', 'Handcrafted with Devotion', '75+ Years of Sacred Tradition', 'Festive Season Sale - Up to 40% Off'
-              ].map((msg, i) => (
-                <span key={i} className="text-temple-amber/90 text-xs font-medium mx-8 flex items-center gap-3">
-                  <DiyaFlame size={12} />
-                  {msg}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="h-1 bg-gradient-to-r from-temple-gold/0 via-temple-saffron/60 to-temple-gold/0" />
-        </div>
-
-        {/* ====== TRUST BADGES ====== */}
-        <section className="py-12 bg-white/40 kolam-pattern">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-              {trustBadges.map((badge, i) => (
-                <div key={i}
-                  className="reveal-scale temple-card bg-white p-6 rounded-xl text-center"
-                  style={{ transitionDelay: `${i * 100}ms` }}>
-                  <div className="w-14 h-14 rounded-full saffron-gradient flex items-center justify-center mx-auto mb-4 animate-glow">
-                    <badge.icon className="w-7 h-7 text-white" />
-                  </div>
-                  <h3 className="font-bold text-temple-deep text-sm mb-1">{badge.title}</h3>
-                  <p className="text-[11px] text-temple-gold/60">{badge.desc}</p>
+        {/* ====== 4. BRAND BENEFITS / TRUST INDICATORS ====== */}
+        <section
+          aria-label="Brand Benefits"
+          className="bg-[#FAF6EE] border-y border-[#E6DAC4]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E6DAC4]">
+              {[
+                { icon: Truck, label: 'Fast & Reliable Delivery' },
+                { icon: ShieldCheck, label: 'Trusted Quality' },
+                { icon: Flower2, label: 'Spiritual Wellness' },
+                { icon: Headphones, label: 'Dedicated Support' },
+              ].map((benefit, idx) => (
+                <div
+                  key={benefit.label}
+                  className={`flex items-center justify-center gap-3 py-4 sm:py-5 px-3 ${
+                    idx % 2 === 1 ? 'border-l border-[#E6DAC4] lg:border-l-0' : ''
+                  }`}
+                >
+                  <benefit.icon className="w-5 h-5 text-[#5E121B] stroke-[1.5] shrink-0" />
+                  <span className="text-xs sm:text-sm font-medium text-[#3D1D17]">
+                    {benefit.label}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* ====== PRODUCTS SECTION ====== */}
-        <section id="products" className="py-16 sm:py-20 bg-temple-cream">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            {/* Section header with thoranam */}
-            <div className="text-center mb-12 reveal-up">
-              <Badge className="bg-temple-gold/8 text-temple-gold border-temple-gold/15 mb-4">
-                <Sparkles className="w-3 h-3 mr-1" /> Sacred Collection
-              </Badge>
-              <div className="thoranam-arch pt-8">
-                <h2 className="text-3xl sm:text-4xl font-bold text-temple-deep mb-3">
-                  Our <span className="divine-text">Divine</span> Fragrances
-                </h2>
-              </div>
-              <p className="text-sm text-temple-gold/80 max-w-lg mx-auto mt-4">
-                Each agarbathi is handcrafted with sacred ingredients and blessed in temple traditions.
-              </p>
+        {/* ====== 5. DISCOVER BY RITUAL CATEGORY SECTION ====== */}
+        <section className="py-12 sm:py-16 bg-[#FAF6EE]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
+              <span className="hidden sm:block h-px w-20 bg-[#D9C7A8]" />
+              <h2
+                className="text-2xl sm:text-3xl font-bold text-[#5E121B] text-center"
+                style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+              >
+                Discover by Ritual
+              </h2>
+              <span className="hidden sm:block h-px w-20 bg-[#D9C7A8]" />
             </div>
 
-            {/* Category Tabs */}
-            <div className="mb-10 reveal-up">
-              <Tabs value={activeCategory} onValueChange={setActiveCategory} className="w-full">
-                <TabsList className="flex w-full sm:w-auto sm:mx-auto justify-start sm:justify-center flex-nowrap overflow-x-auto h-auto gap-1.5 bg-white/60 border border-temple-gold/10 p-1.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                  {(['All', ...Array.from(new Set(products.map(p => p.category)))]).map(cat => (
-                    <TabsTrigger key={cat} value={cat}
-                      style={activeCategory === cat ? {
-                        background: 'linear-gradient(135deg, #D4722A 0%, #C5972E 50%, #D4722A 100%)',
-                        color: '#fff',
-                        boxShadow: '0 4px 12px -2px rgba(212, 114, 42, 0.35)',
-                      } : undefined}
-                      className="shrink-0 font-medium text-temple-deep/70 hover:text-temple-deep data-[state=active]:text-white text-sm sm:text-xs px-5 py-2.5 min-h-[40px] rounded-lg transition-all">
-                      {cat}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            </div>
-
-            {/* Product Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProducts.map((product, idx) => {
-                const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-                const isWished = wishlist.includes(product.id)
-                return (
-                  <div key={product.id} className="reveal-scale" style={{ transitionDelay: `${idx * 80}ms` }}>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setQuickViewProduct(product)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          setQuickViewProduct(product)
-                        }
-                      }}
-                      className="group temple-card bg-white overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-temple-saffron/60 transition-all hover:-translate-y-0.5">
-                      <div className="relative overflow-hidden">
-                        <div className="relative aspect-square bg-gradient-to-b from-temple-cream/60 to-white p-6">
-                          <img src={product.image} alt={product.name} loading="lazy"
-                            className="object-contain p-4 w-full h-full group-hover:scale-105 transition-transform duration-500" />
-                          {/* Incense smoke decoration */}
-                          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 opacity-20">
-                            <div className="smoke-trail" style={{ animationDelay: '0s' }} />
-                            <div className="smoke-trail" style={{ animationDelay: '1s', left: '4px' }} />
-                          </div>
-                        </div>
-                        <Badge className={`absolute top-3 left-3 ${product.badgeColor} text-[10px] font-semibold px-2.5 py-0.5 shadow-sm`}>
-                          {product.badge}
-                        </Badge>
-                        <Badge className="absolute top-3 right-3 bg-temple-deep text-white text-[10px] px-2.5 py-0.5 shadow-sm animate-gold-border">
-                          -{discount}%
-                        </Badge>
-                        {/* Wishlist quick action */}
-                        <div className="absolute bottom-3 right-3 opacity-0 translate-y-3 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
-                          <Button size="icon" variant="secondary"
-                            className="h-9 w-9 rounded-full bg-white/95 shadow-md hover:bg-white"
-                            onClick={(e) => { e.stopPropagation(); toggleWishlist({ id: product.id, name: product.name, price: product.price, originalPrice: product.originalPrice, image: product.image }) }}
-                            aria-label="Wishlist">
-                            <Heart className={`w-4 h-4 ${isWished ? 'fill-red-500 text-red-500' : ''}`} />
-                          </Button>
-                        </div>
-                        {/* Tap-to-view hint */}
-                        <div className="absolute inset-x-0 bottom-0 px-4 py-2 bg-gradient-to-t from-temple-deep/85 via-temple-deep/55 to-transparent text-[10px] tracking-wider font-semibold text-temple-gold uppercase opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 pointer-events-none">
-                          <Eye className="w-3 h-3" /> Tap to view details
-                        </div>
-                      </div>
-                      <CardContent className="p-5">
-                        <div className="flex items-center gap-0.5 mb-2">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star key={i} className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'fill-temple-amber text-temple-amber' : 'text-temple-gold/20'}`} />
-                          ))}
-                          <span className="text-[10px] text-temple-gold/50 ml-1">({product.reviews})</span>
-                        </div>
-                        <h3 className="font-bold text-temple-deep text-sm mb-0.5">{product.name}</h3>
-                        <p className="text-[11px] text-temple-gold/60 mb-0.5">{product.subtitle}</p>
-                        <p className="text-[11px] text-temple-saffron/70 flex items-center gap-1">
-                          <FlameKindling className="w-3 h-3" /> {product.fragrance}
-                        </p>
-                        <div className="flex items-center gap-2 mt-3">
-                          <span className="text-lg font-bold text-temple-deep">₹{product.price}</span>
-                          <span className="text-xs text-temple-gold/40 line-through">₹{product.originalPrice}</span>
-                        </div>
-                      </CardContent>
-                      <CardFooter className="p-5 pt-0 flex gap-2">
-                        <Button onClick={(e) => { e.stopPropagation(); addToCart(product) }}
-                          className="flex-1 bg-temple-deep text-temple-gold hover:bg-temple-maroon border border-temple-gold/30 font-semibold text-xs h-10 transition-all shadow-md shadow-temple-deep/25"
-                          size="sm">
-                          <ShoppingCart className="w-3.5 h-3.5 mr-1.5" /> Add to Cart
-                        </Button>
-                        <Button onClick={(e) => { e.stopPropagation(); addToCart(product); router.push('/checkout') }}
-                          className="flex-1 saffron-gradient text-white hover:brightness-110 font-semibold text-xs h-10 transition-all shadow-md shadow-temple-saffron/25"
-                          size="sm">
-                          <Flame className="w-3.5 h-3.5 mr-1.5" /> Buy Now
-                        </Button>
-                      </CardFooter>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
+              {ritualCategories.map((cat) => (
+                <Link
+                  key={cat.title}
+                  href={cat.href}
+                  className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-[#2D1410] border border-[#E6DAC4] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                >
+                  <img
+                    src={cat.image}
+                    alt={cat.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1A0508]/92 via-[#1A0508]/45 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 flex items-end justify-between text-[#FAF6EE]">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-[0.14em] text-[#E5C16C] opacity-90">
+                        {cat.subtitle}
+                      </p>
+                      <h3
+                        className="text-base sm:text-lg font-semibold leading-tight mt-0.5"
+                        style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+                      >
+                        {cat.title}
+                      </h3>
                     </div>
+                    <ArrowRight className="w-4 h-4 text-[#FAF6EE]/90 transition-transform duration-200 group-hover:translate-x-1 shrink-0" />
                   </div>
-                )
-              })}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE ====== */}
+        <section id="products" className="pb-14 sm:pb-18 pt-2 bg-[#FAF6EE]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
+              <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />
+              <h2
+                className="text-2xl sm:text-3xl font-bold text-[#5E121B] text-center whitespace-nowrap"
+                style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+              >
+                {searchQuery.trim() ? 'Search Results' : 'The Signature Collection'}
+              </h2>
+              <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />
             </div>
 
-            {filteredProducts.length === 0 && (
-              <div className="text-center py-16">
-                <CircleDot className="w-10 h-10 text-temple-gold/20 mx-auto mb-3" />
-                <p className="text-temple-gold/50">
-                  {products.length === 0
-                    ? 'No products yet — add some from the admin panel.'
-                    : 'No products match your search.'}
+            {searchQuery.trim() && (
+              <div className="mb-6 flex items-center justify-between text-xs sm:text-sm text-[#7A5C38] bg-[#F5EFE4] px-4 py-2.5 rounded-lg border border-[#E6DAC4]">
+                <span>
+                  Showing {signatureProducts.length} results for{' '}
+                  <strong className="text-[#5E121B]">&ldquo;{searchQuery}&rdquo;</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-[#5E121B] font-semibold underline underline-offset-2 cursor-pointer"
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
+
+            {signatureProducts.length > 0 ? (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
+                {signatureProducts.map((product) => (
+                  <ProductShowcaseCard
+                    key={product.id}
+                    product={product}
+                    eager
+                    isWished={wishlist.includes(product.id)}
+                    justAdded={justAdded === product.id}
+                    onQuickView={setQuickViewProduct}
+                    onToggleWishlist={handleToggleWishlist}
+                    onAddToCart={(p) => addToCart(p)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-14 rounded-xl border border-dashed border-[#D9C7A8] bg-[#FDFBF7]">
+                <Package className="w-9 h-9 text-[#B88A3B]/60 mx-auto mb-2.5" />
+                <p className="text-sm font-medium text-[#5E121B]">
+                  No products match your search.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="mt-2 text-xs font-semibold text-[#9E6822] underline underline-offset-2 cursor-pointer"
+                >
+                  Reset search
+                </button>
               </div>
             )}
           </div>
         </section>
 
-        <OrnamentalDivider />
-
-        {/* ====== SPECIAL OFFER BANNER ====== */}
-        <section className="relative py-16 sm:py-20 overflow-hidden royal-gradient">
-          {/* Kolam overlay */}
-          <div className="absolute inset-0 opacity-[0.03]">
-            <KolamPattern className="absolute top-0 right-0 w-[400px] h-[400px]" />
-            <KolamPattern className="absolute bottom-0 left-0 w-[350px] h-[350px]" />
+        {/* ====== 7. PREMIUM BRAND STORY BANNER ====== */}
+        <section
+          id="heritage"
+          className="relative overflow-hidden bg-gradient-to-r from-[#4E0D15] via-[#6B1520] to-[#3B0A10] text-[#FAF6EE]"
+        >
+          {/* Blended Background Image on Right */}
+          <div className="hidden md:block absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none">
+            <img
+              src="/images/product6.png"
+              alt="Shri Fragrance Sacred Incense Ritual"
+              loading="lazy"
+              className="w-full h-full object-cover object-center opacity-70"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#6B1520] via-[#6B1520]/55 to-transparent" />
+            <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full border border-[#D4A853]/15 pointer-events-none" />
+            <div className="absolute -right-4 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-[#D4A853]/20 pointer-events-none" />
           </div>
 
-          {/* Temple bell decorations */}
-          <div className="absolute top-8 left-8 hidden lg:block opacity-30">
-            <TempleBell className="w-6 h-10" />
-          </div>
-          <div className="absolute top-8 right-8 hidden lg:block opacity-30">
-            <TempleBell className="w-6 h-10" />
-          </div>
-
-          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 flex flex-col lg:flex-row items-center justify-between gap-10">
-            <div className="flex-1 text-center lg:text-left reveal-left">
-              <Badge className="bg-temple-amber/15 text-temple-amber border-temple-amber/25 mb-4">
-                <Gem className="w-3 h-3 mr-1" /> Festive Special
-              </Badge>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
-                Complete Pooja Collection
-              </h2>
-              <p className="text-base text-white/65 mb-6 max-w-md">
-                Save <span className="text-temple-amber font-bold text-xl">40%</span> This Festive Season
-                — Includes Chandanam, Nag Champa, Rose Pushpam & Sambrani
-              </p>
-              <Button size="lg" onClick={addPoojaSet}
-                className="saffron-gradient text-white hover:brightness-110 px-8 py-6 text-sm font-bold shadow-xl shadow-temple-saffron/25 transition-all animate-glow">
-                <ShoppingCart className="w-4 h-4 mr-2" />
-                Shop Pooja Set — ₹1,499
-              </Button>
-            </div>
-
-            <div className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center shrink-0 reveal-right">
-              {/* Decorative mandala rings */}
-              <div className="absolute inset-0 border-2 border-temple-amber/20 rounded-full animate-mandala" style={{ animationDuration: '40s' }} />
-              <div className="absolute inset-5 border border-temple-amber/15 rounded-full animate-mandala" style={{ animationDuration: '30s', animationDirection: 'reverse' }} />
-              <div className="absolute inset-10 border border-temple-amber/10 rounded-full animate-mandala" style={{ animationDuration: '20s' }} />
-              <div className="relative z-10 text-center">
-                <div className="text-5xl sm:text-6xl font-black divine-text">40%</div>
-                <div className="text-sm font-bold text-white/80 tracking-wider">OFF</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <OrnamentalDivider />
-
-        {/* ====== HERITAGE STORY SECTION ====== */}
-        <section id="heritage" className="py-16 sm:py-20 bg-temple-cream">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-              <div className="relative reveal-left">
-                <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-temple-maroon/15">
-                  <img src="/images/about-bg.png" alt="Temple heritage" width={600} height={400}
-                    className="w-full h-auto object-cover" loading="lazy" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-temple-maroon/60 via-temple-maroon/20 to-transparent" />
-                  {/* Diya overlay */}
-                  <div className="absolute bottom-6 left-6">
-                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full border border-temple-gold/20">
-                      <DiyaFlame size={18} />
-                      <span className="text-white/90 font-medium text-xs">Since 1948</span>
-                    </div>
-                  </div>
-                  {/* Lotus decoration */}
-                  <div className="absolute top-4 right-4 opacity-40">
-                    <LotusIcon size={28} />
-                  </div>
-                </div>
-                {/* Floating stats */}
-                <div className="absolute -bottom-5 -right-5 bg-white rounded-xl shadow-xl p-4 border border-temple-gold/15 hidden sm:block animate-glow">
-                  <div className="text-center">
-                    <div className="text-xl font-bold gold-text-static">75+</div>
-                    <div className="text-[10px] text-temple-gold/70">Years Legacy</div>
-                  </div>
-                </div>
-                <div className="absolute -top-5 -left-5 bg-white rounded-xl shadow-xl p-4 border border-temple-gold/15 hidden sm:block">
-                  <div className="text-center">
-                    <div className="text-xl font-bold gold-text-static">500+</div>
-                    <div className="text-[10px] text-temple-gold/70">Temples Trust Us</div>
-                  </div>
-                </div>
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+            <div className="flex flex-col md:flex-row items-center md:items-center gap-6 md:gap-10 max-w-2xl">
+              <div className="text-[#D4A853] shrink-0">
+                <LotusOutlineIcon className="w-16 h-12 sm:w-20 sm:h-14" />
               </div>
 
-              <div className="reveal-right">
-                <Badge className="bg-temple-deep/8 text-temple-deep border-temple-deep/15 mb-4">
-                  <Award className="w-3 h-3 mr-1" /> Our Heritage
-                </Badge>
-                <h2 className="text-3xl sm:text-4xl font-bold text-temple-deep mb-6">
-                  A Legacy of <span className="gold-text-static">Sacred</span> Fragrance
+              <div className="text-center md:text-left">
+                <h2
+                  className="text-2xl sm:text-3xl font-bold text-[#FAF6EE]"
+                  style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+                >
+                  Our Brand Story
                 </h2>
-                <div className="space-y-4 text-temple-deep/75 text-sm leading-relaxed">
-                  <p>
-                    For over 75 years, Shri Fragrance has been the custodian of South India&apos;s most
-                    sacred incense traditions. Our journey began in the ancient temples of Tamil Nadu,
-                    where our founder learned the art of blending divine fragrances from temple priests.
+                <p className="mt-2.5 text-sm sm:text-base text-[#FAF6EE]/85 leading-relaxed max-w-lg">
+                  A journey of devotion, fragrance and tradition since 1948, bringing temple
+                  serenity and positivity to your home.
+                </p>
+
+                {storyExpanded && (
+                  <p className="mt-3 text-xs sm:text-sm text-[#FAF6EE]/75 leading-relaxed max-w-lg border-t border-[#D4A853]/25 pt-3">
+                    Handcrafted in small batches with Mysore sandalwood, Madurai jasmine, and
+                    natural sacred resins trusted by 500+ South Indian temples across three
+                    generations.
                   </p>
-                  <p>
-                    Each agarbathi is handcrafted using traditional methods passed down through three
-                    generations. We source the finest sandalwood from Mysore, jasmine from Madurai,
-                    and sacred herbs from the foothills of the Western Ghats.
-                  </p>
-                  <p>
-                    Today, our incense fills over 500 temples across South India, and we bring that
-                    same divine fragrance to your home pooja room.
-                  </p>
-                </div>
-                <div className="grid grid-cols-3 gap-4 mt-8">
-                  {[
-                    { icon: FlameKindling, label: 'Sacred Blends' },
-                    { icon: Flower2, label: 'Natural Herbs' },
-                    { icon: Sun, label: 'Sun-Dried' }
-                  ].map((item, i) => (
-                    <div key={i} className="text-center p-4 rounded-xl bg-white border border-temple-gold/10 temple-card">
-                      <item.icon className="w-6 h-6 text-temple-saffron mx-auto mb-2" />
-                      <span className="text-[11px] font-semibold text-temple-deep">{item.label}</span>
-                    </div>
-                  ))}
+                )}
+
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={() => setStoryExpanded((v) => !v)}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#D4A853]/70 text-xs sm:text-sm font-medium text-[#FAF6EE] hover:bg-[#D4A853]/15 transition-colors cursor-pointer"
+                  >
+                    <span>{storyExpanded ? 'Show Less' : 'Know More'}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#D4A853]" />
+                  </button>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <OrnamentalDivider />
-
-        {/* ====== POOJA GUIDE SECTION ====== */}
-        <section id="pooja-guide" className="py-16 sm:py-20 bg-white/40 kolam-pattern">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="text-center mb-12 reveal-up">
-              <Badge className="bg-temple-saffron/8 text-temple-saffron border-temple-saffron/15 mb-4">
-                <Lamp className="w-3 h-3 mr-1" /> Sacred Guide
-              </Badge>
-              <div className="thoranam-arch pt-8">
-                <h2 className="text-3xl sm:text-4xl font-bold text-temple-deep mb-3">
-                  The <span className="divine-text">Divine</span> Pooja Path
-                </h2>
-              </div>
-              <p className="text-sm text-temple-gold/80 max-w-lg mx-auto mt-4">
-                Follow these sacred steps to create a blessed atmosphere in your home pooja room.
-              </p>
-            </div>
-
-            {/* Steps with connecting line */}
-            <div className="relative">
-              <div className="hidden lg:block absolute top-1/2 left-[8%] right-[8%] h-px bg-gradient-to-r from-temple-gold/10 via-temple-saffron/30 to-temple-gold/10" />
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-6">
-                {poojaSteps.map((step, i) => (
-                  <div key={step.step} className="reveal-scale" style={{ transitionDelay: `${i * 120}ms` }}>
-                    <div className="text-center p-6 rounded-xl bg-white border border-temple-gold/10 temple-card group">
-                      <div className="relative mx-auto mb-4">
-                        <div className="w-16 h-16 rounded-full saffron-gradient flex items-center justify-center mx-auto group-hover:scale-110 transition-transform duration-500 animate-glow">
-                          <step.icon className="w-7 h-7 text-white" />
-                        </div>
-                        <div className="absolute -top-2 -right-1 w-6 h-6 rounded-full bg-temple-deep text-white text-[10px] font-bold flex items-center justify-center animate-diya">
-                          {step.step}
-                        </div>
-                      </div>
-                      <h3 className="font-bold text-temple-deep text-sm mb-1.5">{step.title}</h3>
-                      <p className="text-[11px] text-temple-deep/50 leading-relaxed">{step.desc}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <OrnamentalDivider />
-
-        {/* ====== TESTIMONIALS ====== */}
-        <section className="py-16 sm:py-20 bg-temple-cream">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="text-center mb-12 reveal-up">
-              <Badge className="bg-temple-gold/8 text-temple-gold border-temple-gold/15 mb-4">
-                <Sparkles className="w-3 h-3 mr-1" /> Devotee Reviews
-              </Badge>
-              <div className="thoranam-arch pt-8">
-                <h2 className="text-3xl sm:text-4xl font-bold text-temple-deep">
-                  Blessed by <span className="divine-text">Devotees</span>
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {testimonials.map((t, i) => (
-                <div key={i} className="reveal-scale" style={{ transitionDelay: `${i * 120}ms` }}>
-                  <div className="temple-card h-full bg-white">
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-0.5 mb-4">
-                        {Array.from({ length: t.rating }).map((_, i) => (
-                          <Star key={i} className="w-4 h-4 fill-temple-amber text-temple-amber" />
-                        ))}
-                      </div>
-                      <p className="text-sm text-temple-deep/70 leading-relaxed mb-5">&ldquo;{t.text}&rdquo;</p>
-                      <div className="flex items-center gap-3 pt-4 border-t border-temple-gold/10">
-                        <div className="w-10 h-10 rounded-full saffron-gradient flex items-center justify-center text-white text-xs font-bold animate-glow">
-                          {t.avatar}
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-temple-deep">{t.name}</p>
-                          <p className="text-[11px] text-temple-gold/60">{t.location}</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ====== FOOTER (includes Sacred Updates Newsletter #contact) ====== */}
-        <SiteFooter />
+        {/* ====== 8. BEST SELLERS 3D CAROUSEL SECTION ====== */}
+        <BestsellerCarousel3D
+          products={bestSellerProducts}
+          wishlist={wishlist}
+          justAdded={justAdded}
+          onQuickView={setQuickViewProduct}
+          onToggleWishlist={handleToggleWishlist}
+          onAddToCart={(p) => addToCart(p)}
+        />
       </main>
 
+      {/* ====== 9. ELEGANT MULTI-COLUMN FOOTER ====== */}
+      <footer id="contact" className="bg-[#520F17] text-[#FAF6EE] border-t border-[#B88A3B]/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-8">
+            {/* Brand Column */}
+            <div className="lg:col-span-3 flex flex-col items-start">
+              <LotusOutlineIcon className="w-11 h-8 text-[#D4A853] mb-2" />
+              <h2
+                className="text-lg font-semibold tracking-[0.08em] text-[#FAF6EE]"
+                style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+              >
+                SHRI FRAGRANCE
+              </h2>
+              <p className="text-xs text-[#FAF6EE]/70 mt-1">
+                Fragrance for a Better Tomorrow
+              </p>
+              <div className="mt-4 space-y-1.5 text-xs text-[#FAF6EE]/70">
+                <a
+                  href="tel:+919876543210"
+                  className="flex items-center gap-2 hover:text-[#D4A853] transition-colors"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#D4A853]" />
+                  <span>+91 98765 43210</span>
+                </a>
+                <a
+                  href="mailto:info@shrifragrance.com"
+                  className="flex items-center gap-2 hover:text-[#D4A853] transition-colors"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#D4A853]" />
+                  <span>info@shrifragrance.com</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Quick Links */}
+            <div className="lg:col-span-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-3.5">
+                Quick Links
+              </h3>
+              <ul className="space-y-2 text-xs text-[#FAF6EE]/75">
+                {[
+                  { label: 'Home', href: '#home' },
+                  { label: 'Shop', href: '/collection' },
+                  { label: 'Our Story', href: '#heritage' },
+                  { label: 'Contact', href: '#contact' },
+                ].map((link) => (
+                  <li key={link.label}>
+                    <Link href={link.href} className="hover:text-[#D4A853] transition-colors">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Categories (Existing Catalog Categories Only) */}
+            <div className="lg:col-span-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-3.5">
+                Categories
+              </h3>
+              <ul className="space-y-2 text-xs text-[#FAF6EE]/75">
+                {[
+                  { label: 'Bathis', href: '/collection?category=Bathis' },
+                  { label: 'Cups', href: '/collection?category=Cups' },
+                  { label: 'Combos', href: '/collection?category=Combos' },
+                  { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
+                ].map((cat) => (
+                  <li key={cat.label}>
+                    <Link href={cat.href} className="hover:text-[#D4A853] transition-colors">
+                      {cat.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Customer Care (Existing Routes Only) */}
+            <div className="lg:col-span-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-3.5">
+                Customer Care
+              </h3>
+              <ul className="space-y-2 text-xs text-[#FAF6EE]/75">
+                {[
+                  { label: 'My Account', href: '/dashboard' },
+                  { label: 'Shopping Cart', href: '/cart' },
+                  { label: 'Checkout', href: '/checkout' },
+                  { label: 'Sign In', href: '/login' },
+                ].map((care) => (
+                  <li key={care.label}>
+                    <Link href={care.href} className="hover:text-[#D4A853] transition-colors">
+                      {care.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Stay Connected / Newsletter */}
+            <div className="lg:col-span-3">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-2">
+                Stay Connected
+              </h3>
+              <p className="text-xs text-[#FAF6EE]/70 mb-3">
+                Subscribe for spiritual updates
+              </p>
+              <form onSubmit={handleNewsletterSubmit} className="flex items-stretch gap-1.5">
+                <input
+                  type="email"
+                  required
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  aria-label="Enter your email"
+                  className="flex-1 min-w-0 h-9 rounded-md border border-[#D4A853]/35 bg-[#3A0A10]/70 px-3 text-xs text-[#FAF6EE] placeholder:text-[#FAF6EE]/45 focus:outline-none focus:border-[#D4A853]"
+                />
+                <button
+                  type="submit"
+                  aria-label="Subscribe to newsletter"
+                  className="h-9 w-9 rounded-md bg-[#C89B42] hover:bg-[#D4A853] text-[#3A0A10] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <ChevronsRight className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-[#FAF6EE]/10 py-4 px-4 text-center">
+          <p className="text-[11px] text-[#FAF6EE]/60">
+            © {new Date().getFullYear()} Shri Fragrance. All rights reserved.
+          </p>
+        </div>
+      </footer>
 
       {/* ====== QUICK VIEW DIALOG ====== */}
-      <Dialog open={!!quickViewProduct} onOpenChange={() => setQuickViewProduct(null)}>
-        <DialogContent className="max-w-lg bg-temple-cream">
+      <Dialog open={!!quickViewProduct} onOpenChange={(open) => !open && setQuickViewProduct(null)}>
+        <DialogContent className="max-w-lg bg-[#FAF6EE] border-[#B88A3B]/30">
           {quickViewProduct && (
             <>
               <DialogTitle className="sr-only">{quickViewProduct.name}</DialogTitle>
-              <DialogDescription className="sr-only">{quickViewProduct.subtitle} — {quickViewProduct.fragrance}</DialogDescription>
-              <div className="flex flex-col sm:flex-row gap-5 p-2">
-                <div className="flex-1 bg-white rounded-xl p-4">
-                  <img src={quickViewProduct.image} alt={quickViewProduct.name} className="w-full h-auto object-contain" />
+              <DialogDescription className="sr-only">
+                {quickViewProduct.parentCategory} · ₹{quickViewProduct.price}
+              </DialogDescription>
+              <div className="flex flex-col sm:flex-row gap-5 p-1">
+                <div className="flex-1 bg-white rounded-xl p-4 border border-[#B88A3B]/15 flex items-center justify-center aspect-square">
+                  <img
+                    src={quickViewProduct.image}
+                    alt={quickViewProduct.name}
+                    className="max-w-full max-h-full w-auto h-auto object-contain"
+                  />
                 </div>
-                <div className="flex-1 space-y-3">
-                  <div>
-                    <Badge className={`${quickViewProduct.badgeColor} text-[10px] mb-2`}>{quickViewProduct.badge}</Badge>
-                    <h3 className="text-lg font-bold text-temple-deep">{quickViewProduct.name}</h3>
-                    <p className="text-xs text-temple-gold/60">{quickViewProduct.subtitle}</p>
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} className={`w-3.5 h-3.5 ${i < Math.floor(quickViewProduct.rating) ? 'fill-temple-amber text-temple-amber' : 'text-temple-gold/20'}`} />
-                    ))}
-                    <span className="text-[10px] text-temple-gold/50 ml-1">({quickViewProduct.reviews} reviews)</span>
-                  </div>
-                  <p className="text-xs text-temple-saffron/70 flex items-center gap-1">
-                    <FlameKindling className="w-3 h-3" /> {quickViewProduct.fragrance}
-                  </p>
-                  {quickViewProduct.description && (
-                    <p className="text-xs text-temple-deep/70 leading-relaxed">
-                      {quickViewProduct.description}
+                <div className="flex-1 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A5C38]">
+                      {quickViewProduct.parentCategory} · {quickViewProduct.subcategory}
                     </p>
-                  )}
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold text-temple-deep">₹{quickViewProduct.price}</span>
-                    <span className="text-sm text-temple-gold/40 line-through">₹{quickViewProduct.originalPrice}</span>
+                    <h3
+                      className="text-xl font-bold text-[#3D0D14]"
+                      style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+                    >
+                      {quickViewProduct.name}
+                    </h3>
+                    <div className="flex items-center gap-0.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${
+                            i < Math.floor(quickViewProduct.rating)
+                              ? 'fill-[#B88A3B] text-[#B88A3B]'
+                              : 'text-[#B88A3B]/25'
+                          }`}
+                        />
+                      ))}
+                      <span className="text-[11px] text-[#7A5C38] ml-1.5 tabular-nums">
+                        ({quickViewProduct.reviews})
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#7A5C38] flex items-center gap-1 pt-1">
+                      <FlameKindling className="w-3.5 h-3.5 text-[#B88A3B]" />
+                      {quickViewProduct.status}
+                    </p>
+                    <p className="text-2xl font-bold text-[#5E121B] tabular-nums pt-2">
+                      ₹{quickViewProduct.price}
+                    </p>
                   </div>
+
                   <div className="flex gap-2">
-                    <Button onClick={() => { addToCart(quickViewProduct); setQuickViewProduct(null) }}
-                      className="flex-1 bg-temple-deep text-temple-gold hover:bg-temple-maroon border border-temple-gold/30 font-semibold shadow-md shadow-temple-deep/25">
-                      <ShoppingCart className="w-4 h-4 mr-2" /> Add to Cart
+                    <Button
+                      onClick={() => {
+                        setQuickViewProduct(null)
+                        handleBuyNow(quickViewProduct)
+                      }}
+                      className="flex-1 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/40 font-semibold h-11"
+                    >
+                      <Flame className="w-4 h-4 mr-1.5" /> Buy Now
                     </Button>
-                    <Button onClick={() => { addToCart(quickViewProduct); setQuickViewProduct(null); router.push('/checkout') }}
-                      className="flex-1 saffron-gradient text-white hover:brightness-110 font-semibold shadow-md shadow-temple-saffron/25">
-                      <Flame className="w-4 h-4 mr-2" /> Buy Now
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        addToCart(quickViewProduct)
+                        setQuickViewProduct(null)
+                      }}
+                      className="flex-1 border-[#B88A3B]/40 text-[#5E121B] hover:bg-[#5E121B]/5 font-semibold h-11"
+                    >
+                      <ShoppingBag className="w-4 h-4 mr-1.5" /> Add to Bag
                     </Button>
                   </div>
                 </div>
@@ -1182,17 +1219,6 @@ export default function Home() {
           )}
         </DialogContent>
       </Dialog>
-
-      {/* ====== SCROLL TO TOP ====== */}
-      {showScrollTop && (
-        <button
-          onClick={scrollToTop}
-          className="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full saffron-gradient text-white shadow-xl shadow-temple-saffron/30 flex items-center justify-center hover:brightness-110 transition-all animate-fade-in"
-          style={{ boxShadow: '0 4px 20px rgba(212, 114, 42, 0.4)' }}
-        >
-          <ArrowUp className="w-5 h-5" />
-        </button>
-      )}
     </div>
   )
 }
