@@ -21,10 +21,6 @@ import {
   ChevronsRight,
   Phone,
   Mail,
-  Volume2,
-  VolumeX,
-  Play,
-  Pause,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -359,8 +355,6 @@ export default function Home() {
   const [storyExpanded, setStoryExpanded] = useState(false)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const heroVideoRef = useRef<HTMLVideoElement>(null)
-  const [heroMuted, setHeroMuted] = useState(true)
-  const [heroPlaying, setHeroPlaying] = useState(true)
 
   useEffect(() => {
     const vid = heroVideoRef.current
@@ -390,31 +384,6 @@ export default function Home() {
     const sellers = allVisibleProducts.filter((p) => p.isBestSeller)
     return sellers.length >= 5 ? sellers : allVisibleProducts
   }, [allVisibleProducts])
-
-  const toggleHeroMute = useCallback(() => {
-    const vid = heroVideoRef.current
-    const nextMuted = vid ? !vid.muted : !heroMuted
-    if (vid) {
-      vid.muted = nextMuted
-    }
-    setHeroMuted(nextMuted)
-  }, [heroMuted])
-
-  const toggleHeroPlayback = useCallback(() => {
-    const vid = heroVideoRef.current
-    if (!vid) return
-    if (vid.paused) {
-      void vid.play().catch(() => {
-        vid.muted = true
-        setHeroMuted(true)
-        void vid.play().catch(() => {})
-      })
-      setHeroPlaying(true)
-    } else {
-      vid.pause()
-      setHeroPlaying(false)
-    }
-  }, [])
 
   const ritualCategories = useMemo(
     () => [
@@ -744,47 +713,16 @@ export default function Home() {
               ref={heroVideoRef}
               src="/videos/hero-promo.mp4"
               autoPlay
-              muted={heroMuted}
+              muted
               loop
               playsInline
               preload="auto"
-              onPlay={() => setHeroPlaying(true)}
-              onPause={() => setHeroPlaying(false)}
               className="w-full h-full object-contain lg:object-cover object-center"
             />
 
             {/* Subtle editorial contrast scrim on desktop left column so copy stays crisp */}
             <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4ECDF]/95 via-[#F4ECDF]/72 via-28% to-transparent to-48%" />
             <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1A0704]/35 via-transparent to-transparent" />
-
-            {/* Interactive Playback & Audio Controls */}
-            <div className="absolute bottom-3 right-3 lg:bottom-5 lg:right-6 z-20 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleHeroPlayback}
-                aria-label={heroPlaying ? 'Pause hero video' : 'Play hero video'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/65 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
-              >
-                {heroPlaying ? (
-                  <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                ) : (
-                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-0.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleHeroMute}
-                aria-label={heroMuted ? 'Unmute hero video audio' : 'Mute hero video audio'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/65 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
-              >
-                {heroMuted ? (
-                  <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E5C16C]" />
-                )}
-              </button>
-            </div>
           </div>
 
           {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
@@ -820,18 +758,18 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ====== DISCOVER BY RITUAL CATEGORY SECTION ====== */}
-        <section className="pt-6 pb-10 sm:pt-8 sm:pb-12 bg-[#FAF6EE]">
+        {/* ====== DISCOVER BY RITUAL CATEGORY SECTION (BURGUNDY) ====== */}
+        <section className="py-10 sm:py-12 bg-gradient-to-b from-[#4E0D15] via-[#5E121B] to-[#3B0A10] text-[#FAF6EE] border-b border-[#D4A853]/30">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-center gap-4 mb-5 sm:mb-7">
-              <span className="hidden sm:block h-px w-20 bg-[#D9C7A8]" />
+            <div className="flex items-center justify-center gap-4 mb-6 sm:mb-8">
+              <span className="hidden sm:block h-px w-20 bg-[#D4A853]/55" />
               <h2
-                className="text-2xl sm:text-3xl font-bold text-[#5E121B] text-center"
+                className="text-2xl sm:text-3xl font-bold text-[#FAF6EE] text-center"
                 style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
               >
                 Discover by Ritual
               </h2>
-              <span className="hidden sm:block h-px w-20 bg-[#D9C7A8]" />
+              <span className="hidden sm:block h-px w-20 bg-[#D4A853]/55" />
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
@@ -839,7 +777,7 @@ export default function Home() {
                 <Link
                   key={cat.title}
                   href={cat.href}
-                  className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-[#2D1410] border border-[#E6DAC4] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                  className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-[#2D1410] border border-[#D4A853]/35 shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:border-[#D4A853]/70"
                 >
                   <img
                     src={cat.image}
@@ -868,8 +806,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE ====== */}
-        <section id="products" className="pb-14 sm:pb-18 pt-2 bg-[#FAF6EE]">
+        {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE (IVORY) ====== */}
+        <section id="products" className="py-10 sm:py-14 bg-[#FAF6EE]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
               <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />

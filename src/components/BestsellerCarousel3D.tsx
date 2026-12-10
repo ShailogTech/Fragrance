@@ -203,7 +203,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
     <section
       id="best-sellers"
       aria-label="Best Sellers 3D Carousel"
-      className="relative py-12 sm:py-16 overflow-hidden bg-gradient-to-b from-[#360606] via-[#5E121B] to-[#3B0709] text-[#FAF6EE] border-y-2 border-[#D4A853]/50"
+      className="relative py-12 sm:py-16 overflow-hidden bg-gradient-to-b from-[#FAF6EE] via-[#F2E7D5] to-[#EAE0CC] text-[#2D1410] border-y-2 border-[#D4A853]/45"
       onMouseEnter={() => {
         isHovered.current = true
       }}
@@ -214,16 +214,16 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
       {/* Dynamic Radial Aura & Mandala Backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-60 transition-all duration-700"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-65 transition-all duration-700"
           style={{
             background:
-              'radial-gradient(circle, rgba(212, 168, 83, 0.34) 0%, rgba(184, 138, 59, 0.12) 48%, rgba(54, 6, 6, 0) 72%)',
+              'radial-gradient(circle, rgba(212, 168, 83, 0.28) 0%, rgba(184, 138, 59, 0.12) 48%, rgba(250, 246, 238, 0) 72%)',
           }}
         />
 
         <svg
           viewBox="0 0 400 400"
-          className="animate-mandala absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] sm:w-[660px] h-[500px] sm:h-[660px] opacity-[0.09] text-[#D4A853]"
+          className="animate-mandala absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] sm:w-[660px] h-[500px] sm:h-[660px] opacity-[0.14] text-[#B88A3B]"
           fill="none"
         >
           <circle cx="200" cy="200" r="190" stroke="currentColor" strokeWidth="1.2" strokeDasharray="6 6" />
@@ -243,14 +243,17 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
         {/* Kinetic Background Watermark */}
         <div className="absolute inset-x-0 top-[24%] flex flex-col items-center justify-center select-none overflow-hidden">
           <span
-            className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#D4A853]/25 transition-all duration-500"
+            className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#9E6822]/30 transition-all duration-500"
             style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
           >
             {activeProduct.parentCategory}
           </span>
           <span
-            className="text-[48px] sm:text-[108px] lg:text-[148px] font-bold uppercase tracking-[-0.03em] leading-none text-[#FAF6EE]/[0.05] whitespace-nowrap transition-all duration-500"
-            style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+            className="text-[48px] sm:text-[108px] lg:text-[148px] font-bold uppercase tracking-[-0.03em] leading-none whitespace-nowrap transition-all duration-500"
+            style={{
+              fontFamily: 'var(--font-display), Georgia, serif',
+              color: 'rgba(94, 18, 27, 0.06)',
+            }}
           >
             {activeShortLabel}
           </span>
@@ -259,15 +262,15 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
 
       {/* Section Header */}
       <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-4 sm:mb-6">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#2B0406]/80 border border-[#D4A853]/45 text-[11px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2.5">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#5E121B] border border-[#B88A3B]/55 text-[11px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2.5 shadow-sm">
           <span className="w-2 h-2 rounded-full bg-[#D4A853] animate-pulse" />
           <span>Trusted by 500+ South Indian Temples</span>
         </div>
         <h2
-          className="text-3xl sm:text-4xl font-bold text-[#FAF6EE]"
+          className="text-3xl sm:text-4xl font-bold text-[#5E121B]"
           style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
         >
-          Best <span className="text-[#E5C16C] italic">Sellers</span>
+          Best <span className="text-[#9E6822] italic">Sellers</span>
         </h2>
       </div>
 
@@ -299,7 +302,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                 }}
                 className="carousel-slide w-[290px] sm:w-[360px] md:w-[395px]"
               >
-                <div className="relative rounded-[24px] bg-[#FAF6EE] text-[#2D1410] border-2 border-[#D4A853] shadow-[0_28px_70px_-15px_rgba(32,3,5,0.65)] p-4 sm:p-5 overflow-hidden">
+                <div className="relative rounded-[24px] bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_24px_60px_-15px_rgba(94,18,27,0.25)] p-4 sm:p-5 overflow-hidden">
                   {/* Top Category & Rating Strip */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="px-2.5 py-1 rounded-full bg-[#8B1A1A] text-[#FAF6EE] text-[10px] font-bold uppercase tracking-wider">
@@ -466,7 +469,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
           type="button"
           onClick={prevSlide}
           aria-label="Previous Bestseller"
-          className="absolute left-2 sm:left-6 lg:left-12 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#360606]/90 hover:bg-[#D4A853] text-[#D4A853] hover:text-[#360606] border-2 border-[#D4A853]/70 shadow-xl flex items-center justify-center transition-all cursor-pointer"
+          className="absolute left-2 sm:left-6 lg:left-12 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center transition-all cursor-pointer"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -476,7 +479,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
           type="button"
           onClick={nextSlide}
           aria-label="Next Bestseller"
-          className="absolute right-2 sm:right-6 lg:right-12 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#360606]/90 hover:bg-[#D4A853] text-[#D4A853] hover:text-[#360606] border-2 border-[#D4A853]/70 shadow-xl flex items-center justify-center transition-all cursor-pointer"
+          className="absolute right-2 sm:right-6 lg:right-12 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center transition-all cursor-pointer"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -484,7 +487,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
 
       {/* Bottom Carousel Dock: Autoplay Ring + Thumbnail Pills + View All Link */}
       <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
-        <div className="rounded-2xl lg:rounded-full bg-[#2B0507]/90 backdrop-blur-md border border-[#D4A853]/40 px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row items-center justify-between gap-3 shadow-2xl">
+        <div className="rounded-2xl lg:rounded-full bg-[#3B0A10]/95 backdrop-blur-md border border-[#D4A853]/45 px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row items-center justify-between gap-3 shadow-2xl">
           {/* Play/Pause Autoplay Ring & Counter */}
           <div className="flex items-center gap-3 shrink-0">
             <button
