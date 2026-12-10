@@ -733,28 +733,66 @@ export default function Home() {
       />
 
       <main className="flex-1">
-        {/* ====== 3. LARGE EDITORIAL HERO SECTION ====== */}
+        {/* ====== 3. LARGE EDITORIAL FULL-BLEED VIDEO HERO SECTION ====== */}
         <section
           id="home"
-          className="relative overflow-hidden bg-gradient-to-r from-[#EFE5D4] via-[#DFCDB4] to-[#4A2218]"
+          className="relative overflow-hidden bg-[#1A0704] border-b border-[#D4A853]/30 lg:min-h-[540px] lg:h-[min(calc(100svh-76px),700px)] lg:flex lg:items-center"
         >
-          {/* Ambient Temple Background Layer on Right */}
-          <div className="absolute inset-0 pointer-events-none">
-            <img
-              src="/images/hero-bg.png"
-              alt=""
-              aria-hidden="true"
-              className="w-full h-full object-cover object-right opacity-45"
+          {/* Full-Bleed Hero Promotional Video (edge-to-edge 16:9 on mobile/tablet, full-section fill on desktop) */}
+          <div className="relative w-full aspect-video bg-[#1A0704] lg:absolute lg:inset-0 lg:aspect-auto lg:h-full">
+            <video
+              ref={heroVideoRef}
+              src="/videos/hero-promo.mp4"
+              autoPlay
+              muted={heroMuted}
+              loop
+              playsInline
+              preload="auto"
+              onPlay={() => setHeroPlaying(true)}
+              onPause={() => setHeroPlaying(false)}
+              className="w-full h-full object-contain lg:object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#F4ECDF]/96 via-[#EFE4D1]/92 to-[#4A2218]/85 lg:bg-gradient-to-r lg:from-[#F4ECDF] lg:via-[#EFE4D1]/88 lg:via-45% lg:to-[#3B1710]/78" />
+
+            {/* Subtle editorial contrast scrim on desktop left column so copy stays crisp */}
+            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4ECDF]/95 via-[#F4ECDF]/72 via-28% to-transparent to-48%" />
+            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1A0704]/35 via-transparent to-transparent" />
+
+            {/* Interactive Playback & Audio Controls */}
+            <div className="absolute bottom-3 right-3 lg:bottom-5 lg:right-6 z-20 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleHeroPlayback}
+                aria-label={heroPlaying ? 'Pause hero video' : 'Play hero video'}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/65 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
+              >
+                {heroPlaying ? (
+                  <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-0.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleHeroMute}
+                aria-label={heroMuted ? 'Unmute hero video audio' : 'Mute hero video audio'}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/65 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
+              >
+                {heroMuted ? (
+                  <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E5C16C]" />
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4 sm:pt-10 sm:pb-6 lg:py-12">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-center">
-              {/* Left Editorial Copy */}
-              <div className="lg:col-span-5 text-center lg:text-left">
+          {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
+          <div className="relative z-10 w-full bg-gradient-to-b from-[#EFE5D4] to-[#FAF6EE] lg:bg-none lg:pointer-events-none">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
+              <div className="max-w-sm lg:max-w-[390px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
                 <h1
-                  className="text-3xl sm:text-5xl lg:text-[54px] font-bold text-[#5E121B] leading-[1.08] tracking-tight"
+                  className="text-3xl sm:text-5xl lg:text-[52px] font-bold text-[#5E121B] leading-[1.08] tracking-tight"
                   style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
                 >
                   A Fragrance
@@ -764,7 +802,7 @@ export default function Home() {
                   Sacred Moment
                 </h1>
 
-                <p className="mt-3 sm:mt-4 text-sm sm:text-base text-[#4A2B20]/90 max-w-sm mx-auto lg:mx-0 leading-relaxed">
+                <p className="mt-2.5 sm:mt-4 text-sm sm:text-base text-[#4A2B20]/95 leading-relaxed">
                   Elevate your prayers, fill your home with positivity.
                 </p>
 
@@ -776,58 +814,6 @@ export default function Home() {
                     <span>Explore Collections</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
-                </div>
-              </div>
-
-              {/* Right Editorial Hero Promotional Video */}
-              <div className="lg:col-span-7">
-                <div className="relative mx-auto max-w-2xl">
-                  {/* Warm sanctuary glow behind cinema frame */}
-                  <div className="pointer-events-none absolute -inset-4 bg-radial from-[#D4A853]/25 via-transparent to-transparent blur-2xl" />
-
-                  <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-[#1D0804] ring-1 ring-[#D4A853]/65 shadow-[0_24px_55px_-12px_rgba(24,6,3,0.75)]">
-                    <video
-                      ref={heroVideoRef}
-                      src="/videos/hero-promo.mp4"
-                      autoPlay
-                      muted={heroMuted}
-                      loop
-                      playsInline
-                      preload="auto"
-                      onPlay={() => setHeroPlaying(true)}
-                      onPause={() => setHeroPlaying(false)}
-                      className="w-full h-full object-contain object-center"
-                    />
-
-                    {/* Subtle Interactive Playback & Audio Controls */}
-                    <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={toggleHeroPlayback}
-                        aria-label={heroPlaying ? 'Pause hero video' : 'Play hero video'}
-                        className="w-9 h-9 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
-                      >
-                        {heroPlaying ? (
-                          <Pause className="w-3.5 h-3.5" />
-                        ) : (
-                          <Play className="w-3.5 h-3.5 ml-0.5" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={toggleHeroMute}
-                        aria-label={heroMuted ? 'Unmute hero video audio' : 'Mute hero video audio'}
-                        className="w-9 h-9 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
-                      >
-                        {heroMuted ? (
-                          <VolumeX className="w-3.5 h-3.5" />
-                        ) : (
-                          <Volume2 className="w-3.5 h-3.5 text-[#E5C16C]" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
