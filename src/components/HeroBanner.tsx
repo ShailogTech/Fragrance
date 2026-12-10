@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
+import { HeroImage } from '@/components/OptimizedImage'
 
 export interface HeroSlide {
   badge: string
@@ -115,10 +116,11 @@ export function HeroBanner({
       {/* Mobile-first stacked layout (< 640px): crisp photo top + warm sunlit cream text block below */}
       <div className="sm:hidden">
         <div className="relative h-[220px] w-full overflow-hidden bg-[#EFE4D3]">
-          <img
+          <HeroImage
             src={current.image || '/images/hero-banner-sticks.jpg'}
             alt={current.headline}
-            loading="eager"
+            width={640}
+            height={220}
             className="w-full h-full object-cover object-left"
           />
           <div
@@ -202,10 +204,11 @@ export function HeroBanner({
             : 'min-h-[340px] md:min-h-[410px] lg:min-h-[470px] xl:min-h-[510px]'
         }`}
       >
-        <img
+        <HeroImage
           src={current.image || '/images/hero-banner-sticks.jpg'}
           alt={current.headline}
-          loading="eager"
+          width={1920}
+          height={1080}
           className="absolute inset-0 w-full h-full object-cover object-[18%_55%] lg:object-left select-none"
         />
 

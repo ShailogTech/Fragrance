@@ -27,6 +27,8 @@ import { fetchMyOrders, ORDERS_KEY, cancelStoredOrder } from '@/lib/orders'
 import { authHeaders } from '@/lib/client-auth'
 import { fetchWishlist, removeFromWishlist } from '@/lib/wishlist'
 import { XCircle } from 'lucide-react'
+import { Navbar } from '@/components/Navbar'
+import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 // ====== TYPES ======
 
@@ -223,17 +225,16 @@ function OrderTrackingSteps({ status }: { status: Order['status'] }) {
 
 // ====== MAIN DASHBOARD ======
 
-export default function UserDashboard() {
+function DashboardContent() {
   const { toast } = useToast()
   const router = useRouter()
-  const [session, setSession] = useState<Session | null>(null)
+  const { session } = useClientState()
   const [authChecked, setAuthChecked] = useState(false)
 
   useEffect(() => {
     ensureAdminSeed()
     const refresh = () => {
       const s = getSession()
-      setSession(s)
       setAuthChecked(true)
       if (!s) router.replace('/login?next=/dashboard')
     }
@@ -329,8 +330,10 @@ export default function UserDashboard() {
         }
       }
     } catch { /* ignore corrupt/unavailable storage */ }
-    setUser(prev => ({ ...prev, name, email, phone, initials: deriveInitials(name) }))
-    setProfileForm({ name, email, phone })
+    queueMicrotask(() => {
+      setUser(prev => ({ ...prev, name, email, phone, initials: deriveInitials(name) }))
+      setProfileForm({ name, email, phone })
+    })
   }, [session])
   const [passwordForm, setPasswordForm] = useState({ current: '', newPass: '', confirm: '' })
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
@@ -1028,75 +1031,38 @@ export default function UserDashboard() {
 
   if (!authChecked || !session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-temple-cream">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
         <div className="text-center">
-          <div className="w-10 h-10 rounded-full border-4 border-temple-saffron border-t-transparent animate-spin mx-auto mb-4" />
-          <p className="text-sm text-temple-deep/60">Loading your dashboard...</p>
+          <div className="w-10 h-10 rounded-full border-4 border-[#5E121B] border-t-transparent animate-spin mx-auto mb-4" />
+          <p className="text-sm text-[#5E121B]/60">Loading your dashboard...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-temple-cream">
-      {/* ====== TOP NAV ====== */}
-      <header className="sticky top-0 z-50 deep-maroon-gradient border-b border-temple-gold/30 shadow-lg relative">
-        {/* Gold accent line at top */}
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-temple-gold/60 to-transparent" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-3">
-              <Link href="/" className="flex items-center gap-2 text-temple-cream hover:text-temple-gold transition-colors">
-                <ArrowLeft className="h-5 w-5" />
-                <span className="text-sm font-medium hidden sm:inline">Back to Shop</span>
-              </Link>
-              <Separator orientation="vertical" className="h-6 bg-temple-gold/30" />
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-temple-gold/20 flex items-center justify-center">
-                  <Sparkles className="h-4 w-4 text-temple-gold animate-diya" />
-                </div>
-                <span className="font-bold text-temple-cream text-lg">Shri Fragrance</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              {session.role === 'admin' && (
-                <Link href="/admin">
-                  <Button variant="ghost" size="sm" className="text-temple-cream/80 hover:text-temple-gold hover:bg-temple-gold/10 text-xs">
-                    <Store className="h-4 w-4 mr-1" />Admin
-                  </Button>
-                </Link>
-              )}
-              <Button variant="ghost" size="sm" onClick={handleLogout}
-                className="text-temple-cream/80 hover:text-temple-gold hover:bg-temple-gold/10 text-xs">
-                <Lock className="h-4 w-4 mr-1" /> Logout
-              </Button>
-              <div className="w-8 h-8 rounded-full bg-temple-gold/20 flex items-center justify-center text-temple-gold text-xs font-bold">
-                {user.initials}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#FAF6EE]">
+      <Navbar />
 
       {/* ====== PROFILE HEADER ====== */}
-      <section className="relative overflow-hidden kolam-pattern">
-        {/* Temple pattern background */}
-        <div className="absolute inset-0 rangoli-dots opacity-20" />
-        <div className="absolute inset-0 bg-gradient-to-b from-temple-maroon/5 to-transparent" />
+      <section className="relative overflow-hidden">
+        {/* Background pattern */}
+        <div className="absolute inset-0 opacity-5" style={{ backgroundImage: 'radial-gradient(circle at 20% 20%, #D4A853 0, transparent 40%), radial-gradient(circle at 80% 60%, #D4722A 0, transparent 40%)' }} />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#5E121B]/5 to-transparent" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <Card className="border-[3px] border-temple-gold/50 bg-white/95 backdrop-blur-sm shadow-xl overflow-hidden">
+          <Card className="border-[3px] border-[#D4A853]/50 bg-white/95 backdrop-blur-sm shadow-xl overflow-hidden">
             {/* Gold ornamental top border */}
-            <div className="h-2 bg-gradient-to-r from-temple-gold via-temple-amber to-temple-gold" />
+            <div className="h-2 bg-gradient-to-r from-[#D4A853] via-[#E5C16C] to-[#D4A853]" />
             <CardContent className="p-6 sm:p-8">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
                 {/* Avatar */}
                 <div className="relative flex-shrink-0">
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-[3px] border-temple-gold bg-gradient-to-br from-temple-gold/20 to-temple-saffron/20 flex items-center justify-center animate-glow">
-                    <span className="text-2xl sm:text-3xl font-bold gold-text-static">{user.initials}</span>
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-[3px] border-[#D4A853] bg-gradient-to-br from-[#D4A853]/20 to-[#D4722A]/20 flex items-center justify-center animate-glow">
+                    <span className="text-2xl sm:text-3xl font-bold text-[#D4A853]">{user.initials}</span>
                   </div>
                   {/* Diya indicator */}
-                  <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-temple-gold flex items-center justify-center shadow-md">
+                  <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#D4A853] flex items-center justify-center shadow-md">
                     <Flame className="h-3.5 w-3.5 text-white animate-diya" />
                   </div>
                 </div>
@@ -1104,27 +1070,17 @@ export default function UserDashboard() {
                 {/* User Info */}
                 <div className="flex-1 text-center sm:text-left">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1">
-                    <h1 className="text-2xl sm:text-3xl font-bold text-temple-deep">{user.name}</h1>
-                    <Badge className="bg-gradient-to-r from-temple-gold to-temple-saffron text-white border-0 text-xs w-fit">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">{user.name}</h1>
+                    <Badge className="bg-gradient-to-r from-[#D4A853] to-[#D4722A] text-white border-0 text-xs w-fit">
                       <Crown className="h-3 w-3 mr-1" />{user.membership}
                     </Badge>
                   </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-sm text-muted-foreground mb-3">
-                    <span className="flex items-center gap-1 justify-center sm:justify-start"><Mail className="h-3.5 w-3.5" />{user.email}</span>
-                    <span className="flex items-center gap-1 justify-center sm:justify-start"><CalendarDays className="h-3.5 w-3.5" />Member since {user.memberSince}</span>
-                  </div>
-                  <Button
-                    className="bg-temple-gold hover:bg-temple-brass text-white"
-                    onClick={() => setEditProfileOpen(true)}
-                  >
-                    <Edit3 className="h-4 w-4 mr-2" />Edit Profile
-                  </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
 
       {/* ====== QUICK STATS ====== */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -1512,5 +1468,13 @@ export default function UserDashboard() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+export default function UserDashboard() {
+  return (
+    <ClientStateProvider>
+      <DashboardContent />
+    </ClientStateProvider>
   )
 }

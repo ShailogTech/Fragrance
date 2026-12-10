@@ -10,9 +10,8 @@ import {
   Star,
   Check,
   ArrowRight,
-  Pause,
-  Play,
 } from 'lucide-react'
+import { ProductImage } from '@/components/OptimizedImage'
 
 export interface CarouselProduct {
   id: number
@@ -49,14 +48,11 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
   onAddToCart,
 }: BestsellerCarousel3DProps<T>) {
   const [activeIndex, setActiveIndex] = useState(0)
-  const [isAutoplaying, setIsAutoplaying] = useState(true)
   const [isMobile, setIsMobile] = useState(false)
-  const [progress, setProgress] = useState(0)
 
   const pointerStartX = useRef(0)
   const isPointerDown = useRef(false)
   const isHovered = useRef(false)
-  const elapsedRef = useRef(0)
 
   const total = products.length
   const safeIndex = total > 0 ? activeIndex % total : 0
@@ -69,31 +65,23 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
     return () => window.removeEventListener('resize', check)
   }, [])
 
-  const resetProgress = useCallback(() => {
-    elapsedRef.current = 0
-    setProgress(0)
-  }, [])
-
   const goToSlide = useCallback(
     (idx: number) => {
       if (total <= 0) return
       setActiveIndex(((idx % total) + total) % total)
-      resetProgress()
     },
-    [total, resetProgress],
+    [total],
   )
 
   const nextSlide = useCallback(() => {
     if (total <= 0) return
     setActiveIndex((curr) => (curr + 1) % total)
-    resetProgress()
-  }, [total, resetProgress])
+  }, [total])
 
   const prevSlide = useCallback(() => {
     if (total <= 0) return
     setActiveIndex((curr) => (curr - 1 + total) % total)
-    resetProgress()
-  }, [total, resetProgress])
+  }, [total])
 
   // Keyboard navigation when not typing inside inputs
   useEffect(() => {
@@ -106,32 +94,6 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [nextSlide, prevSlide])
-
-  // Smooth circular progress ring autoplay loop
-  useEffect(() => {
-    if (!isAutoplaying || total <= 1) return
-    let last = performance.now()
-    let rafId = 0
-
-    const tick = (now: number) => {
-      const dt = now - last
-      last = now
-      if (!isPointerDown.current && !isHovered.current) {
-        elapsedRef.current += dt
-        const pct = Math.min(1, elapsedRef.current / AUTOPLAY_DURATION)
-        setProgress(pct)
-        if (elapsedRef.current >= AUTOPLAY_DURATION) {
-          elapsedRef.current = 0
-          setProgress(0)
-          setActiveIndex((curr) => (curr + 1) % total)
-        }
-      }
-      rafId = requestAnimationFrame(tick)
-    }
-
-    rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
-  }, [isAutoplaying, total])
 
   // Window pointerup so releasing drag outside carousel finishes swipe
   useEffect(() => {
@@ -197,13 +159,12 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
   }
 
   const activeShortLabel = activeProduct.name.split('—')[0].trim()
-  const strokeDashoffset = (97.4 * (1 - progress)).toFixed(1)
 
   return (
     <section
       id="best-sellers"
       aria-label="Best Sellers 3D Carousel"
-      className="relative py-12 sm:py-16 overflow-hidden bg-gradient-to-b from-[#FAF6EE] via-[#F2E7D5] to-[#EAE0CC] text-[#2D1410] border-y-2 border-[#D4A853]/45"
+      className="relative py-12 sm:py-16 overflow-hidden bg-[#762C38] text-[#FAF6EE] border-y-2 border-[#D4A853]/45"
       onMouseEnter={() => {
         isHovered.current = true
       }}
@@ -214,10 +175,10 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
       {/* Dynamic Radial Aura & Mandala Backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-65 transition-all duration-700"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-50 transition-all duration-700"
           style={{
             background:
-              'radial-gradient(circle, rgba(212, 168, 83, 0.28) 0%, rgba(184, 138, 59, 0.12) 48%, rgba(250, 246, 238, 0) 72%)',
+              'radial-gradient(circle, rgba(212, 168, 83, 0.35) 0%, rgba(184, 138, 59, 0.18) 48%, rgba(118, 44, 56, 0) 72%)',
           }}
         />
 
@@ -243,7 +204,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
         {/* Kinetic Background Watermark */}
         <div className="absolute inset-x-0 top-[24%] flex flex-col items-center justify-center select-none overflow-hidden">
           <span
-            className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#9E6822]/30 transition-all duration-500"
+            className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#E5C16C]/30 transition-all duration-500"
             style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
           >
             {activeProduct.parentCategory}
@@ -252,7 +213,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
             className="text-[48px] sm:text-[108px] lg:text-[148px] font-bold uppercase tracking-[-0.03em] leading-none whitespace-nowrap transition-all duration-500"
             style={{
               fontFamily: 'var(--font-display), Georgia, serif',
-              color: 'rgba(94, 18, 27, 0.06)',
+              color: 'rgba(229, 193, 108, 0.08)',
             }}
           >
             {activeShortLabel}
@@ -262,15 +223,15 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
 
       {/* Section Header */}
       <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-4 sm:mb-6">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#5E121B] border border-[#B88A3B]/55 text-[11px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2.5 shadow-sm">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FAF6EE]/10 border border-[#D4A853]/30 text-[11px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2.5 shadow-sm">
           <span className="w-2 h-2 rounded-full bg-[#D4A853] animate-pulse" />
           <span>Trusted by 500+ South Indian Temples</span>
         </div>
         <h2
-          className="text-3xl sm:text-4xl font-bold text-[#5E121B]"
+          className="text-3xl sm:text-4xl font-bold text-[#FAF6EE]"
           style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
         >
-          Best <span className="text-[#9E6822] italic">Sellers</span>
+          Best <span className="text-[#E5C16C] italic">Sellers</span>
         </h2>
       </div>
 
@@ -365,10 +326,12 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
 
                     {/* Levitating Real Product Photo */}
                     <div className="relative z-10 w-full h-full flex items-center justify-center px-4 py-1">
-                      <img
+                      <ProductImage
                         src={p.image}
                         alt={p.name}
-                        loading="eager"
+                        width={400}
+                        height={400}
+                        priority
                         className="product-image animate-carousel-levitate drop-shadow-[0_14px_20px_rgba(45,20,16,0.22)]"
                       />
                     </div>
@@ -485,91 +448,15 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
         </button>
       </div>
 
-      {/* Bottom Carousel Dock: Autoplay Ring + Thumbnail Pills + View All Link */}
+      {/* Bottom Carousel Dock: Simplified View All Link */}
       <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
-        <div className="rounded-2xl lg:rounded-full bg-[#3B0A10]/95 backdrop-blur-md border border-[#D4A853]/45 px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row items-center justify-between gap-3 shadow-2xl">
-          {/* Play/Pause Autoplay Ring & Counter */}
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              id="carousel-autoplay-btn"
-              type="button"
-              onClick={() => setIsAutoplaying((v) => !v)}
-              aria-label={isAutoplaying ? 'Pause Autoplay' : 'Resume Autoplay'}
-              className="relative w-10 h-10 rounded-full bg-[#5E121B] border border-[#D4A853]/50 flex items-center justify-center text-[#D4A853] hover:bg-[#D4A853] hover:text-[#360606] transition-colors cursor-pointer"
-            >
-              <svg className="w-10 h-10 -rotate-90 absolute inset-0" viewBox="0 0 36 36">
-                <circle
-                  cx="18"
-                  cy="18"
-                  r="15.5"
-                  fill="none"
-                  stroke="rgba(212,168,83,0.22)"
-                  strokeWidth="2"
-                />
-                <circle
-                  cx="18"
-                  cy="18"
-                  r="15.5"
-                  fill="none"
-                  stroke="#D4A853"
-                  strokeWidth="2.2"
-                  strokeDasharray="97.4"
-                  strokeDashoffset={strokeDashoffset}
-                  strokeLinecap="round"
-                />
-              </svg>
-              {isAutoplaying ? (
-                <Pause className="w-3.5 h-3.5 relative z-10" />
-              ) : (
-                <Play className="w-3.5 h-3.5 relative z-10 ml-0.5" />
-              )}
-            </button>
-
-            <div className="text-left">
-              <span className="text-xs font-bold text-[#E5C16C] tabular-nums block">
-                {String(safeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-              </span>
-              <span className="text-[10px] text-[#FAF6EE]/70 hidden sm:block">
-                Drag, swipe, or click any product
-              </span>
-            </div>
-          </div>
-
-          {/* Interactive Product Thumbnail Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            {products.map((p, idx) => {
-              const active = idx === safeIndex
-              const label = p.name.split('—')[0].trim()
-              return (
-                <button
-                  key={`dock-${p.id}`}
-                  type="button"
-                  onClick={() => goToSlide(idx)}
-                  className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all border cursor-pointer ${
-                    active
-                      ? 'bg-[#D4A853] text-[#2D080A] border-[#FAF6EE] shadow-sm scale-[1.03]'
-                      : 'bg-[#5E121B]/75 text-[#FAF6EE]/85 border-[#D4A853]/25 hover:border-[#D4A853]/65'
-                  }`}
-                >
-                  <img
-                    src={p.image}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-4 h-4 rounded-sm object-contain bg-white/90"
-                  />
-                  <span className="max-w-[96px] truncate">{label}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Right Action Link */}
+        <div className="flex justify-center pt-2">
           <Link
             href="/collection?category=Best+Sellers"
-            className="hidden lg:inline-flex items-center gap-1.5 shrink-0 pl-3 border-l border-[#D4A853]/25 text-xs font-semibold text-[#E5C16C] hover:text-[#FAF6EE] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-semibold tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5 border border-[#B88A3B]/50"
           >
             <span>View All Best Sellers</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

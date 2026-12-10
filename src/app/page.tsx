@@ -7,23 +7,16 @@ import {
   ShoppingBag,
   Heart,
   Star,
-  Search,
-  Menu,
-  X,
-  ChevronDown,
   ArrowRight,
   Check,
   Flame,
   FlameKindling,
   Package,
-  User,
-  LogOut,
   ChevronsRight,
   Phone,
   Mail,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Dialog,
   DialogContent,
@@ -31,22 +24,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
-import { loadCart, saveCart, fetchCart, type CartLine } from '@/lib/cart'
 import {
-  fetchWishlist,
-  toggleWishlist as toggleWishlistBackend,
-  type WishEntry,
-} from '@/lib/wishlist'
-import {
-  ensureAdminSeed,
-  getSession,
-  logout as authLogout,
-  subscribeAuth,
-  type Session,
-} from '@/lib/auth'
-import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
-import {
-  BRAND_LOGO_URL,
   adminProductsSeed,
   buildCategoryTree,
   isProductBestSeller,
@@ -59,8 +37,10 @@ import {
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
-import { MobileCategoryNav } from '@/components/MobileCategoryNav'
 import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
+import { Navbar } from '@/components/Navbar'
+import { OptimizedImage, ProductImage } from '@/components/OptimizedImage'
+import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 interface StoreProduct {
   id: number
@@ -77,14 +57,6 @@ interface StoreProduct {
   reviews: number
   showOnHomepage: boolean
   isBestSeller: boolean
-}
-
-interface CartItem {
-  id: number
-  name: string
-  price: number
-  image: string
-  quantity: number
 }
 
 function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
@@ -194,10 +166,12 @@ function ProductShowcaseCard({
             aria-label={`Quick view ${product.name}`}
             className="w-full h-full p-2 sm:p-3 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
           >
-            <img
+            <ProductImage
               src={product.image}
               alt={product.name}
-              loading={eager ? 'eager' : 'lazy'}
+              width={400}
+              height={400}
+              priority={eager}
               className="product-image drop-shadow-[0_8px_14px_rgba(45,20,16,0.18)] transition-transform duration-300 group-hover:scale-[1.03]"
             />
           </button>
@@ -259,74 +233,27 @@ function ProductShowcaseCard({
   )
 }
 
-export default function Home() {
+function HomeContent() {
   const { toast } = useToast()
   const router = useRouter()
-
-  const [session, setSession] = useState<Session | null>(null)
-  useEffect(() => {
-    ensureAdminSeed()
-    const refresh = () => setSession(getSession())
-    queueMicrotask(refresh)
-    return subscribeAuth(refresh)
-  }, [])
-
-  const handleAuthLogout = useCallback(() => {
-    void authLogout()
-    toast({ title: 'Signed out', description: 'See you again soon.' })
-  }, [toast])
-
-  const [cart, setCart] = useState<CartItem[]>([])
-  const cartHydrated = useRef(false)
-  const [wishlist, setWishlist] = useState<number[]>([])
-  const [justAdded, setJustAdded] = useState<number | null>(null)
-
-  useEffect(() => {
-    let active = true
-    const load = async () => {
-      const items = await fetchWishlist()
-      if (active) setWishlist(items.map((i) => i.id))
-    }
-    void load()
-    const unsub = subscribeAuth(() => {
-      void load()
-    })
-    return () => {
-      active = false
-      unsub()
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    queueMicrotask(() => {
-      if (!active) return
-      setCart(loadCart() as CartItem[])
-      cartHydrated.current = true
-    })
-    const sync = async () => {
-      const items = await fetchCart()
-      if (active) {
-        setCart(items as CartItem[])
-        cartHydrated.current = true
-      }
-    }
-    void sync()
-    const unsub = subscribeAuth(() => {
-      void sync()
-    })
-    return () => {
-      active = false
-      unsub()
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!cartHydrated.current) return
-    saveCart(cart as CartLine[])
-  }, [cart])
+  const {
+    session,
+    cart,
+    wishlist,
+    categoryTree,
+    addToCart,
+    handleToggleWishlist,
+    handleAuthLogout,
+  } = useClientState()
 
   const [rawCatalog, setRawCatalog] = useState<AdminProduct[]>(adminProductsSeed)
+  const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null)
+  const [storyExpanded, setStoryExpanded] = useState(false)
+  const [newsletterEmail, setNewsletterEmail] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [justAdded, setJustAdded] = useState<number | null>(null)
+  const heroVideoRef = useRef<HTMLVideoElement>(null)
+
   useEffect(() => {
     let active = true
     const refresh = () => {
@@ -347,15 +274,6 @@ export default function Home() {
     }
   }, [])
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [showSearch, setShowSearch] = useState(false)
-  const [shopMenuOpen, setShopMenuOpen] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null)
-  const [storyExpanded, setStoryExpanded] = useState(false)
-  const [newsletterEmail, setNewsletterEmail] = useState('')
-  const heroVideoRef = useRef<HTMLVideoElement>(null)
-
   useEffect(() => {
     const vid = heroVideoRef.current
     if (!vid) return
@@ -364,7 +282,6 @@ export default function Home() {
   }, [])
 
   const allVisibleProducts = useMemo(() => mapCatalogProducts(rawCatalog), [rawCatalog])
-  const categoryTree = useMemo(() => buildCategoryTree(rawCatalog), [rawCatalog])
 
   const signatureProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -415,43 +332,6 @@ export default function Home() {
     [],
   )
 
-  const addToCart = useCallback(
-    (product: StoreProduct, silent = false) => {
-      if (!product.price) {
-        toast({ title: 'Price unavailable', description: 'This product has no price set.' })
-        return false
-      }
-      setCart((prev) => {
-        const existing = prev.find((item) => item.id === product.id)
-        if (existing) {
-          return prev.map((item) =>
-            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
-          )
-        }
-        return [
-          ...prev,
-          {
-            id: product.id,
-            name: product.name,
-            price: product.price,
-            image: product.image,
-            quantity: 1,
-          },
-        ]
-      })
-      setJustAdded(product.id)
-      setTimeout(() => setJustAdded((curr) => (curr === product.id ? null : curr)), 1200)
-      if (!silent) {
-        toast({
-          title: 'Added to Bag',
-          description: `${product.name} added to your cart.`,
-        })
-      }
-      return true
-    },
-    [toast],
-  )
-
   const handleBuyNow = useCallback(
     (product: StoreProduct) => {
       const ok = addToCart(product, true)
@@ -459,18 +339,6 @@ export default function Home() {
     },
     [addToCart, router],
   )
-
-  const handleToggleWishlist = useCallback((p: StoreProduct) => {
-    const entry: WishEntry = {
-      id: p.id,
-      name: p.name,
-      price: p.price,
-      originalPrice: p.originalPrice,
-      image: p.image,
-    }
-    const next = toggleWishlistBackend(entry)
-    setWishlist(next.map((i) => i.id))
-  }, [])
 
   const handleNewsletterSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -483,223 +351,9 @@ export default function Home() {
     setNewsletterEmail('')
   }
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#2D1410]">
-      {/* ====== HEADER ====== */}
-      <header className="sticky top-0 z-40 bg-[#FBF7F0]/95 backdrop-blur-md border-b border-[#E6DAC4]">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
-          {/* Left: Mobile Menu + Brand Mark */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="lg:hidden flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors shrink-0"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-
-            <Link href="/" className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
-              <img
-                src={BRAND_LOGO_URL}
-                alt="Shri Fragrance"
-                width={40}
-                height={32}
-                className="h-7 sm:h-9 w-auto object-contain shrink-0"
-              />
-              <span
-                className="text-[13px] sm:text-[18px] font-semibold tracking-[0.04em] sm:tracking-[0.06em] text-[#5E121B] whitespace-nowrap"
-                style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
-              >
-                SHRI FRAGRANCE
-              </span>
-            </Link>
-          </div>
-
-          {/* Center: Luxury Desktop Links (mapped strictly to existing categories & routes) */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-7">
-            <div
-              className="relative"
-              onMouseEnter={() => setShopMenuOpen(true)}
-              onMouseLeave={() => setShopMenuOpen(false)}
-            >
-              <button
-                type="button"
-                onClick={() => setShopMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] py-2 transition-colors cursor-pointer"
-              >
-                <span>Shop</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-              </button>
-
-              {shopMenuOpen && (
-                <div className="absolute left-0 top-full pt-1 w-52 z-50">
-                  <div className="rounded-xl bg-[#FBF7F0] border border-[#E6DAC4] shadow-lg py-2">
-                    {[
-                      { label: 'View All Products', href: '/collection' },
-                      { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
-                      { label: 'Bathis', href: '/collection?category=Bathis' },
-                      { label: 'Cups', href: '/collection?category=Cups' },
-                      { label: 'Combos', href: '/collection?category=Combos' },
-                    ].map((sub) => (
-                      <Link
-                        key={sub.label}
-                        href={sub.href}
-                        onClick={() => setShopMenuOpen(false)}
-                        className="block px-4 py-2 text-xs font-medium text-[#3D1D17] hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
-                      >
-                        {sub.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {[
-              { label: 'Bathis', href: '/collection?category=Bathis' },
-              { label: 'Cups', href: '/collection?category=Cups' },
-              { label: 'Combos', href: '/collection?category=Combos' },
-              { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
-            ].map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          {/* Right: Search, Account, Cart */}
-          <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-            {showSearch && (
-              <div className="hidden md:flex items-center relative">
-                <Input
-                  placeholder="Search fragrances..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' })
-                    }
-                  }}
-                  className="h-9 w-44 lg:w-56 text-sm bg-white border-[#B88A3B]/35 focus:border-[#5E121B] pr-8"
-                  autoFocus
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
-                    className="absolute right-2 text-[#7A5C38] hover:text-[#5E121B]"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowSearch((curr) => !curr)
-                if (showSearch) setSearchQuery('')
-              }}
-              aria-label="Search products"
-              className="flex items-center justify-center w-10 h-10 rounded-full text-[#3D1D17] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors cursor-pointer"
-            >
-              <Search className="w-[18px] h-[18px]" />
-            </button>
-
-            {session ? (
-              <div className="flex items-center gap-0.5">
-                <Link
-                  href={session.role === 'admin' ? '/admin' : '/dashboard'}
-                  aria-label="Account"
-                  className="flex items-center gap-1.5 px-2 h-10 rounded-full text-xs font-medium text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
-                >
-                  <User className="w-[18px] h-[18px]" />
-                  <span className="hidden xl:inline max-w-[90px] truncate">
-                    {session.role === 'admin' ? 'Admin' : session.name.split(' ')[0]}
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleAuthLogout}
-                  aria-label="Sign out"
-                  className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full text-[#5E121B]/75 hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/login"
-                aria-label="Sign In"
-                className="flex items-center justify-center w-10 h-10 rounded-full text-[#3D1D17] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
-              >
-                <User className="w-[18px] h-[18px]" />
-              </Link>
-            )}
-
-            <Link
-              href="/cart"
-              aria-label="Shopping cart"
-              className="relative flex items-center justify-center w-10 h-10 rounded-full text-[#3D1D17] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
-            >
-              <ShoppingBag className="w-[18px] h-[18px]" />
-              <span className="absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold flex items-center justify-center tabular-nums">
-                {cartCount}
-              </span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Mobile search input */}
-        {showSearch && (
-          <div className="md:hidden px-3 pb-3 pt-2 border-t border-[#E6DAC4] bg-[#FBF7F0]">
-            <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-[#7A5C38] absolute left-3 pointer-events-none" />
-              <Input
-                placeholder="Search fragrances, cups, combos..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' })
-                  }
-                }}
-                className="pl-9 pr-9 h-10 text-sm bg-white border-[#B88A3B]/35"
-                autoFocus
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 text-[#7A5C38]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
-
-      <MobileCategoryNav
-        open={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
-        categoryTree={categoryTree}
-        cartCount={cartCount}
-        session={session}
-      />
+    <>
+      <Navbar />
 
       <main className="flex-1">
         {/* ====== 3. LARGE EDITORIAL FULL-BLEED VIDEO HERO SECTION ====== */}
@@ -721,7 +375,7 @@ export default function Home() {
             />
 
             {/* Subtle editorial contrast scrim on desktop left column so copy stays crisp */}
-            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4ECDF]/95 via-[#F4ECDF]/72 via-28% to-transparent to-48%" />
+            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4ECDF]/95 via-[#F4ECDF]/72 via-28% to-transparent" />
             <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1A0704]/35 via-transparent to-transparent" />
           </div>
 
@@ -806,8 +460,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE (IVORY) ====== */}
-        <section id="products" className="py-10 sm:py-14 bg-[#FAF6EE]">
+        {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE (WARM IVORY) ====== */}
+        <section id="products" className="py-10 sm:py-14 bg-[#F7F0E5]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
               <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />
@@ -869,10 +523,10 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ====== 7. PREMIUM BRAND STORY BANNER ====== */}
+        {/* ====== 7. PREMIUM BRAND STORY BANNER (MUTED BEIGE) ====== */}
         <section
           id="heritage"
-          className="relative overflow-hidden bg-gradient-to-r from-[#4E0D15] via-[#6B1520] to-[#3B0A10] text-[#FAF6EE]"
+          className="relative overflow-hidden bg-[#E9D7C8]"
         >
           {/* Blended Background Image on Right */}
           <div className="hidden md:block absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none">
@@ -880,9 +534,9 @@ export default function Home() {
               src="/images/product6.png"
               alt="Shri Fragrance Sacred Incense Ritual"
               loading="lazy"
-              className="w-full h-full object-cover object-center opacity-70"
+              className="w-full h-full object-cover object-center opacity-50"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#6B1520] via-[#6B1520]/55 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#E9D7C8] via-[#E9D7C8]/60 to-transparent" />
             <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full border border-[#D4A853]/15 pointer-events-none" />
             <div className="absolute -right-4 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-[#D4A853]/20 pointer-events-none" />
           </div>
@@ -895,18 +549,18 @@ export default function Home() {
 
               <div className="text-center md:text-left">
                 <h2
-                  className="text-2xl sm:text-3xl font-bold text-[#FAF6EE]"
+                  className="text-2xl sm:text-3xl font-bold text-[#2D1410]"
                   style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
                 >
                   Our Brand Story
                 </h2>
-                <p className="mt-2.5 text-sm sm:text-base text-[#FAF6EE]/85 leading-relaxed max-w-lg">
+                <p className="mt-2.5 text-sm sm:text-base text-[#2D1410]/85 leading-relaxed max-w-lg">
                   A journey of devotion, fragrance and tradition since 1948, bringing temple
                   serenity and positivity to your home.
                 </p>
 
                 {storyExpanded && (
-                  <p className="mt-3 text-xs sm:text-sm text-[#FAF6EE]/75 leading-relaxed max-w-lg border-t border-[#D4A853]/25 pt-3">
+                  <p className="mt-3 text-xs sm:text-sm text-[#2D1410]/75 leading-relaxed max-w-lg border-t border-[#D4A853]/25 pt-3">
                     Handcrafted in small batches with Mysore sandalwood, Madurai jasmine, and
                     natural sacred resins trusted by 500+ South Indian temples across three
                     generations.
@@ -917,10 +571,10 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setStoryExpanded((v) => !v)}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#D4A853]/70 text-xs sm:text-sm font-medium text-[#FAF6EE] hover:bg-[#D4A853]/15 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#5E121B]/70 text-xs sm:text-sm font-medium text-[#5E121B] hover:bg-[#5E121B]/10 transition-colors cursor-pointer"
                   >
                     <span>{storyExpanded ? 'Show Less' : 'Know More'}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#D4A853]" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#5E121B]" />
                   </button>
                 </div>
               </div>
@@ -1152,6 +806,33 @@ export default function Home() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
+}
+
+export default function Home() {
+  return (
+    <ClientStateProvider>
+      <HomeContent />
+    </ClientStateProvider>
+  )
+}
+
+function loadAdminCatalog() {
+  if (typeof window === 'undefined') return adminProductsSeed
+  try {
+    const raw = localStorage.getItem('shri:admin:catalog')
+    if (!raw) return adminProductsSeed
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : adminProductsSeed
+  } catch {
+    return adminProductsSeed
+  }
+}
+
+function fetchCatalog() {
+  return fetch('/api/products')
+    .then((r) => r.json())
+    .then((data) => (data.ok && Array.isArray(data.products) ? data.products : adminProductsSeed))
+    .catch(() => adminProductsSeed)
 }

@@ -8,6 +8,9 @@ const nextConfig = {
   // Don't advertise the framework version in responses.
   poweredByHeader: false,
 
+  // Enable React strict mode for better development experience
+  reactStrictMode: true,
+
   // Baseline security headers on every response. A strict CSP is
   // deliberately NOT set here: the app renders inline <style> blocks and
   // loads Google Fonts, so a CSP needs careful tuning — add one only with
@@ -32,14 +35,123 @@ const nextConfig = {
           },
         ],
       },
+      // Cache static assets aggressively
+      {
+        source: "/images/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/assets/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/videos/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/fonts/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/_next/static/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/_next/image/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
     ];
   },
 
+  // Image optimization configuration
   images: {
+    // Enable modern formats
+    formats: ["image/avif", "image/webp"],
+    
+    // Configure allowed quality values
+    qualities: [75, 85, 90],
+    
+    // Device widths for responsive images
+    deviceSizes: [320, 420, 640, 768, 1024, 1280, 1536, 1920, 2560, 3840],
+    
+    // Image widths for responsive images
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384, 512, 768, 1024, 1280, 1536, 1920, 2560],
+    
+    // Enable loader for local images
+    loader: "default",
+    
+    // Minimum cache TTL (seconds)
+    minimumCacheTTL: 31536000,
+    
+    // Allow local images
     remotePatterns: [
       { protocol: "https", hostname: "placehold.co" },
       { protocol: "https", hostname: "upload.wikimedia.org" },
     ],
+    
+    // Dangerously allow SVG (if needed)
+    dangerouslyAllowSVG: false,
+    
+    // Content Security Policy for images
+    contentSecurityPolicy: "default-src 'self'; img-src 'self' data: https:;",
+  },
+
+  // Experimental features for better performance
+  experimental: {
+    // Optimize package imports
+    optimizePackageImports: [
+      "lucide-react",
+      "@radix-ui/react-icons",
+      "@radix-ui/react-slot",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-dropdown-menu",
+      "@radix-ui/react-select",
+      "@radix-ui/react-tabs",
+      "@radix-ui/react-tooltip",
+      "@radix-ui/react-popover",
+      "@radix-ui/react-hover-card",
+      "@radix-ui/react-scroll-area",
+      "@radix-ui/react-separator",
+      "@radix-ui/react-label",
+      "@radix-ui/react-checkbox",
+      "@radix-ui/react-radio-group",
+      "@radix-ui/react-switch",
+      "@radix-ui/react-slider",
+      "@radix-ui/react-progress",
+      "@radix-ui/react-avatar",
+      "@radix-ui/react-badge",
+      "@radix-ui/react-toast",
+      "@radix-ui/react-alert-dialog",
+      "@radix-ui/react-collapsible",
+      "@radix-ui/react-context-menu",
+      "@radix-ui/react-hover-card",
+      "@radix-ui/react-menubar",
+      "@radix-ui/react-navigation-menu",
+      "@radix-ui/react-pagination",
+      "@radix-ui/react-resizable-panels",
+      "@radix-ui/react-toggle",
+      "@radix-ui/react-toggle-group",
+      "@radix-ui/react-aspect-ratio",
+      "@radix-ui/react-accordion",
+    ],
+  },
+
+  // Compiler options
+  compiler: {
+    // Remove console.log in production
+    removeConsole: process.env.NODE_ENV === "production",
   },
 };
 

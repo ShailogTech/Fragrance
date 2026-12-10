@@ -327,15 +327,15 @@ export default function AdminDashboard() {
   useEffect(() => {
     try {
       const g = localStorage.getItem("shri:admin:general");
-      if (g) setGeneral(JSON.parse(g));
+      if (g) queueMicrotask(() => setGeneral(JSON.parse(g)));
       const a = localStorage.getItem("shri:admin:appearance");
       if (a) {
         const parsed = JSON.parse(a);
-        if (parsed.themeColor) setThemeColor(parsed.themeColor);
-        if (typeof parsed.darkMode === "boolean") setDarkMode(parsed.darkMode);
+        if (parsed.themeColor) queueMicrotask(() => setThemeColor(parsed.themeColor));
+        if (typeof parsed.darkMode === "boolean") queueMicrotask(() => setDarkMode(parsed.darkMode));
       }
       const n = localStorage.getItem("shri:admin:notifs");
-      if (n) setNotifs(JSON.parse(n));
+      if (n) queueMicrotask(() => setNotifs(JSON.parse(n)));
     } catch { /* ignore */ }
   }, []);
 
@@ -562,7 +562,7 @@ export default function AdminDashboard() {
     }
     setPwd({ current: "", next: "" });
     toast({ title: "Password updated", description: "Your password has been changed." });
-  }, [pwd, toast]);
+  }, [pwd.current, pwd.next, toast]);
 
   // ── PRODUCTS / ORDERS / CUSTOMERS STATE ─────────────
   type AdminProduct = typeof productsList[number] & { image?: string };
@@ -591,8 +591,8 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     void fetchCatalog().then(list => setProducts(list as AdminProduct[]));
-    refreshOrders();
-    refreshCustomers();
+    queueMicrotask(refreshOrders);
+    queueMicrotask(refreshCustomers);
     const onStorage = () => { refreshOrders(); refreshCustomers(); };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);

@@ -34,8 +34,10 @@ import {
 import { fetchWishlist, toggleWishlist as toggleWishlistBackend } from '@/lib/wishlist'
 import { ensureAdminSeed, getSession, subscribeAuth, type Session } from '@/lib/auth'
 import { MobileCategoryNav } from '@/components/MobileCategoryNav'
-import { AnnouncementBar } from '@/components/AnnouncementBar'
 import { HeroBanner, type HeroSlide } from '@/components/HeroBanner'
+import { Navbar } from '@/components/Navbar'
+import { ProductImage } from '@/components/OptimizedImage'
+import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 interface CollectionProduct {
   id: number
@@ -145,6 +147,14 @@ function CollectionInner({
 }) {
   const router = useRouter()
   const { toast } = useToast()
+  const {
+    session,
+    cartCount,
+    categoryTree,
+    wishlist,
+    addToCart,
+    handleToggleWishlist,
+  } = useClientState()
 
   const [rawCatalog, setRawCatalog] = useState<AdminProduct[]>(adminProductsSeed)
   const [hydrated, setHydrated] = useState(true)
@@ -152,12 +162,9 @@ function CollectionInner({
   const [activeSub, setActiveSub] = useState<string>(initialSub)
   const [search, setSearch] = useState(initialQuery)
   const [sort, setSort] = useState<SortKey>('featured')
-  const [wishlist, setWishlist] = useState<number[]>([])
   const [quickView, setQuickView] = useState<CollectionProduct | null>(null)
   const [justAdded, setJustAdded] = useState<number | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [cartCount, setCartCount] = useState(0)
-  const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
     let active = true
@@ -181,39 +188,7 @@ function CollectionInner({
     }
   }, [])
 
-  useEffect(() => {
-    ensureAdminSeed()
-    queueMicrotask(() => setSession(getSession()))
-    const unsub = subscribeAuth(() => setSession(getSession()))
-    return unsub
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    const updateCartCount = (lines: CartLine[]) => {
-      if (active) setCartCount(lines.reduce((n, l) => n + l.quantity, 0))
-    }
-    queueMicrotask(() => updateCartCount(loadCart()))
-    void fetchCart().then((items) => {
-      updateCartCount(items)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    void fetchWishlist().then((items) => {
-      if (active) setWishlist(items.map((i) => i.id))
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-
   const allProducts = useMemo(() => mapCatalogToCollection(rawCatalog), [rawCatalog])
-  const categoryTree = useMemo(() => buildCategoryTree(rawCatalog), [rawCatalog])
 
   const subcategoriesForActive = useMemo(() => {
     if (activeCategory === 'All' || activeCategory === 'Best Sellers') return []
@@ -261,20 +236,12 @@ function CollectionInner({
         toast({ title: 'Price unavailable', description: 'This product has no price set.' })
         return
       }
-      const line: CartLine = {
-        id: p.id,
-        name: p.name,
-        price: p.price,
-        image: p.image || '/assets/aistudio/image_03d49030.png',
-        quantity: 1,
-      }
-      const nextCart = addToStoredCart([line])
-      setCartCount(nextCart.reduce((n, l) => n + l.quantity, 0))
+      addToCart({ id: p.id, name: p.name, price: p.price, image: p.image || '/assets/aistudio/image_03d49030.png' })
       setJustAdded(p.id)
       setTimeout(() => setJustAdded((curr) => (curr === p.id ? null : curr)), 1400)
       toast({ title: 'Added to cart', description: `${p.name} added.` })
     },
-    [toast],
+    [toast, addToCart],
   )
 
   const toggleWishlist = useCallback((p: CollectionProduct) => {
@@ -285,7 +252,8 @@ function CollectionInner({
       originalPrice: p.originalPrice ?? p.price,
       image: p.image || '',
     })
-    setWishlist(next.map((i) => i.id))
+    // The wishlist state is managed by the context, so we don't need to update it here
+    // The context's handleToggleWishlist will update the wishlist state
   }, [])
 
   const selectCategory = useCallback((cat: string) => {
@@ -300,44 +268,7 @@ function CollectionInner({
 
   return (
     <div className="min-h-screen bg-[#FAF6EE] text-[#2D0F13]">
-      {/* ===== Announcement Bar ===== */}
-      <AnnouncementBar />
-
-      {/* ===== Header ===== */}
-      <header className="sticky top-0 z-40 bg-[#FAF6EE]/95 backdrop-blur-md border-b border-[#B88A3B]/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open category navigation"
-              className="lg:hidden flex items-center justify-center w-11 h-11 rounded-lg text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <Link
-              href="/"
-              className="flex items-center gap-2 text-[#5E121B] font-semibold hover:text-[#9E6822] transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="text-sm whitespace-nowrap">Home</span>
-            </Link>
-          </div>
-
-          <span className="font-serif text-base sm:text-lg font-bold text-[#5E121B] tracking-wide truncate">
-            {activeCategory === 'All' ? 'All Products' : activeCategory}
-            {activeSub ? ` · ${activeSub}` : ''}
-          </span>
-
-          <Link
-            href="/cart"
-            className="text-xs sm:text-sm font-semibold text-[#5E121B] hover:text-[#9E6822] transition-colors flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <ShoppingCart className="w-4 h-4" />
-            <span>Cart{cartCount > 0 ? ` (${cartCount})` : ''}</span>
-          </Link>
-        </div>
-      </header>
+      <Navbar />
 
       <MobileCategoryNav
         open={mobileMenuOpen}
@@ -486,10 +417,11 @@ function CollectionInner({
                       className="w-full h-full p-2 sm:p-3 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
                     >
                       {p.image ? (
-                        <img
+                        <ProductImage
                           src={p.image}
                           alt={p.name}
-                          loading="lazy"
+                          width={400}
+                          height={500}
                           className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : (
@@ -501,7 +433,14 @@ function CollectionInner({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        toggleWishlist(p)
+                        // Use the context's handleToggleWishlist
+                        handleToggleWishlist({
+                          id: p.id,
+                          name: p.name,
+                          price: p.price,
+                          originalPrice: p.originalPrice ?? p.price,
+                          image: p.image || '',
+                        })
                       }}
                       aria-label="Toggle wishlist"
                       className="absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-white/95 border border-[#B88A3B]/20 flex items-center justify-center text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs"
@@ -571,9 +510,11 @@ function CollectionInner({
             <div className="grid grid-cols-1 md:grid-cols-2">
               <div className="bg-white p-6 flex items-center justify-center border-b md:border-b-0 md:border-r border-[#B88A3B]/15">
                 {quickView.image ? (
-                  <img
+                  <ProductImage
                     src={quickView.image}
                     alt={quickView.name}
+                    width={600}
+                    height={600}
                     className="max-h-72 max-w-full w-auto h-auto object-contain"
                   />
                 ) : (
@@ -647,7 +588,15 @@ function CollectionInner({
                   </Button>
                   <Button
                     variant="outline"
-                    onClick={() => toggleWishlist(quickView)}
+                    onClick={() => {
+                      handleToggleWishlist({
+                        id: quickView.id,
+                        name: quickView.name,
+                        price: quickView.price,
+                        originalPrice: quickView.originalPrice ?? quickView.price,
+                        image: quickView.image || '',
+                      })
+                    }}
                     aria-label="Toggle wishlist"
                     className="border-[#B88A3B]/40 h-11 px-3"
                   >
@@ -682,14 +631,16 @@ function CollectionContent() {
 
 export default function CollectionPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
-          <div className="w-9 h-9 rounded-full border-3 border-[#5E121B] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <CollectionContent />
-    </Suspense>
+    <ClientStateProvider>
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
+            <div className="w-9 h-9 rounded-full border-3 border-[#5E121B] border-t-transparent animate-spin" />
+          </div>
+        }
+      >
+        <CollectionContent />
+      </Suspense>
+    </ClientStateProvider>
   )
 }

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { X, ChevronDown, ChevronRight, Search, ShoppingCart, User, LogIn, ArrowRight } from 'lucide-react'
 import type { CategoryTreeNode } from '@/lib/catalog-data'
 import type { Session } from '@/lib/auth'
+import { ThumbnailImage, CategoryImage, LogoImage } from '@/components/OptimizedImage'
 
 interface MobileCategoryNavProps {
   open: boolean
@@ -25,6 +26,11 @@ export function MobileCategoryNav({
   const router = useRouter()
   const [expandedKey, setExpandedKey] = useState<string | null>('Bathis')
   const [drawerSearch, setDrawerSearch] = useState('')
+  const [isHydrated, setIsHydrated] = useState(false)
+
+  useEffect(() => {
+    queueMicrotask(() => setIsHydrated(true))
+  }, [])
 
   // Prevent background scrolling while the mobile menu is open.
   useEffect(() => {
@@ -75,6 +81,29 @@ export function MobileCategoryNav({
     [drawerSearch, onClose, router],
   )
 
+  if (!isHydrated) {
+    return (
+      <div
+        className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ${
+          open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        aria-hidden={!open}
+        suppressHydrationWarning
+      >
+        <div
+          onClick={onClose}
+          className="absolute inset-0 bg-[#2D0F13]/55 backdrop-blur-[2px]"
+        />
+        <aside className="relative flex h-full w-[92%] max-w-md flex-col bg-[#FAF6EE] text-[#2D0F13] shadow-2xl border-r border-[#B88A3B]/25 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] -translate-x-full">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#B88A3B]/20 bg-white/75">
+            <span className="font-serif text-lg font-bold tracking-[0.06em] text-[#5E121B] truncate">SHRI FRAGRANCE</span>
+            <button type="button" onClick={onClose} aria-label="Close navigation menu" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#B88A3B]/35 bg-white text-[#5E121B] hover:bg-[#5E121B] hover:text-[#FAF6EE] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88A3B]"><X className="h-5 w-5" /></button>
+          </div>
+        </aside>
+      </div>
+    )
+  }
+
   return (
     <div
       className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ${
@@ -104,7 +133,7 @@ export function MobileCategoryNav({
             onClick={onClose}
             className="flex items-center gap-3 min-w-0"
           >
-            <img
+            <LogoImage
               src="/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png"
               alt="Shri Fragrance"
               width={44}
@@ -171,9 +200,11 @@ export function MobileCategoryNav({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-lg bg-white/95 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                        <img
+                        <CategoryImage
                           src={node.image}
                           alt={node.label}
+                          width={40}
+                          height={40}
                           className="max-w-full max-h-full object-contain"
                         />
                       </div>
@@ -205,9 +236,11 @@ export function MobileCategoryNav({
                     className="flex-1 flex items-center gap-3.5 px-3.5 py-2.5 text-left hover:bg-[#FAF6EE]/80 transition-colors min-w-0"
                   >
                     <div className="w-11 h-11 rounded-lg bg-[#FAF6EE] border border-[#B88A3B]/15 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                      <img
+                      <CategoryImage
                         src={node.image}
                         alt={node.label}
+                        width={44}
+                        height={44}
                         className="max-w-full max-h-full object-contain"
                       />
                     </div>
@@ -269,9 +302,11 @@ export function MobileCategoryNav({
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-8 h-8 rounded-md bg-white border border-[#B88A3B]/20 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                              <img
+                              <ThumbnailImage
                                 src={child.image}
                                 alt={child.label}
+                                width={32}
+                                height={32}
                                 className="max-w-full max-h-full object-contain"
                               />
                             </div>
