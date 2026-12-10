@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { X, ChevronDown, ChevronRight, Search, ShoppingCart, User, LogIn, ArrowRight } from 'lucide-react'
 import type { CategoryTreeNode } from '@/lib/catalog-data'
 import type { Session } from '@/lib/auth'
-import { ThumbnailImage, CategoryImage, LogoImage } from '@/components/OptimizedImage'
 
 interface MobileCategoryNavProps {
   open: boolean
@@ -133,7 +133,7 @@ export function MobileCategoryNav({
             onClick={onClose}
             className="flex items-center gap-3 min-w-0"
           >
-            <LogoImage
+            <Image
               src="/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png"
               alt="Shri Fragrance"
               width={44}
@@ -200,7 +200,7 @@ export function MobileCategoryNav({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-lg bg-white/95 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                        <CategoryImage
+                        <Image
                           src={node.image}
                           alt={node.label}
                           width={40}
@@ -236,7 +236,7 @@ export function MobileCategoryNav({
                     className="flex-1 flex items-center gap-3.5 px-3.5 py-2.5 text-left hover:bg-[#FAF6EE]/80 transition-colors min-w-0"
                   >
                     <div className="w-11 h-11 rounded-lg bg-[#FAF6EE] border border-[#B88A3B]/15 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                      <CategoryImage
+                      <Image
                         src={node.image}
                         alt={node.label}
                         width={44}
@@ -302,7 +302,7 @@ export function MobileCategoryNav({
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-8 h-8 rounded-md bg-white border border-[#B88A3B]/20 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                              <ThumbnailImage
+                              <Image
                                 src={child.image}
                                 alt={child.label}
                                 width={32}

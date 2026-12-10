@@ -13,10 +13,10 @@ import {
   LogOut,
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import Image from 'next/image'
 import { MobileCategoryNav } from '@/components/MobileCategoryNav'
 import { useClientState } from '@/lib/client-state'
 import { BRAND_LOGO_URL } from '@/lib/catalog-data'
-import { LogoImage } from '@/components/OptimizedImage'
 
 export function Navbar() {
   const router = useRouter()
@@ -57,7 +57,7 @@ export function Navbar() {
             </button>
 
             <Link href="/" className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
-              <LogoImage
+              <Image
                 src={BRAND_LOGO_URL}
                 alt="Shri Fragrance"
                 width={40}

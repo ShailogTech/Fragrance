@@ -35,8 +35,8 @@ import { fetchWishlist, toggleWishlist as toggleWishlistBackend } from '@/lib/wi
 import { ensureAdminSeed, getSession, subscribeAuth, type Session } from '@/lib/auth'
 import { MobileCategoryNav } from '@/components/MobileCategoryNav'
 import { HeroBanner, type HeroSlide } from '@/components/HeroBanner'
+import Image from 'next/image'
 import { Navbar } from '@/components/Navbar'
-import { ProductImage } from '@/components/OptimizedImage'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 interface CollectionProduct {
@@ -417,7 +417,7 @@ function CollectionInner({
                       className="w-full h-full p-2 sm:p-3 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
                     >
                       {p.image ? (
-                        <ProductImage
+                        <Image
                           src={p.image}
                           alt={p.name}
                           width={400}
@@ -510,7 +510,7 @@ function CollectionInner({
             <div className="grid grid-cols-1 md:grid-cols-2">
               <div className="bg-white p-6 flex items-center justify-center border-b md:border-b-0 md:border-r border-[#B88A3B]/15">
                 {quickView.image ? (
-                  <ProductImage
+                  <Image
                     src={quickView.image}
                     alt={quickView.name}
                     width={600}

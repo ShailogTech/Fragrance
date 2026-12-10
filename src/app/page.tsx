@@ -37,9 +37,9 @@ import {
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
+import Image from 'next/image'
 import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
 import { Navbar } from '@/components/Navbar'
-import { OptimizedImage, ProductImage } from '@/components/OptimizedImage'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 interface StoreProduct {
@@ -166,7 +166,7 @@ function ProductShowcaseCard({
             aria-label={`Quick view ${product.name}`}
             className="w-full h-full p-2 sm:p-3 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
           >
-            <ProductImage
+            <Image
               src={product.image}
               alt={product.name}
               width={400}

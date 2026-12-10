@@ -11,7 +11,7 @@ import {
   Check,
   ArrowRight,
 } from 'lucide-react'
-import { ProductImage } from '@/components/OptimizedImage'
+import Image from 'next/image'
 
 export interface CarouselProduct {
   id: number
@@ -326,7 +326,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
 
                     {/* Levitating Real Product Photo */}
                     <div className="relative z-10 w-full h-full flex items-center justify-center px-4 py-1">
-                      <ProductImage
+                      <Image
                         src={p.image}
                         alt={p.name}
                         width={400}
