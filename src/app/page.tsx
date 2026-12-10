@@ -21,6 +21,10 @@ import {
   ChevronsRight,
   Phone,
   Mail,
+  Volume2,
+  VolumeX,
+  Play,
+  Pause,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -354,6 +358,16 @@ export default function Home() {
   const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null)
   const [storyExpanded, setStoryExpanded] = useState(false)
   const [newsletterEmail, setNewsletterEmail] = useState('')
+  const heroVideoRef = useRef<HTMLVideoElement>(null)
+  const [heroMuted, setHeroMuted] = useState(true)
+  const [heroPlaying, setHeroPlaying] = useState(true)
+
+  useEffect(() => {
+    const vid = heroVideoRef.current
+    if (!vid) return
+    vid.muted = true
+    void vid.play().catch(() => {})
+  }, [])
 
   const allVisibleProducts = useMemo(() => mapCatalogProducts(rawCatalog), [rawCatalog])
   const categoryTree = useMemo(() => buildCategoryTree(rawCatalog), [rawCatalog])
@@ -377,10 +391,30 @@ export default function Home() {
     return sellers.length >= 5 ? sellers : allVisibleProducts
   }, [allVisibleProducts])
 
-  const heroShowcaseProducts = useMemo(
-    () => allVisibleProducts.slice(0, 3),
-    [allVisibleProducts],
-  )
+  const toggleHeroMute = useCallback(() => {
+    const vid = heroVideoRef.current
+    const nextMuted = vid ? !vid.muted : !heroMuted
+    if (vid) {
+      vid.muted = nextMuted
+    }
+    setHeroMuted(nextMuted)
+  }, [heroMuted])
+
+  const toggleHeroPlayback = useCallback(() => {
+    const vid = heroVideoRef.current
+    if (!vid) return
+    if (vid.paused) {
+      void vid.play().catch(() => {
+        vid.muted = true
+        setHeroMuted(true)
+        void vid.play().catch(() => {})
+      })
+      setHeroPlaying(true)
+    } else {
+      vid.pause()
+      setHeroPlaying(false)
+    }
+  }, [])
 
   const ritualCategories = useMemo(
     () => [
@@ -745,34 +779,54 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Right Editorial Packaging Stage (Full Uncropped Real Products) */}
+              {/* Right Editorial Hero Promotional Video */}
               <div className="lg:col-span-7">
                 <div className="relative mx-auto max-w-2xl">
-                  {/* Warm sanctuary candlelight aura behind boxes */}
-                  <div className="absolute -inset-x-6 top-4 bottom-2 bg-radial from-[#D4A853]/20 via-transparent to-transparent blur-2xl pointer-events-none" />
-                  {/* Dark wood/temple table surface shadow */}
-                  <div className="absolute inset-x-4 bottom-0 h-5 bg-gradient-to-t from-[#1E0804]/60 via-[#3B1710]/30 to-transparent rounded-full blur-md pointer-events-none" />
+                  {/* Warm sanctuary glow behind cinema frame */}
+                  <div className="pointer-events-none absolute -inset-4 bg-radial from-[#D4A853]/25 via-transparent to-transparent blur-2xl" />
 
-                  <div className="relative grid grid-cols-3 gap-2 sm:gap-4 items-end px-0.5 sm:px-2">
-                    {heroShowcaseProducts.map((item, idx) => (
+                  <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-[#1D0804] ring-1 ring-[#D4A853]/65 shadow-[0_24px_55px_-12px_rgba(24,6,3,0.75)]">
+                    <video
+                      ref={heroVideoRef}
+                      src="/videos/hero-promo.mp4"
+                      autoPlay
+                      muted={heroMuted}
+                      loop
+                      playsInline
+                      preload="auto"
+                      onPlay={() => setHeroPlaying(true)}
+                      onPause={() => setHeroPlaying(false)}
+                      className="w-full h-full object-contain object-center"
+                    />
+
+                    {/* Subtle Interactive Playback & Audio Controls */}
+                    <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
                       <button
-                        key={item.id}
                         type="button"
-                        onClick={() => setQuickViewProduct(item)}
-                        aria-label={`View ${item.name}`}
-                        className={`group relative rounded-lg overflow-hidden bg-[#2D100A]/65 p-1 sm:p-1.5 ring-1 ring-[#D4A853]/45 shadow-[0_16px_30px_-10px_rgba(18,5,3,0.65)] transition-all duration-300 hover:-translate-y-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
-                          idx === 1 ? 'sm:-translate-y-2 z-10' : ''
-                        }`}
+                        onClick={toggleHeroPlayback}
+                        aria-label={heroPlaying ? 'Pause hero video' : 'Play hero video'}
+                        className="w-9 h-9 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
                       >
-                        <div className="aspect-[3/4] sm:aspect-[4/5] w-full flex items-center justify-center rounded bg-[#FAF6EE]/[0.06]">
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="product-image transition-transform duration-500 group-hover:scale-[1.03]"
-                          />
-                        </div>
+                        {heroPlaying ? (
+                          <Pause className="w-3.5 h-3.5" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 ml-0.5" />
+                        )}
                       </button>
-                    ))}
+
+                      <button
+                        type="button"
+                        onClick={toggleHeroMute}
+                        aria-label={heroMuted ? 'Unmute hero video audio' : 'Mute hero video audio'}
+                        className="w-9 h-9 rounded-full bg-[#2B080C]/80 hover:bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-md"
+                      >
+                        {heroMuted ? (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5 text-[#E5C16C]" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
