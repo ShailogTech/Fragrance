@@ -722,25 +722,6 @@ section {
   pointer-events: none;
 }
 
-.carousel-stage {
-  perspective: 1600px;
-  transform-style: preserve-3d;
-  touch-action: pan-y;
-  user-select: none;
-}
-
-.carousel-slide {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform-style: preserve-3d;
-  transition:
-    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.55s ease,
-    filter 0.55s ease;
-  will-change: transform, opacity;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-carousel-smoke-1,
   .animate-carousel-smoke-2,

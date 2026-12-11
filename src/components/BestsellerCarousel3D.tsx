@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import {
   ChevronLeft,
@@ -12,6 +12,13 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import Image from 'next/image'
+import { motion } from 'framer-motion'
+import { Swiper, SwiperSlide } from 'swiper/react'
+import { EffectCoverflow, Pagination } from 'swiper/modules'
+import type { Swiper as SwiperType } from 'swiper'
+import 'swiper/css'
+import 'swiper/css/effect-coverflow'
+import 'swiper/css/pagination'
 
 export interface CarouselProduct {
   id: number
@@ -37,7 +44,50 @@ interface BestsellerCarousel3DProps<T extends CarouselProduct> {
   onAddToCart: (product: T) => void
 }
 
-const AUTOPLAY_DURATION = 4600
+const CAROUSEL_CSS = `
+  .bestseller-swiper {
+    width: 100%;
+    padding: 18px 0 48px;
+    overflow: hidden;
+  }
+  .bestseller-swiper .swiper-wrapper {
+    align-items: center;
+    touch-action: pan-y;
+  }
+  .bestseller-swiper .swiper-slide {
+    width: 300px;
+    height: auto;
+  }
+  @media (min-width: 640px) {
+    .bestseller-swiper .swiper-slide { width: 360px; }
+  }
+  @media (min-width: 1024px) {
+    .bestseller-swiper .swiper-slide { width: 392px; }
+  }
+  .bestseller-swiper .swiper-slide-shadow-left,
+  .bestseller-swiper .swiper-slide-shadow-right {
+    border-radius: 24px;
+  }
+  .bestseller-swiper .swiper-pagination {
+    bottom: 4px !important;
+  }
+  .bestseller-swiper .swiper-pagination-bullet {
+    width: 7px;
+    height: 7px;
+    background: #E5C16C;
+    opacity: 0.35;
+    transition: width 0.3s ease, opacity 0.3s ease;
+  }
+  .bestseller-swiper .swiper-pagination-bullet-active {
+    width: 22px;
+    border-radius: 9999px;
+    opacity: 1;
+    background: #E5C16C;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bestseller-swiper .swiper-pagination-bullet { transition: none; }
+  }
+`
 
 export function BestsellerCarousel3D<T extends CarouselProduct>({
   products,
@@ -48,40 +98,19 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
   onAddToCart,
 }: BestsellerCarousel3DProps<T>) {
   const [activeIndex, setActiveIndex] = useState(0)
-  const [isMobile, setIsMobile] = useState(false)
-
-  const pointerStartX = useRef(0)
-  const isPointerDown = useRef(false)
-  const isHovered = useRef(false)
+  const swiperRef = useRef<SwiperType | null>(null)
 
   const total = products.length
   const safeIndex = total > 0 ? activeIndex % total : 0
   const activeProduct = products[safeIndex]
 
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 640)
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
+  const nextSlide = useCallback(() => {
+    swiperRef.current?.slideNext()
   }, [])
 
-  const goToSlide = useCallback(
-    (idx: number) => {
-      if (total <= 0) return
-      setActiveIndex(((idx % total) + total) % total)
-    },
-    [total],
-  )
-
-  const nextSlide = useCallback(() => {
-    if (total <= 0) return
-    setActiveIndex((curr) => (curr + 1) % total)
-  }, [total])
-
   const prevSlide = useCallback(() => {
-    if (total <= 0) return
-    setActiveIndex((curr) => (curr - 1 + total) % total)
-  }, [total])
+    swiperRef.current?.slidePrev()
+  }, [])
 
   // Keyboard navigation when not typing inside inputs
   useEffect(() => {
@@ -95,67 +124,13 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [nextSlide, prevSlide])
 
-  // Window pointerup so releasing drag outside carousel finishes swipe
-  useEffect(() => {
-    const onPointerUp = (e: PointerEvent) => {
-      if (!isPointerDown.current) return
-      isPointerDown.current = false
-      const deltaX = e.clientX - pointerStartX.current
-      if (Math.abs(deltaX) > 42) {
-        if (deltaX < 0) nextSlide()
-        else prevSlide()
-      }
-    }
-    window.addEventListener('pointerup', onPointerUp)
-    return () => window.removeEventListener('pointerup', onPointerUp)
-  }, [nextSlide, prevSlide])
-
   if (total === 0 || !activeProduct) return null
 
-  const getSlideStyle = (idx: number): CSSProperties => {
-    let offset = idx - safeIndex
-    if (offset > total / 2) offset -= total
-    if (offset < -total / 2) offset += total
-
-    const absOffset = Math.abs(offset)
-    const xStep = isMobile ? 215 : 320
-
-    if (offset === 0) {
-      return {
-        transform: 'translate(-50%, -50%) translateX(0px) translateZ(90px) rotateY(0deg) scale(1)',
-        opacity: 1,
-        zIndex: 30,
-        filter: 'brightness(1)',
-        pointerEvents: 'auto',
-      }
-    }
-    if (absOffset === 1) {
-      const dir = offset > 0 ? 1 : -1
-      return {
-        transform: `translate(-50%, -50%) translateX(${dir * xStep}px) translateZ(-90px) rotateY(${-dir * 24}deg) scale(0.84)`,
-        opacity: 0.86,
-        zIndex: 20,
-        filter: 'brightness(0.86)',
-        pointerEvents: 'auto',
-      }
-    }
-    if (absOffset === 2) {
-      const dir = offset > 0 ? 1 : -1
-      return {
-        transform: `translate(-50%, -50%) translateX(${dir * xStep * 1.72}px) translateZ(-220px) rotateY(${-dir * 38}deg) scale(0.68)`,
-        opacity: isMobile ? 0 : 0.48,
-        zIndex: 10,
-        filter: 'brightness(0.7)',
-        pointerEvents: isMobile ? 'none' : 'auto',
-      }
-    }
-    const dir = offset > 0 ? 1 : -1
-    return {
-      transform: `translate(-50%, -50%) translateX(${dir * xStep * 2.1}px) translateZ(-340px) rotateY(${-dir * 45}deg) scale(0.5)`,
-      opacity: 0,
-      zIndex: 1,
-      pointerEvents: 'none',
-    }
+  const handleSlideClick = (idx: number, e: React.MouseEvent) => {
+    if (idx === safeIndex) return
+    const target = e.target as HTMLElement
+    if (target.closest('button') || target.closest('a')) return
+    swiperRef.current?.slideToLoop(idx, 550)
   }
 
   const activeShortLabel = activeProduct.name.split('—')[0].trim()
@@ -165,12 +140,6 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
       id="best-sellers"
       aria-label="Best Sellers 3D Carousel"
       className="relative py-12 sm:py-16 overflow-hidden bg-[#762C38] text-[#FAF6EE] border-y-2 border-[#D4A853]/45"
-      onMouseEnter={() => {
-        isHovered.current = true
-      }}
-      onMouseLeave={() => {
-        isHovered.current = false
-      }}
     >
       {/* Dynamic Radial Aura & Mandala Backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -235,17 +204,38 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
         </h2>
       </div>
 
-      {/* 3D Perspective Coverflow Carousel Stage */}
-      <div className="relative z-20 w-full my-2 sm:my-4">
-        <div
+      {/* 3D Coverflow Carousel Stage — Skiper49 animation */}
+      <style>{CAROUSEL_CSS}</style>
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.15 }}
+        transition={{ duration: 0.55, ease: 'easeOut' }}
+        className="relative z-20 w-full my-2 sm:my-4"
+      >
+        <Swiper
           id="bestseller-carousel-stage"
-          onPointerDown={(e) => {
-            const target = e.target as HTMLElement | null
-            if (target?.closest('button')) return
-            isPointerDown.current = true
-            pointerStartX.current = e.clientX
+          onSwiper={(swiper) => {
+            swiperRef.current = swiper
           }}
-          className="carousel-stage relative w-full h-[455px] sm:h-[495px] max-w-[1440px] mx-auto cursor-grab active:cursor-grabbing"
+          onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
+          effect="coverflow"
+          grabCursor
+          centeredSlides
+          loop
+          slidesPerView="auto"
+          spaceBetween={22}
+          speed={550}
+          coverflowEffect={{
+            rotate: 40,
+            stretch: 0,
+            depth: 110,
+            modifier: 1,
+            slideShadows: true,
+          }}
+          pagination={{ clickable: true }}
+          modules={[EffectCoverflow, Pagination]}
+          className="bestseller-swiper cursor-grab active:cursor-grabbing"
           aria-label="3D Bestsellers Product Carousel"
         >
           {products.map((p, idx) => {
@@ -254,15 +244,11 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
             const isOutOfStock = p.status === 'Out of Stock' || p.stock === 0
 
             return (
-              <div
-                key={`carousel-3d-${p.id}`}
-                data-slide-index={idx}
-                style={getSlideStyle(idx)}
-                onClick={() => {
-                  if (idx !== safeIndex) goToSlide(idx)
-                }}
-                className="carousel-slide w-[290px] sm:w-[360px] md:w-[395px]"
-              >
+              <SwiperSlide key={`bestseller-${p.id}`} className="bestseller-slide">
+                <div
+                  onClick={(e) => handleSlideClick(idx, e)}
+                  className="h-full"
+                >
                 <div className="relative rounded-[24px] bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_24px_60px_-15px_rgba(94,18,27,0.25)] p-4 sm:p-5 overflow-hidden">
                   {/* Top Category & Rating Strip */}
                   <div className="flex items-center justify-between gap-2 mb-3">
@@ -421,10 +407,11 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </div>
                   </div>
                 </div>
-              </div>
+                </div>
+              </SwiperSlide>
             )
           })}
-        </div>
+        </Swiper>
 
         {/* Left & Right Floating Arrows */}
         <button
@@ -446,7 +433,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
         >
           <ChevronRight className="w-5 h-5" />
         </button>
-      </div>
+      </motion.div>
 
       {/* Bottom Carousel Dock: Simplified View All Link */}
       <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
