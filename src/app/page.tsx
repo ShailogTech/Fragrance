@@ -85,60 +85,6 @@ function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
     })
 }
 
-function LotusOutlineIcon({ className = 'w-14 h-14' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 64 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="M32 6C26 16 26 28 32 38C38 28 38 16 32 6Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M32 38C22 33 17 22 20 12C25 16 29 25 32 38Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M32 38C42 33 47 22 44 12C39 16 35 25 32 38Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M32 38C18 37 10 30 9 20C15 21 24 27 32 38Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M32 38C46 37 54 30 55 20C49 21 40 27 32 38Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16 42H48"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
 function ProductShowcaseCard({
   product,
   isWished,
@@ -625,135 +571,160 @@ function HomeContent() {
         />
       </main>
 
-      {/* ====== 9. ELEGANT MULTI-COLUMN FOOTER ====== */}
-      <footer id="contact" className="bg-[#241719] text-white border-t border-[#D4AF37]/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-8">
-            {/* Brand Column */}
-            <div className="lg:col-span-3 flex flex-col items-start">
-              <LotusOutlineIcon className="w-11 h-8 text-[#D4AF37] mb-2" />
-              <h2
-                className="text-lg font-semibold tracking-[0.08em] text-white"
-                style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
-              >
-                SHRI FRAGRANCE
-              </h2>
-              <p className="text-xs text-white mt-1">
-                Fragrance for a Better Tomorrow
-              </p>
-              <div className="mt-4 space-y-1.5 text-xs text-white">
+      {/* ====== 9. COMPACT IVORY FOOTER ====== */}
+      <footer id="contact" className="bg-[#FFFFF0] text-[#641E32] border-t border-[#641E32]/15">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10">
+            {/* Section 1 — Brand & Contact */}
+            <div className="lg:col-span-4 lg:pr-8 lg:border-r border-b lg:border-b-0 border-[#641E32]/15 pb-6 lg:pb-0">
+              <div className="flex items-center gap-3">
+                <Image
+                  src={BRAND_LOGO_URL}
+                  alt="Shri Fragrance official logo"
+                  width={56}
+                  height={56}
+                  className="h-12 sm:h-14 w-auto object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <h2
+                    className="text-lg sm:text-xl font-bold tracking-[0.06em] text-[#641E32]"
+                    style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
+                  >
+                    SHRI FRAGRANCE
+                  </h2>
+                  <p className="text-sm text-[#641E32]/80 mt-0.5">
+                    Fragrance for a Better Tomorrow
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2 text-sm">
                 <a
                   href="tel:+919876543210"
-                  className="flex items-center gap-2 hover:text-[#D4AF37] transition-colors"
+                  className="flex items-center gap-2 hover:text-[#8A2E46] transition-colors"
                 >
-                  <Phone className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <Phone className="w-4 h-4 shrink-0" />
                   <span>+91 98765 43210</span>
                 </a>
                 <a
                   href="mailto:info@shrifragrance.com"
-                  className="flex items-center gap-2 hover:text-[#D4AF37] transition-colors"
+                  className="flex items-center gap-2 hover:text-[#8A2E46] transition-colors"
                 >
-                  <Mail className="w-3.5 h-3.5 text-[#D4AF37]" />
-                  <span>info@shrifragrance.com</span>
+                  <Mail className="w-4 h-4 shrink-0" />
+                  <span className="break-all">info@shrifragrance.com</span>
                 </a>
               </div>
             </div>
 
-            {/* Quick Links */}
-            <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-3.5">
-                Quick Links
-              </h3>
-              <ul className="space-y-2 text-xs text-white">
-                {[
-                  { label: 'Home', href: '#home' },
-                  { label: 'Shop', href: '/collection' },
-                  { label: 'Our Story', href: '#heritage' },
-                  { label: 'Contact', href: '#contact' },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link href={link.href} className="hover:text-[#D4AF37] transition-colors">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {/* Section 2 — Navigation & Connectivity */}
+            <div className="lg:col-span-8">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 sm:gap-x-6 gap-y-6">
+                {/* Quick Links */}
+                <div>
+                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] mb-3">
+                    Quick Links
+                  </h3>
+                  <ul className="space-y-2 text-sm">
+                    {[
+                      { label: 'Home', href: '#home' },
+                      { label: 'Shop', href: '/collection' },
+                      { label: 'Our Story', href: '#heritage' },
+                      { label: 'Contact', href: '#contact' },
+                    ].map((link) => (
+                      <li key={link.label}>
+                        <Link
+                          href={link.href}
+                          className="hover:text-[#8A2E46] hover:underline underline-offset-4 decoration-[#641E32]/40 transition-colors"
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-            {/* Categories (Existing Catalog Categories Only) */}
-            <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-3.5">
-                Categories
-              </h3>
-              <ul className="space-y-2 text-xs text-white">
-                {[
-                  { label: 'Bathis', href: '/collection?category=Bathis' },
-                  { label: 'Cups', href: '/collection?category=Cups' },
-                  { label: 'Combos', href: '/collection?category=Combos' },
-                  { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
-                ].map((cat) => (
-                  <li key={cat.label}>
-                    <Link href={cat.href} className="hover:text-[#D4AF37] transition-colors">
-                      {cat.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                {/* Categories (Existing Catalog Categories Only) */}
+                <div>
+                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] mb-3">
+                    Categories
+                  </h3>
+                  <ul className="space-y-2 text-sm">
+                    {[
+                      { label: 'Bathis', href: '/collection?category=Bathis' },
+                      { label: 'Cups', href: '/collection?category=Cups' },
+                      { label: 'Combos', href: '/collection?category=Combos' },
+                      { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
+                    ].map((cat) => (
+                      <li key={cat.label}>
+                        <Link
+                          href={cat.href}
+                          className="hover:text-[#8A2E46] hover:underline underline-offset-4 decoration-[#641E32]/40 transition-colors"
+                        >
+                          {cat.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-            {/* Customer Care (Existing Routes Only) */}
-            <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-3.5">
-                Customer Care
-              </h3>
-              <ul className="space-y-2 text-xs text-white">
-                {[
-                  { label: 'My Account', href: '/dashboard' },
-                  { label: 'Shopping Cart', href: '/cart' },
-                  { label: 'Checkout', href: '/checkout' },
-                  { label: 'Sign In', href: '/login' },
-                ].map((care) => (
-                  <li key={care.label}>
-                    <Link href={care.href} className="hover:text-[#D4AF37] transition-colors">
-                      {care.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                {/* Customer Care (Existing Routes Only) */}
+                <div className="col-span-2 sm:col-span-1">
+                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] mb-3">
+                    Customer Care
+                  </h3>
+                  <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:block sm:space-y-2">
+                    {[
+                      { label: 'My Account', href: '/dashboard' },
+                      { label: 'Shopping Cart', href: '/cart' },
+                      { label: 'Checkout', href: '/checkout' },
+                      { label: 'Sign In', href: '/login' },
+                    ].map((care) => (
+                      <li key={care.label}>
+                        <Link
+                          href={care.href}
+                          className="hover:text-[#8A2E46] hover:underline underline-offset-4 decoration-[#641E32]/40 transition-colors"
+                        >
+                          {care.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-            {/* Stay Connected / Newsletter */}
-            <div className="lg:col-span-3">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-2">
-                Stay Connected
-              </h3>
-              <p className="text-xs text-white mb-3">
-                Subscribe for spiritual updates
-              </p>
-              <form onSubmit={handleNewsletterSubmit} className="flex items-stretch gap-1.5">
-                <input
-                  type="email"
-                  required
-                  value={newsletterEmail}
-                  onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  aria-label="Enter your email"
-                  className="flex-1 min-w-0 h-9 rounded-md border border-[#D4AF37]/40 bg-white/5 px-3 text-xs text-white placeholder:text-white/50 focus:outline-none focus:border-[#D4AF37]"
-                />
-                <button
-                  type="submit"
-                  aria-label="Subscribe to newsletter"
-                  className="h-9 w-9 rounded-md bg-[#D4AF37] hover:bg-[#C9A233] text-[#241719] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                >
-                  <ChevronsRight className="w-4 h-4" />
-                </button>
-              </form>
+                {/* Newsletter */}
+                <div className="col-span-2 sm:col-span-1">
+                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] mb-3">
+                    Newsletter
+                  </h3>
+                  <p className="text-sm text-[#641E32]/80 mb-2.5">
+                    Subscribe for spiritual updates
+                  </p>
+                  <form onSubmit={handleNewsletterSubmit} className="flex items-stretch gap-1.5">
+                    <input
+                      type="email"
+                      required
+                      value={newsletterEmail}
+                      onChange={(e) => setNewsletterEmail(e.target.value)}
+                      placeholder="Enter your email"
+                      aria-label="Enter your email"
+                      className="flex-1 min-w-0 h-9 sm:h-10 rounded-md border border-[#641E32]/25 bg-white px-3 text-sm text-[#641E32] placeholder:text-[#641E32]/45 focus:outline-none focus:border-[#641E32]"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Subscribe to newsletter"
+                      className="h-9 sm:h-10 w-9 sm:w-10 rounded-md bg-[#641E32] hover:bg-[#4E1626] text-[#FFFFF0] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      <ChevronsRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-[#D4AF37]/20 py-4 px-4 text-center">
-          <p className="text-[11px] text-white">
+        <div className="border-t border-[#641E32]/15 py-3 px-4 text-center">
+          <p className="text-xs sm:text-sm text-[#641E32]">
             © {new Date().getFullYear()} Shri Fragrance. All rights reserved.
           </p>
         </div>
