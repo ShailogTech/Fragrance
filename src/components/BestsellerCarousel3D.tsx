@@ -14,12 +14,11 @@ import {
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { EffectCreative, Pagination, Autoplay } from 'swiper/modules'
+import { EffectCoverflow, Pagination } from 'swiper/modules'
 import type { Swiper as SwiperType } from 'swiper'
 import 'swiper/css'
-import 'swiper/css/effect-creative'
+import 'swiper/css/effect-coverflow'
 import 'swiper/css/pagination'
-import 'swiper/css/autoplay'
 
 export interface CarouselProduct {
   id: number
@@ -65,7 +64,6 @@ const CAROUSEL_CSS = `
   @media (min-width: 1024px) {
     .bestseller-swiper .swiper-slide { width: 392px; }
   }
-  .bestseller-swiper .swiper-slide-shadow,
   .bestseller-swiper .swiper-slide-shadow-left,
   .bestseller-swiper .swiper-slide-shadow-right {
     border-radius: 24px;
@@ -206,7 +204,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
         </h2>
       </div>
 
-      {/* 3D Creative Carousel Stage — Skiper51 animation */}
+      {/* 3D Coverflow Carousel Stage — Skiper49 animation */}
       <style>{CAROUSEL_CSS}</style>
       <motion.div
         initial={{ opacity: 0, y: 24 }}
@@ -221,29 +219,22 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
             swiperRef.current = swiper
           }}
           onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
-          effect="creative"
+          effect="coverflow"
           grabCursor
           centeredSlides
           loop
           slidesPerView="auto"
-          spaceBetween={0}
-          speed={650}
-          autoplay={{
-            delay: 3500,
-            disableOnInteraction: true,
-            pauseOnMouseEnter: true,
-          }}
-          creativeEffect={{
-            prev: {
-              shadow: true,
-              translate: [0, 0, -400],
-            },
-            next: {
-              translate: ['100%', 0, 0],
-            },
+          spaceBetween={22}
+          speed={550}
+          coverflowEffect={{
+            rotate: 40,
+            stretch: 0,
+            depth: 110,
+            modifier: 1,
+            slideShadows: true,
           }}
           pagination={{ clickable: true }}
-          modules={[EffectCreative, Pagination, Autoplay]}
+          modules={[EffectCoverflow, Pagination]}
           className="bestseller-swiper cursor-grab active:cursor-grabbing"
           aria-label="3D Bestsellers Product Carousel"
         >
