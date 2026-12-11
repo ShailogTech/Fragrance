@@ -15,6 +15,7 @@ import {
   ChevronsRight,
   Phone,
   Mail,
+  Play,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import {
+  BRAND_LOGO_URL,
   adminProductsSeed,
   buildCategoryTree,
   isProductBestSeller,
@@ -252,6 +254,7 @@ function HomeContent() {
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [justAdded, setJustAdded] = useState<number | null>(null)
+  const [heroVideoBlocked, setHeroVideoBlocked] = useState(false)
   const heroVideoRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -278,7 +281,7 @@ function HomeContent() {
     const vid = heroVideoRef.current
     if (!vid) return
     vid.muted = true
-    void vid.play().catch(() => {})
+    void vid.play().catch(() => setHeroVideoBlocked(true))
   }, [])
 
   const allVisibleProducts = useMemo(() => mapCatalogProducts(rawCatalog), [rawCatalog])
@@ -365,14 +368,37 @@ function HomeContent() {
           <div className="relative w-full aspect-video bg-[#1A0704] lg:absolute lg:inset-0 lg:aspect-auto lg:h-full">
             <video
               ref={heroVideoRef}
-              src="/videos/hero-promo.mp4"
+              src="/videos/hero-film.mp4"
+              poster="/images/hero-video-poster.jpg"
               autoPlay
               muted
               loop
               playsInline
-              preload="auto"
-              className="w-full h-full object-contain lg:object-cover object-center"
+              preload="metadata"
+              className="w-full h-full object-cover object-center"
+              aria-label="Shri Fragrance sacred incense film"
             />
+
+            {heroVideoBlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  const vid = heroVideoRef.current
+                  if (!vid) return
+                  vid.muted = true
+                  void vid
+                    .play()
+                    .then(() => setHeroVideoBlocked(false))
+                    .catch(() => {})
+                }}
+                aria-label="Play hero video"
+                className="absolute inset-0 z-10 flex items-center justify-center bg-black/25 cursor-pointer"
+              >
+                <span className="flex items-center justify-center w-14 h-14 rounded-full bg-white/90 text-[#5E121B] shadow-lg">
+                  <Play className="w-6 h-6 ml-0.5" fill="currentColor" />
+                </span>
+              </button>
+            )}
 
             {/* Subtle editorial contrast scrim on desktop left column so copy stays crisp */}
             <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4ECDF]/95 via-[#F4ECDF]/72 via-28% to-transparent" />
@@ -543,8 +569,14 @@ function HomeContent() {
 
           <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
             <div className="flex flex-col md:flex-row items-center md:items-center gap-6 md:gap-10 max-w-2xl">
-              <div className="text-[#D4A853] shrink-0">
-                <LotusOutlineIcon className="w-16 h-12 sm:w-20 sm:h-14" />
+              <div className="shrink-0">
+                <Image
+                  src={BRAND_LOGO_URL}
+                  alt="Shri Fragrance official logo"
+                  width={96}
+                  height={96}
+                  className="h-14 w-auto sm:h-16 object-contain"
+                />
               </div>
 
               <div className="text-center md:text-left">
@@ -594,34 +626,34 @@ function HomeContent() {
       </main>
 
       {/* ====== 9. ELEGANT MULTI-COLUMN FOOTER ====== */}
-      <footer id="contact" className="bg-[#520F17] text-[#FAF6EE] border-t border-[#B88A3B]/30">
+      <footer id="contact" className="bg-[#241719] text-white border-t border-[#D4AF37]/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-8">
             {/* Brand Column */}
             <div className="lg:col-span-3 flex flex-col items-start">
-              <LotusOutlineIcon className="w-11 h-8 text-[#D4A853] mb-2" />
+              <LotusOutlineIcon className="w-11 h-8 text-[#D4AF37] mb-2" />
               <h2
-                className="text-lg font-semibold tracking-[0.08em] text-[#FAF6EE]"
+                className="text-lg font-semibold tracking-[0.08em] text-white"
                 style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
               >
                 SHRI FRAGRANCE
               </h2>
-              <p className="text-xs text-[#FAF6EE]/70 mt-1">
+              <p className="text-xs text-white mt-1">
                 Fragrance for a Better Tomorrow
               </p>
-              <div className="mt-4 space-y-1.5 text-xs text-[#FAF6EE]/70">
+              <div className="mt-4 space-y-1.5 text-xs text-white">
                 <a
                   href="tel:+919876543210"
-                  className="flex items-center gap-2 hover:text-[#D4A853] transition-colors"
+                  className="flex items-center gap-2 hover:text-[#D4AF37] transition-colors"
                 >
-                  <Phone className="w-3.5 h-3.5 text-[#D4A853]" />
+                  <Phone className="w-3.5 h-3.5 text-[#D4AF37]" />
                   <span>+91 98765 43210</span>
                 </a>
                 <a
                   href="mailto:info@shrifragrance.com"
-                  className="flex items-center gap-2 hover:text-[#D4A853] transition-colors"
+                  className="flex items-center gap-2 hover:text-[#D4AF37] transition-colors"
                 >
-                  <Mail className="w-3.5 h-3.5 text-[#D4A853]" />
+                  <Mail className="w-3.5 h-3.5 text-[#D4AF37]" />
                   <span>info@shrifragrance.com</span>
                 </a>
               </div>
@@ -629,10 +661,10 @@ function HomeContent() {
 
             {/* Quick Links */}
             <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-3.5">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-3.5">
                 Quick Links
               </h3>
-              <ul className="space-y-2 text-xs text-[#FAF6EE]/75">
+              <ul className="space-y-2 text-xs text-white">
                 {[
                   { label: 'Home', href: '#home' },
                   { label: 'Shop', href: '/collection' },
@@ -640,7 +672,7 @@ function HomeContent() {
                   { label: 'Contact', href: '#contact' },
                 ].map((link) => (
                   <li key={link.label}>
-                    <Link href={link.href} className="hover:text-[#D4A853] transition-colors">
+                    <Link href={link.href} className="hover:text-[#D4AF37] transition-colors">
                       {link.label}
                     </Link>
                   </li>
@@ -650,10 +682,10 @@ function HomeContent() {
 
             {/* Categories (Existing Catalog Categories Only) */}
             <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-3.5">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-3.5">
                 Categories
               </h3>
-              <ul className="space-y-2 text-xs text-[#FAF6EE]/75">
+              <ul className="space-y-2 text-xs text-white">
                 {[
                   { label: 'Bathis', href: '/collection?category=Bathis' },
                   { label: 'Cups', href: '/collection?category=Cups' },
@@ -661,7 +693,7 @@ function HomeContent() {
                   { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
                 ].map((cat) => (
                   <li key={cat.label}>
-                    <Link href={cat.href} className="hover:text-[#D4A853] transition-colors">
+                    <Link href={cat.href} className="hover:text-[#D4AF37] transition-colors">
                       {cat.label}
                     </Link>
                   </li>
@@ -671,10 +703,10 @@ function HomeContent() {
 
             {/* Customer Care (Existing Routes Only) */}
             <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-3.5">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-3.5">
                 Customer Care
               </h3>
-              <ul className="space-y-2 text-xs text-[#FAF6EE]/75">
+              <ul className="space-y-2 text-xs text-white">
                 {[
                   { label: 'My Account', href: '/dashboard' },
                   { label: 'Shopping Cart', href: '/cart' },
@@ -682,7 +714,7 @@ function HomeContent() {
                   { label: 'Sign In', href: '/login' },
                 ].map((care) => (
                   <li key={care.label}>
-                    <Link href={care.href} className="hover:text-[#D4A853] transition-colors">
+                    <Link href={care.href} className="hover:text-[#D4AF37] transition-colors">
                       {care.label}
                     </Link>
                   </li>
@@ -692,10 +724,10 @@ function HomeContent() {
 
             {/* Stay Connected / Newsletter */}
             <div className="lg:col-span-3">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E5C16C] mb-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white mb-2">
                 Stay Connected
               </h3>
-              <p className="text-xs text-[#FAF6EE]/70 mb-3">
+              <p className="text-xs text-white mb-3">
                 Subscribe for spiritual updates
               </p>
               <form onSubmit={handleNewsletterSubmit} className="flex items-stretch gap-1.5">
@@ -706,12 +738,12 @@ function HomeContent() {
                   onChange={(e) => setNewsletterEmail(e.target.value)}
                   placeholder="Enter your email"
                   aria-label="Enter your email"
-                  className="flex-1 min-w-0 h-9 rounded-md border border-[#D4A853]/35 bg-[#3A0A10]/70 px-3 text-xs text-[#FAF6EE] placeholder:text-[#FAF6EE]/45 focus:outline-none focus:border-[#D4A853]"
+                  className="flex-1 min-w-0 h-9 rounded-md border border-[#D4AF37]/40 bg-white/5 px-3 text-xs text-white placeholder:text-white/50 focus:outline-none focus:border-[#D4AF37]"
                 />
                 <button
                   type="submit"
                   aria-label="Subscribe to newsletter"
-                  className="h-9 w-9 rounded-md bg-[#C89B42] hover:bg-[#D4A853] text-[#3A0A10] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  className="h-9 w-9 rounded-md bg-[#D4AF37] hover:bg-[#C9A233] text-[#241719] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                 >
                   <ChevronsRight className="w-4 h-4" />
                 </button>
@@ -720,8 +752,8 @@ function HomeContent() {
           </div>
         </div>
 
-        <div className="border-t border-[#FAF6EE]/10 py-4 px-4 text-center">
-          <p className="text-[11px] text-[#FAF6EE]/60">
+        <div className="border-t border-[#D4AF37]/20 py-4 px-4 text-center">
+          <p className="text-[11px] text-white">
             © {new Date().getFullYear()} Shri Fragrance. All rights reserved.
           </p>
         </div>
