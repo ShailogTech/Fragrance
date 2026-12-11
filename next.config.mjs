@@ -1,4 +1,13 @@
 /** @type {import('next').NextConfig} */
+const isProd = process.env.NODE_ENV === "production";
+
+// Only cache public assets aggressively in production. In development,
+// `immutable` JS chunks make the browser reuse stale client bundles after
+// code changes, which causes React hydration mismatches and blocks HMR.
+const publicAssetHeaders = isProd
+  ? [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
+  : [{ key: "Cache-Control", value: "no-store" }];
+
 const nextConfig = {
   // The deploy watcher (scripts/deploy-watch.mjs) builds into .next-new and
   // swaps it in only after a successful build, so a broken build can never
@@ -35,43 +44,26 @@ const nextConfig = {
           },
         ],
       },
-      // Cache static assets aggressively
+      // Cache static assets aggressively (production only)
       {
         source: "/images/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
+        headers: publicAssetHeaders,
       },
       {
         source: "/assets/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
+        headers: publicAssetHeaders,
       },
       {
         source: "/videos/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
+        headers: publicAssetHeaders,
       },
       {
         source: "/fonts/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
+        headers: publicAssetHeaders,
       },
-      {
-        source: "/_next/static/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
-      },
-      {
-        source: "/_next/image/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
-      },
+      // NOTE: Do not override Cache-Control for /_next/static or /_next/image.
+      // Next.js already sets the correct caching per environment; forcing
+      // `immutable` in dev serves stale HMR chunks and breaks hydration.
     ];
   },
 
