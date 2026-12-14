@@ -346,6 +346,8 @@ function HomeContent() {
               </button>
             )}
 
+            {/* Soft, feathered light behind the copy only — keeps the rest of the frame fully sharp */}
+            <div className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[600px] xl:w-[820px] bg-[radial-gradient(ellipse_76%_50%_at_20%_50%,rgba(247,240,229,0.96)_0%,rgba(247,240,229,0.88)_40%,rgba(247,240,229,0.45)_70%,rgba(247,240,229,0)_100%)]" />
           </div>
 
           {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
