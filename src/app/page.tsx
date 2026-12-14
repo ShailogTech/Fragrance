@@ -349,20 +349,20 @@ function HomeContent() {
           </div>
 
           {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
-          <div className="relative z-10 w-full bg-gradient-to-b from-[#EFE5D4] to-[#FAF6EE] lg:bg-none lg:pointer-events-none">
+          <div className="relative z-10 w-full bg-gradient-to-b from-[#4A0C13] to-[#2E070C] lg:bg-none lg:pointer-events-none">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
               <div className="relative max-w-sm lg:max-w-[430px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
                 <div className="relative z-10">
                   <HeroBloomingTitle />
 
-                  <p className="hero-subtext mt-2.5 sm:mt-4 text-sm sm:text-base text-[#756B60] leading-relaxed">
+                  <p className="mt-2.5 sm:mt-4 text-sm sm:text-base text-[#EFE2CE] leading-relaxed">
                     Elevate your prayers, fill your home with positivity.
                   </p>
 
                   <div className="mt-4 sm:mt-6 flex justify-center lg:justify-start">
                     <Link
                       href="#products"
-                      className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
+                      className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#FAF6EE] hover:bg-[#F0E3CC] text-[#5E121B] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-black/25 transition-all hover:-translate-y-0.5"
                     >
                       <span>Explore Collections</span>
                       <ArrowRight className="w-4 h-4" />

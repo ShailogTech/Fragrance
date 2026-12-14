@@ -1,11 +1,11 @@
 ﻿import { Fragment, type CSSProperties } from 'react'
 
 /**
- * Hero headline where every letter carries its own bloom.
- * Each glyph is an inline-block span filled with a floral motif via
- * background-clip: text, so the flower lives strictly inside the letter.
- * A thin ivory text-stroke keeps the type legible over the moving film.
- * Letters unfurl in reading order with a staggered bloom animation.
+ * Hero headline in an editorial italic serif (Playfair Display Italic,
+ * already loaded in layout.tsx) with a floral bloom living inside each
+ * glyph. Every letter is its own span; a three-layer SVG rosette is
+ * clipped to that glyph with background-clip: text, and the petal rings
+ * unfurl in sequence, staggered letter by letter.
  */
 
 const LINES = ['A Fragrance', 'for Every', 'Sacred Moment']
@@ -19,13 +19,11 @@ const letterLines: Letter[][][] = LINES.map((line) =>
   ),
 )
 
-const tones = ['gold', 'blush', 'ivory'] as const
-
 export function HeroBloomingTitle() {
   return (
     <h1
-      className="relative text-[2.375rem] sm:text-[3.625rem] lg:text-[68px] font-semibold leading-[1.08] tracking-[-0.02em]"
-      style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
+      className="relative text-[2.625rem] sm:text-[3.375rem] lg:text-[84px] font-semibold italic leading-[1.06] tracking-[-0.005em]"
+      style={{ fontFamily: 'var(--font-display), "Playfair Display", Georgia, serif' }}
     >
       <span className="sr-only">A Fragrance for Every Sacred Moment</span>
 
@@ -39,8 +37,11 @@ export function HeroBloomingTitle() {
                   {letters.map(({ char, index }) => (
                     <span
                       key={index}
-                      className={`hero-letter hero-letter--${tones[index % tones.length]}`}
-                      style={{ animationDelay: `${(index * 0.04).toFixed(3)}s` } as CSSProperties}
+                      className="hero-letter"
+                      style={{
+                        animationDelay: `${(index * 0.05).toFixed(3)}s`,
+                        backgroundPosition: `${46 + ((index * 7) % 9)}% ${44 + ((index * 11) % 11)}%`,
+                      } as CSSProperties}
                     >
                       {char}
                     </span>
@@ -54,3 +55,4 @@ export function HeroBloomingTitle() {
     </h1>
   )
 }
+

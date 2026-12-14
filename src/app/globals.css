@@ -803,9 +803,9 @@ section {
 
 
 /* ====== HERO BLOOMING LETTERS ====== */
-/* Every glyph is its own inline-block with a flower painted inside it
-   through background-clip: text. A thin ivory keyline keeps the burgundy
-   type readable over the footage. Static end-state by default. */
+/* White italic letterforms; each glyph clips a three-ring floral rosette
+   (marigold, rose, jasmine) to its own shape. Petal rings open in sequence,
+   staggered across the line. Static full bloom for reduced-motion users. */
 
 .hero-title-line {
   display: block;
@@ -819,80 +819,51 @@ section {
 
 .hero-letter {
   display: inline-block;
-  transform-origin: 50% 88%;
-  background-color: #702D3C;
+  /* Padding widens the paint box so italic swashes are not clipped by
+     background-clip: text; the matching negative margin keeps metrics. */
+  padding: 0.28em 0.34em;
+  margin: -0.28em -0.34em;
+  color: #ffffff;
+  background-image:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='%23FDF7E8' fill-opacity='0.28' stroke='%23D9B76A' stroke-opacity='0.9' stroke-width='0.9'><path transform='rotate(0 50 50)' d='M50 50C45 45 44 39 50 33 56 39 55 45 50 50Z' /><path transform='rotate(72 50 50)' d='M50 50C45 45 44 39 50 33 56 39 55 45 50 50Z' /><path transform='rotate(144 50 50)' d='M50 50C45 45 44 39 50 33 56 39 55 45 50 50Z' /><path transform='rotate(216 50 50)' d='M50 50C45 45 44 39 50 33 56 39 55 45 50 50Z' /><path transform='rotate(288 50 50)' d='M50 50C45 45 44 39 50 33 56 39 55 45 50 50Z' /></g><circle cx='50' cy='50' r='4' fill='%23D9A83E' fill-opacity='0.9'/><circle cx='50' cy='50' r='1.6' fill='%23B87A1E' fill-opacity='0.85'/></svg>"),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><radialGradient id='r' cx='50' cy='50' r='24' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23EC97A5'/><stop offset='0.55' stop-color='%23C24458'/><stop offset='1' stop-color='%239E2A3E'/></radialGradient></defs><g fill='url(%23r)' fill-opacity='0.11' stroke='%239E2A3E' stroke-opacity='0.85' stroke-width='1'><path transform='rotate(30 50 50)' d='M50 50C43 44 41 35 50 27 59 35 57 44 50 50Z' /><path transform='rotate(90 50 50)' d='M50 50C43 44 41 35 50 27 59 35 57 44 50 50Z' /><path transform='rotate(150 50 50)' d='M50 50C43 44 41 35 50 27 59 35 57 44 50 50Z' /><path transform='rotate(210 50 50)' d='M50 50C43 44 41 35 50 27 59 35 57 44 50 50Z' /><path transform='rotate(270 50 50)' d='M50 50C43 44 41 35 50 27 59 35 57 44 50 50Z' /><path transform='rotate(330 50 50)' d='M50 50C43 44 41 35 50 27 59 35 57 44 50 50Z' /></g></svg>"),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><radialGradient id='m' cx='50' cy='50' r='34' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23F8CE74'/><stop offset='0.55' stop-color='%23E6912F'/><stop offset='1' stop-color='%23C96E15'/></radialGradient></defs><g fill='url(%23m)' fill-opacity='0.14' stroke='%23C96E15' stroke-opacity='0.9' stroke-width='1.1'><path transform='rotate(0 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(45 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(90 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(135 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(180 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(225 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(270 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /><path transform='rotate(315 50 50)' d='M50 50C41 43 38 32 50 19 62 32 59 43 50 50Z' /></g></svg>");
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 100% 100%;
-  -webkit-text-stroke: 0.024em #FAF6EE;
-  --hero-bloom-shade: rgba(94, 18, 27, 0.4);
+  background-size: 86% 86%, 66% 66%, 48% 48%;
 }
 
-/* The headline sits on the beige band on phones/tablets, so keep the
-   floral fill deeper there. */
-@media (max-width: 1023px) {
-  .hero-letter {
-    --hero-bloom-shade: rgba(94, 18, 27, 0.82);
-    -webkit-text-stroke-width: 0.01em;
-  }
-}
-
-.hero-letter--gold {
-  background-image: linear-gradient(var(--hero-bloom-shade), var(--hero-bloom-shade)), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><radialGradient id='g' cx='50' cy='50' r='56' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23F5DCA4'/><stop offset='0.52' stop-color='%23C08A4A'/><stop offset='1' stop-color='%236E2A38'/></radialGradient></defs><g fill='url(%23g)'><path transform='rotate(0 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(72 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(144 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(216 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(288 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/></g><g fill='%23DCA75C' opacity='0.9'><path transform='rotate(36 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(108 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(180 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(252 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(324 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/></g><circle cx='50' cy='50' r='8.5' fill='%23D4A853'/><circle cx='50' cy='50' r='3.4' fill='%23F8E7BE'/></svg>");
-}
-
-.hero-letter--blush {
-  background-image: linear-gradient(var(--hero-bloom-shade), var(--hero-bloom-shade)), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><radialGradient id='g' cx='50' cy='50' r='56' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23F7DDD8'/><stop offset='0.52' stop-color='%23C2707C'/><stop offset='1' stop-color='%236E2A38'/></radialGradient></defs><g fill='url(%23g)'><path transform='rotate(0 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(72 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(144 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(216 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(288 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/></g><g fill='%23DE94A2' opacity='0.9'><path transform='rotate(36 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(108 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(180 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(252 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(324 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/></g><circle cx='50' cy='50' r='8.5' fill='%23D4A853'/><circle cx='50' cy='50' r='3.4' fill='%23F8E7BE'/></svg>");
-}
-
-.hero-letter--ivory {
-  background-image: linear-gradient(var(--hero-bloom-shade), var(--hero-bloom-shade)), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><radialGradient id='g' cx='50' cy='50' r='56' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23FCF3E4'/><stop offset='0.52' stop-color='%23C9A88E'/><stop offset='1' stop-color='%236E2A38'/></radialGradient></defs><g fill='url(%23g)'><path transform='rotate(0 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(72 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(144 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(216 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/><path transform='rotate(288 50 50)' d='M50 50C29 39 26 15 50 3 74 15 71 39 50 50Z'/></g><g fill='%23EAD6B8' opacity='0.9'><path transform='rotate(36 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(108 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(180 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(252 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/><path transform='rotate(324 50 50)' d='M50 50C37 43 35 27 50 15 65 27 63 43 50 50Z'/></g><circle cx='50' cy='50' r='8.5' fill='%23D4A853'/><circle cx='50' cy='50' r='3.4' fill='%23F8E7BE'/></svg>");
-}
-
+/* Without text clipping the headline still renders as solid white letters. */
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .hero-letter {
     color: transparent;
+    background-color: #ffffff;
     -webkit-background-clip: text;
     background-clip: text;
   }
 }
 
-.hero-subtext {
-  -webkit-text-stroke: 0.3px rgba(250, 246, 238, 0.9);
-  text-shadow:
-    -0.5px -0.5px 0 rgba(250, 246, 238, 0.7),
-    0.5px -0.5px 0 rgba(250, 246, 238, 0.7),
-    -0.5px 0.5px 0 rgba(250, 246, 238, 0.7),
-    0.5px 0.5px 0 rgba(250, 246, 238, 0.7),
-    0 1px 8px rgba(40, 22, 12, 0.55);
-}
-
 @keyframes hero-letter-bloom {
   0% {
-    opacity: 0;
-    transform: scale(0.42) rotate(-10deg);
-    background-size: 26% 26%;
+    background-size: 0% 0%, 0% 0%, 0% 0%;
   }
-  55% {
-    opacity: 1;
-    transform: scale(1.06) rotate(2deg);
-    background-size: 96% 96%;
+  30% {
+    background-size: 100% 100%, 0% 0%, 0% 0%;
   }
-  78% {
-    transform: scale(0.99) rotate(-0.6deg);
-    background-size: 100% 100%;
+  52% {
+    background-size: 86% 86%, 76% 76%, 0% 0%;
+  }
+  74% {
+    background-size: 86% 86%, 66% 66%, 56% 56%;
   }
   100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-    background-size: 100% 100%;
+    background-size: 86% 86%, 66% 66%, 48% 48%;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-letter {
-    animation: hero-letter-bloom 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: hero-letter-bloom 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
-
 
