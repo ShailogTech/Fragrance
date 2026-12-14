@@ -346,9 +346,6 @@ function HomeContent() {
               </button>
             )}
 
-            {/* Subtle editorial contrast scrim on desktop left column so copy stays crisp */}
-            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4ECDF]/95 via-[#F4ECDF]/72 via-28% to-transparent" />
-            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1A0704]/35 via-transparent to-transparent" />
           </div>
 
           {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
