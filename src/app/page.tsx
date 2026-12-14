@@ -41,6 +41,7 @@ import {
 } from '@/lib/catalog-data'
 import Image from 'next/image'
 import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
+import { HeroFlorals } from '@/components/HeroFlorals'
 import { Navbar } from '@/components/Navbar'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
@@ -353,30 +354,33 @@ function HomeContent() {
           {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
           <div className="relative z-10 w-full bg-gradient-to-b from-[#EFE5D4] to-[#FAF6EE] lg:bg-none lg:pointer-events-none">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
-              <div className="max-w-sm lg:max-w-[390px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
-                <h1
-                  className="text-3xl sm:text-5xl lg:text-[52px] font-semibold text-[#702D3C] leading-[1.1] tracking-[-0.02em]"
-                  style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
-                >
-                  A Fragrance
-                  <br />
-                  for Every
-                  <br />
-                  Sacred Moment
-                </h1>
-
-                <p className="mt-2.5 sm:mt-4 text-sm sm:text-base text-[#756B60] leading-relaxed">
-                  Elevate your prayers, fill your home with positivity.
-                </p>
-
-                <div className="mt-4 sm:mt-6 flex justify-center lg:justify-start">
-                  <Link
-                    href="#products"
-                    className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
+              <div className="relative max-w-sm lg:max-w-[390px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
+                <HeroFlorals />
+                <div className="relative z-10">
+                  <h1
+                    className="text-3xl sm:text-5xl lg:text-[52px] font-semibold text-[#702D3C] leading-[1.1] tracking-[-0.02em]"
+                    style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                   >
-                    <span>Explore Collections</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
+                    A Fragrance
+                    <br />
+                    for Every
+                    <br />
+                    Sacred Moment
+                  </h1>
+
+                  <p className="mt-2.5 sm:mt-4 text-sm sm:text-base text-[#756B60] leading-relaxed">
+                    Elevate your prayers, fill your home with positivity.
+                  </p>
+
+                  <div className="mt-4 sm:mt-6 flex justify-center lg:justify-start">
+                    <Link
+                      href="#products"
+                      className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5"
+                    >
+                      <span>Explore Collections</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

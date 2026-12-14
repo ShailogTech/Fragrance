@@ -800,3 +800,139 @@ section {
 .intro-smoke-wisp-3 {
   animation: introSmokeWispA 4.6s ease-out 1.8s infinite;
 }
+
+/* ====== HERO BOTANICAL BLOOM (SVG, CSS-only) ====== */
+/* Static end-state is the default; motion is opt-in so reduced-motion users
+   see the fully bloomed arrangement with no animation. */
+
+.hero-floral-vine {
+  fill: none;
+  stroke: #B8860B;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.72;
+}
+
+.hero-floral-vine-secondary {
+  stroke-width: 1.3;
+  opacity: 0.55;
+}
+
+.hero-floral-leaf {
+  fill: #9C8348;
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+}
+
+.hero-floral-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hero-floral-petal {
+  fill: #7A2E3E;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.hero-floral-petal-inner {
+  fill: #B98A45;
+}
+
+.hero-floral-core {
+  fill: #C5972E;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hero-floral-core-dot {
+  fill: #F7F0E5;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hero-floral-bud {
+  fill: #6B2531;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hero-floral-bud-leaf {
+  fill: #9C8348;
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+}
+
+@keyframes hero-vine-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes hero-leaf-unfold {
+  0% { transform: scale(0.08) rotate(-12deg); }
+  70% { transform: scale(1.07) rotate(2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes hero-blossom-settle {
+  0% { transform: scale(0.3) rotate(calc(var(--tilt, 0deg) * -1)); }
+  72% { transform: scale(1.05) rotate(calc(var(--tilt, 0deg) * 0.08)); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes hero-petal-unfold {
+  0% { transform: scale(0.1) rotate(-26deg); }
+  62% { transform: scale(1.08) rotate(3deg); }
+  82% { transform: scale(0.98) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes hero-core-in {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes hero-sway {
+  0%, 100% { transform: rotate(-0.5deg); }
+  50% { transform: rotate(0.8deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-floral-vine {
+    animation: hero-vine-draw 2.1s cubic-bezier(0.33, 0, 0.2, 1) both;
+  }
+
+  .hero-floral-vine-secondary {
+    animation-delay: 1.1s;
+    animation-duration: 1.5s;
+  }
+
+  .hero-floral-leaf {
+    animation: hero-leaf-unfold 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-floral-bloom {
+    animation: hero-blossom-settle 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-floral-petal {
+    animation: hero-petal-unfold 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-floral-core,
+  .hero-floral-core-dot {
+    animation: hero-core-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-floral-bud {
+    animation: hero-core-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-floral-sway {
+    animation: hero-sway 11s ease-in-out 3.2s infinite;
+  }
+}
