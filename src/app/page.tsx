@@ -346,19 +346,16 @@ function HomeContent() {
                 </span>
               </button>
             )}
-
-            {/* Soft, feathered light behind the copy only — keeps the rest of the frame fully sharp */}
-            <div className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[600px] xl:w-[820px] bg-[radial-gradient(ellipse_76%_50%_at_20%_50%,rgba(247,240,229,0.96)_0%,rgba(247,240,229,0.88)_40%,rgba(247,240,229,0.45)_70%,rgba(247,240,229,0)_100%)]" />
           </div>
 
           {/* Editorial Headline & CTA (clean band below full-width video on mobile, left-overlaid on desktop) */}
           <div className="relative z-10 w-full bg-gradient-to-b from-[#EFE5D4] to-[#FAF6EE] lg:bg-none lg:pointer-events-none">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
-              <div className="relative max-w-sm lg:max-w-[390px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
+              <div className="relative max-w-sm lg:max-w-[430px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
                 <HeroFlorals />
                 <div className="relative z-10">
                   <h1
-                    className="text-3xl sm:text-5xl lg:text-[52px] font-semibold text-[#702D3C] leading-[1.1] tracking-[-0.02em]"
+                    className="text-[2.375rem] sm:text-[3.625rem] lg:text-[68px] font-semibold text-[#702D3C] leading-[1.08] tracking-[-0.02em]"
                     style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                   >
                     A Fragrance
