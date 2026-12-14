@@ -41,7 +41,7 @@ import {
 } from '@/lib/catalog-data'
 import Image from 'next/image'
 import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
-import { HeroFlorals } from '@/components/HeroFlorals'
+import { HeroBloomingTitle } from '@/components/HeroBloomingTitle'
 import { Navbar } from '@/components/Navbar'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
@@ -352,20 +352,10 @@ function HomeContent() {
           <div className="relative z-10 w-full bg-gradient-to-b from-[#EFE5D4] to-[#FAF6EE] lg:bg-none lg:pointer-events-none">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
               <div className="relative max-w-sm lg:max-w-[430px] mx-auto lg:mx-0 text-center lg:text-left lg:pointer-events-auto">
-                <HeroFlorals />
                 <div className="relative z-10">
-                  <h1
-                    className="text-[2.375rem] sm:text-[3.625rem] lg:text-[68px] font-semibold text-[#702D3C] leading-[1.08] tracking-[-0.02em]"
-                    style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
-                  >
-                    A Fragrance
-                    <br />
-                    for Every
-                    <br />
-                    Sacred Moment
-                  </h1>
+                  <HeroBloomingTitle />
 
-                  <p className="mt-2.5 sm:mt-4 text-sm sm:text-base text-[#756B60] leading-relaxed">
+                  <p className="hero-subtext mt-2.5 sm:mt-4 text-sm sm:text-base text-[#756B60] leading-relaxed">
                     Elevate your prayers, fill your home with positivity.
                   </p>
 
