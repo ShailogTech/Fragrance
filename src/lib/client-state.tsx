@@ -1,10 +1,14 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
-import { loadCart, saveCart, fetchCart, type CartLine } from '@/lib/cart'
+import { loadCart, saveCart, fetchCart, normalizeCart, addLine, type CartLine } from '@/lib/cart'
 import {
   fetchWishlist,
+  loadWishlist,
+  removeFromWishlist,
+  savePendingWishlistItem,
   toggleWishlist as toggleWishlistBackend,
   type WishEntry,
 } from '@/lib/wishlist'
@@ -16,7 +20,7 @@ import {
   type Session,
 } from '@/lib/auth'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
-import { buildCategoryTree, type CategoryTreeNode } from '@/lib/catalog-data'
+import { adminProductsSeed, buildCategoryTree, type AdminProduct, type CategoryTreeNode } from '@/lib/catalog-data'
 
 interface CartItem {
   id: number
@@ -31,13 +35,33 @@ interface ClientStateContextValue {
   cart: CartItem[]
   cartCount: number
   wishlist: number[]
+  wishlistItems: WishEntry[]
+  wishlistCount: number
+  wishlistLoading: boolean
+  catalogProducts: AdminProduct[]
   categoryTree: CategoryTreeNode[]
   isHydrated: boolean
-  addToCart: (product: { id: number; name: string; price: number; image: string }, silent?: boolean) => boolean
+  addToCart: (
+    product: { id: number; name: string; price: number; image: string },
+    silent?: boolean,
+    quantity?: number,
+  ) => boolean
   updateCartQuantity: (id: number, delta: number) => void
   removeFromCart: (id: number) => void
   clearCart: () => void
-  handleToggleWishlist: (product: { id: number; name: string; price: number; originalPrice: number; image: string }) => void
+  handleToggleWishlist: (
+    product: {
+      id: number
+      name: string
+      category?: string
+      price: number
+      originalPrice: number
+      image: string
+      inStock?: boolean
+    },
+    redirectNext?: string,
+  ) => void
+  removeWishlistItem: (id: number) => void
   handleAuthLogout: () => void
   setSearchQuery: (query: string) => void
   searchQuery: string
@@ -49,14 +73,24 @@ const ClientStateContext = createContext<ClientStateContextValue | null>(null)
 
 export function ClientStateProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast()
+  const router = useRouter()
   const [session, setSession] = useState<Session | null>(null)
   const [cart, setCart] = useState<CartItem[]>([])
-  const cartHydrated = useRef(false)
-  const [wishlist, setWishlist] = useState<number[]>([])
+  const cartRef = useRef<CartItem[]>([])
+  const [wishlistItems, setWishlistItems] = useState<WishEntry[]>([])
+  const [wishlistLoading, setWishlistLoading] = useState(false)
+  const [catalogProducts, setCatalogProducts] = useState<AdminProduct[]>(adminProductsSeed)
   const [categoryTree, setCategoryTree] = useState<CategoryTreeNode[]>([])
   const [isHydrated, setIsHydrated] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  const commitCart = useCallback((updater: (prev: CartItem[]) => CartItem[]) => {
+    const next = normalizeCart(updater(cartRef.current))
+    cartRef.current = next
+    setCart(next)
+    saveCart(next as CartLine[])
+  }, [])
 
   useEffect(() => {
     ensureAdminSeed()
@@ -66,6 +100,7 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const handleAuthLogout = useCallback(() => {
+    setWishlistItems([])
     void authLogout()
     toast({ title: 'Signed out', description: 'See you again soon.' })
   }, [toast])
@@ -73,57 +108,99 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     const load = async () => {
+      const currentSession = getSession()
+      if (!currentSession) {
+        if (active) {
+          setWishlistItems([])
+          setWishlistLoading(false)
+        }
+        return
+      }
+      if (active) {
+        setWishlistItems(loadWishlist())
+        setWishlistLoading(true)
+      }
       const items = await fetchWishlist()
-      if (active) setWishlist(items.map((i) => i.id))
+      if (active) {
+        setWishlistItems(items)
+        setWishlistLoading(false)
+      }
     }
     void load()
     const unsub = subscribeAuth(() => {
       void load()
     })
+    const onWishlistChange = () => {
+      if (!active) return
+      if (!getSession()) {
+        setWishlistItems([])
+        return
+      }
+      setWishlistItems(loadWishlist())
+    }
+    window.addEventListener('shri:wishlist-change', onWishlistChange)
+    window.addEventListener('storage', onWishlistChange)
     return () => {
       active = false
       unsub()
+      window.removeEventListener('shri:wishlist-change', onWishlistChange)
+      window.removeEventListener('storage', onWishlistChange)
     }
   }, [])
 
   useEffect(() => {
     let active = true
-    queueMicrotask(() => {
+    const refreshLocal = () => {
       if (!active) return
-      setCart(loadCart() as CartItem[])
-      cartHydrated.current = true
-    })
+      const local = loadCart() as CartItem[]
+      cartRef.current = local
+      setCart(local)
+    }
+    queueMicrotask(refreshLocal)
+
     const sync = async () => {
       const items = await fetchCart()
       if (active) {
-        setCart(items as CartItem[])
-        cartHydrated.current = true
+        const normalized = normalizeCart(items)
+        cartRef.current = normalized
+        setCart(normalized)
       }
     }
     void sync()
+
     const unsub = subscribeAuth(() => {
       void sync()
     })
+    const onCartChange = () => {
+      const local = loadCart() as CartItem[]
+      if (JSON.stringify(local) !== JSON.stringify(cartRef.current)) {
+        cartRef.current = local
+        setCart(local)
+      }
+    }
+    window.addEventListener('shri:cart-change', onCartChange)
+    window.addEventListener('storage', onCartChange)
+
     return () => {
       active = false
       unsub()
+      window.removeEventListener('shri:cart-change', onCartChange)
+      window.removeEventListener('storage', onCartChange)
     }
   }, [])
-
-  useEffect(() => {
-    if (!cartHydrated.current) return
-    saveCart(cart as CartLine[])
-  }, [cart])
 
   useEffect(() => {
     let active = true
     const refresh = () => {
       if (!active) return
-      setCategoryTree(buildCategoryTree(loadAdminCatalog()))
+      const list = loadAdminCatalog()
+      setCatalogProducts(list)
+      setCategoryTree(buildCategoryTree(list))
     }
     queueMicrotask(refresh)
     void fetchCatalog().then((list) => {
       if (!active) return
+      setCatalogProducts(list)
       setCategoryTree(buildCategoryTree(list))
     })
     window.addEventListener('storage', refresh)
@@ -140,78 +217,138 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
+  const wishlist = wishlistItems.map((i) => i.id)
+  const wishlistCount = wishlistItems.length
 
-  const updateCartQuantity = useCallback((id: number, delta: number) => {
-    setCart((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, quantity: Math.max(1, item.quantity + delta) }
-          : item,
-      ),
-    )
-  }, [])
+  const updateCartQuantity = useCallback(
+    (id: number, delta: number) => {
+      const step = Math.trunc(delta)
+      if (!step) return
+      commitCart((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, quantity: Math.min(99, Math.max(1, item.quantity + step)) }
+            : item,
+        ),
+      )
+    },
+    [commitCart],
+  )
 
-  const removeFromCart = useCallback((id: number) => {
-    setCart((prev) => prev.filter((item) => item.id !== id))
-  }, [])
+  const removeFromCart = useCallback(
+    (id: number) => {
+      commitCart((prev) => prev.filter((item) => item.id !== id))
+    },
+    [commitCart],
+  )
 
   const clearCart = useCallback(() => {
+    cartRef.current = []
     setCart([])
     saveCart([])
   }, [])
 
   const addToCart = useCallback(
-    (product: { id: number; name: string; price: number; image: string }, silent = false) => {
-      if (!product.price) {
+    (
+      product: { id: number; name: string; price: number; image: string },
+      silent = false,
+      quantity = 1,
+    ) => {
+      if (!product.price || !Number.isFinite(product.price) || product.price <= 0) {
         toast({ title: 'Price unavailable', description: 'This product has no price set.' })
         return false
       }
-      setCart((prev) => {
-        const existing = prev.find((item) => item.id === product.id)
-        if (existing) {
-          return prev.map((item) =>
-            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
-          )
-        }
-        return [
-          ...prev,
-          {
-            id: product.id,
-            name: product.name,
-            price: product.price,
-            image: product.image,
-            quantity: 1,
-          },
-        ]
-      })
+      const addQty = Math.min(99, Math.max(1, Math.round(quantity || 1)))
+      commitCart((prev) =>
+        addLine(prev, {
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          image: product.image,
+          quantity: addQty,
+        }),
+      )
       if (!silent) {
         toast({
           title: 'Added to Bag',
-          description: `${product.name} added to your cart.`,
+          description: `${product.name} (${addQty}) added to your cart.`,
         })
       }
       return true
     },
-    [toast],
+    [commitCart, toast],
   )
 
-  const handleToggleWishlist = useCallback((p: { id: number; name: string; price: number; originalPrice: number; image: string }) => {
-    const entry: WishEntry = {
-      id: p.id,
-      name: p.name,
-      price: p.price,
-      originalPrice: p.originalPrice,
-      image: p.image,
-    }
-    const next = toggleWishlistBackend(entry)
-    setWishlist(next.map((i) => i.id))
-  }, [])
+  const handleToggleWishlist = useCallback(
+    (
+      p: {
+        id: number
+        name: string
+        category?: string
+        price: number
+        originalPrice: number
+        image: string
+        inStock?: boolean
+      },
+      redirectNext?: string,
+    ) => {
+      const entry: WishEntry = {
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        price: p.price,
+        originalPrice: p.originalPrice,
+        image: p.image,
+        inStock: p.inStock !== false,
+      }
+      const currentSession = getSession()
+      if (!currentSession) {
+        savePendingWishlistItem(entry)
+        toast({
+          title: 'Sign in to save wishlist',
+          description: `"${p.name}" will be added to your wishlist as soon as you sign in.`,
+        })
+        const nextUrl =
+          redirectNext ||
+          (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/wishlist')
+        router.push(`/login?next=${encodeURIComponent(nextUrl)}`)
+        return
+      }
+      const existed = wishlistItems.some((item) => item.id === p.id)
+      const next = toggleWishlistBackend(entry)
+      setWishlistItems(next)
+      toast({
+        title: existed ? 'Removed from Wishlist' : 'Saved to Wishlist',
+        description: existed ? `${p.name} removed.` : `${p.name} added to your wishlist.`,
+      })
+    },
+    [router, toast, wishlistItems],
+  )
+
+  const removeWishlistItem = useCallback(
+    (id: number) => {
+      const target = wishlistItems.find((w) => w.id === id)
+      const next = removeFromWishlist(id)
+      setWishlistItems(next)
+      if (target) {
+        toast({
+          title: 'Removed from Wishlist',
+          description: `${target.name} removed from your wishlist.`,
+        })
+      }
+    },
+    [toast, wishlistItems],
+  )
 
   const value: ClientStateContextValue = {
     session,
     cart,
     cartCount,
     wishlist,
+    wishlistItems,
+    wishlistCount,
+    wishlistLoading,
+    catalogProducts,
     categoryTree,
     isHydrated,
     addToCart,
@@ -219,6 +356,7 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
     removeFromCart,
     clearCart,
     handleToggleWishlist,
+    removeWishlistItem,
     handleAuthLogout,
     setSearchQuery,
     searchQuery,

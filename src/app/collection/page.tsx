@@ -4,26 +4,23 @@ import { Suspense, useState, useEffect, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
-  ArrowLeft, Search, Star, ShoppingCart, Eye, Heart,
-  FlameKindling, SlidersHorizontal, Package, X, Check, Flame, Menu,
+  ShoppingCart, Heart, ChevronRight,
+  SlidersHorizontal, Package, X, Check, Flame,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
-import {
-  Dialog, DialogContent, DialogTitle, DialogDescription,
-} from '@/components/ui/dialog'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
-import { addToStoredCart, loadCart, fetchCart, type CartLine } from '@/lib/cart'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
 import {
+  AGARBATHIS_SUBCATEGORIES,
   adminProductsSeed,
-  buildCategoryTree,
   isProductBestSeller,
   isProductVisible,
+  matchesAgarbathisSubcategory,
+  normalizeCategoryParam,
   parseProductPrice,
   resolveParentCategory,
   resolveProductImage,
@@ -31,12 +28,10 @@ import {
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
-import { fetchWishlist, toggleWishlist as toggleWishlistBackend } from '@/lib/wishlist'
-import { ensureAdminSeed, getSession, subscribeAuth, type Session } from '@/lib/auth'
-import { MobileCategoryNav } from '@/components/MobileCategoryNav'
 import { HeroBanner, type HeroSlide } from '@/components/HeroBanner'
 import Image from 'next/image'
 import { Navbar } from '@/components/Navbar'
+import { Footer } from '@/components/Footer'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 interface CollectionProduct {
@@ -68,7 +63,7 @@ function mapCatalogToCollection(raw: AdminProduct[]): CollectionProduct[] {
       subtitle: resolveSubcategory(p),
       price: parseProductPrice(p.price),
       image: resolveProductImage(p, idx),
-      category: p.category || 'Bathis',
+      category: p.category || 'Agarbathis',
       parentCategory: resolveParentCategory(p),
       subcategory: resolveSubcategory(p),
       isBestSeller: isProductBestSeller(p),
@@ -82,7 +77,7 @@ function mapCatalogToCollection(raw: AdminProduct[]): CollectionProduct[] {
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'rating'
 
-const COLLECTION_TABS = ['All', 'Best Sellers', 'Combos', 'Bathis', 'Cups'] as const
+const COLLECTION_TABS = ['All', 'Best Sellers', 'Combos', 'Agarbathis', 'Sambrani Cups'] as const
 
 function getCollectionHeroSlide(activeCategory: string, activeSub: string): HeroSlide {
   const cat = activeCategory.toLowerCase()
@@ -96,22 +91,22 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Hero
       image: '/images/hero-banner-sticks.jpg',
     }
   }
-  if (cat === 'cups') {
+  if (cat === 'sambrani cups') {
     return {
-      badge: activeSub ? `CUPS · ${activeSub.toUpperCase()}` : 'SAMBRANI & CUPS',
+      badge: activeSub ? `SAMBRANI CUPS · ${activeSub.toUpperCase()}` : 'SAMBRANI CUPS',
       headline: 'Pure Temple Sambrani',
       subtext: '100% Natural Resin · Charcoal-Free Sacred Aroma',
-      ctaLabel: 'Browse Cups',
+      ctaLabel: 'Browse Sambrani Cups',
       ctaHref: '#collection-grid',
       image: '/images/hero-banner-sticks.jpg',
     }
   }
-  if (cat === 'bathis') {
+  if (cat === 'agarbathis') {
     return {
-      badge: activeSub ? `BATHIS · ${activeSub.toUpperCase()}` : 'BATHIS & STICKS',
-      headline: 'Handcrafted Agarbathi',
+      badge: activeSub ? `AGARBATHIS · ${activeSub.toUpperCase()}` : 'AGARBATHIS',
+      headline: 'Handcrafted Agarbathis',
       subtext: 'Made from Sacred Temple Flowers · Charcoal Free',
-      ctaLabel: 'Browse Bathis',
+      ctaLabel: 'Browse Agarbathis',
       ctaHref: '#collection-grid',
       image: '/images/hero-banner-sticks.jpg',
     }
@@ -129,7 +124,7 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Hero
   return {
     badge: 'SACRED COLLECTION',
     headline: 'Sacred Temple Origins',
-    subtext: 'Handcrafted Agarbathi, Sambrani Cups & Pooja Packs',
+    subtext: 'Handcrafted Agarbathis, Sambrani Cups & Pooja Packs',
     ctaLabel: 'Explore Catalog',
     ctaHref: '#collection-grid',
     image: '/images/hero-banner-sticks.jpg',
@@ -149,22 +144,24 @@ function CollectionInner({
   const { toast } = useToast()
   const {
     session,
-    cartCount,
-    categoryTree,
     wishlist,
     addToCart,
     handleToggleWishlist,
+    searchQuery,
+    setSearchQuery,
   } = useClientState()
 
+  const normalizedInitialCategory = normalizeCategoryParam(initialCategory)
   const [rawCatalog, setRawCatalog] = useState<AdminProduct[]>(adminProductsSeed)
   const [hydrated, setHydrated] = useState(true)
-  const [activeCategory, setActiveCategory] = useState<string>(initialCategory)
+  const [activeCategory, setActiveCategory] = useState<string>(normalizedInitialCategory)
   const [activeSub, setActiveSub] = useState<string>(initialSub)
-  const [search, setSearch] = useState(initialQuery)
   const [sort, setSort] = useState<SortKey>('featured')
-  const [quickView, setQuickView] = useState<CollectionProduct | null>(null)
   const [justAdded, setJustAdded] = useState<number | null>(null)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  useEffect(() => {
+    setSearchQuery(initialQuery)
+  }, [initialQuery, setSearchQuery])
 
   useEffect(() => {
     let active = true
@@ -191,7 +188,9 @@ function CollectionInner({
   const allProducts = useMemo(() => mapCatalogToCollection(rawCatalog), [rawCatalog])
 
   const subcategoriesForActive = useMemo(() => {
-    if (activeCategory === 'All' || activeCategory === 'Best Sellers') return []
+    if (activeCategory === 'All' || activeCategory === 'Best Sellers' || activeCategory === 'Agarbathis') {
+      return []
+    }
     const subs = new Set<string>()
     for (const p of allProducts) {
       if (p.parentCategory === activeCategory || p.category === activeCategory) {
@@ -202,7 +201,7 @@ function CollectionInner({
   }, [allProducts, activeCategory])
 
   const visible = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = searchQuery.trim().toLowerCase()
     let list = allProducts.filter((p) => {
       let matchCategory = true
       if (activeCategory === 'Best Sellers') {
@@ -212,15 +211,19 @@ function CollectionInner({
           p.parentCategory.toLowerCase() === activeCategory.toLowerCase() ||
           p.category.toLowerCase() === activeCategory.toLowerCase()
       }
-      const matchSub =
-        !activeSub ||
-        p.subcategory.toLowerCase() === activeSub.toLowerCase() ||
-        p.category.toLowerCase() === activeSub.toLowerCase()
+      const matchSub = !activeSub
+        ? true
+        : activeCategory.toLowerCase() === 'agarbathis'
+          ? matchesAgarbathisSubcategory(p, activeSub)
+          : p.subcategory.toLowerCase() === activeSub.toLowerCase() ||
+            p.category.toLowerCase() === activeSub.toLowerCase()
       const matchSearch =
         !term ||
         p.name.toLowerCase().includes(term) ||
         (p.fragrance ?? '').toLowerCase().includes(term) ||
         (p.subtitle ?? '').toLowerCase().includes(term) ||
+        p.subcategory.toLowerCase().includes(term) ||
+        p.category.toLowerCase().includes(term) ||
         p.parentCategory.toLowerCase().includes(term)
       return matchCategory && matchSub && matchSearch
     })
@@ -228,38 +231,64 @@ function CollectionInner({
     else if (sort === 'price-desc') list = [...list].sort((a, b) => b.price - a.price)
     else if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating)
     return list
-  }, [allProducts, activeCategory, activeSub, search, sort])
+  }, [allProducts, activeCategory, activeSub, searchQuery, sort])
 
   const handleAddToCart = useCallback(
-    (p: CollectionProduct) => {
+    (p: CollectionProduct, silent = false) => {
       if (!p.price) {
         toast({ title: 'Price unavailable', description: 'This product has no price set.' })
-        return
+        return false
       }
-      addToCart({ id: p.id, name: p.name, price: p.price, image: p.image || '/assets/aistudio/image_03d49030.png' })
-      setJustAdded(p.id)
-      setTimeout(() => setJustAdded((curr) => (curr === p.id ? null : curr)), 1400)
-      toast({ title: 'Added to cart', description: `${p.name} added.` })
+      const ok = addToCart(
+        { id: p.id, name: p.name, price: p.price, image: p.image || '/assets/aistudio/image_03d49030.png' },
+        silent,
+      )
+      if (ok && !silent) {
+        setJustAdded(p.id)
+        setTimeout(() => setJustAdded((curr) => (curr === p.id ? null : curr)), 1400)
+      }
+      return ok
     },
     [toast, addToCart],
   )
 
-  const toggleWishlist = useCallback((p: CollectionProduct) => {
-    const next = toggleWishlistBackend({
-      id: p.id,
-      name: p.name,
-      price: p.price,
-      originalPrice: p.originalPrice ?? p.price,
-      image: p.image || '',
-    })
-    // The wishlist state is managed by the context, so we don't need to update it here
-    // The context's handleToggleWishlist will update the wishlist state
-  }, [])
+  const syncUrl = useCallback(
+    (cat: string, sub: string, q: string) => {
+      const params = new URLSearchParams()
+      if (cat && cat !== 'All') params.set('category', cat)
+      if (sub) params.set('sub', sub)
+      if (q.trim()) params.set('q', q.trim())
+      const qs = params.toString()
+      const target = qs ? `/collection?${qs}` : '/collection'
+      // Push to browser history so mobile Back navigates cleanly across categories
+      router.push(target, { scroll: false })
+    },
+    [router],
+  )
 
-  const selectCategory = useCallback((cat: string) => {
-    setActiveCategory(cat)
+  const selectCategory = useCallback(
+    (cat: string) => {
+      setActiveCategory(cat)
+      setActiveSub('')
+      syncUrl(cat, '', searchQuery)
+    },
+    [searchQuery, syncUrl],
+  )
+
+  const selectSubcategory = useCallback(
+    (sub: string) => {
+      setActiveSub(sub)
+      syncUrl(activeCategory, sub, searchQuery)
+    },
+    [activeCategory, searchQuery, syncUrl],
+  )
+
+  const resetAllFilters = useCallback(() => {
+    setSearchQuery('')
+    setActiveCategory('All')
     setActiveSub('')
-  }, [])
+    router.push('/collection', { scroll: false })
+  }, [router, setSearchQuery])
 
   const heroSlides = useMemo(
     () => [getCollectionHeroSlide(activeCategory, activeSub)],
@@ -270,32 +299,50 @@ function CollectionInner({
     <div className="min-h-screen bg-[#FAF6EE] text-[#2D0F13]">
       <Navbar />
 
-      <MobileCategoryNav
-        open={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
-        categoryTree={categoryTree}
-        cartCount={cartCount}
-        session={session}
-      />
-
       {/* ===== Collection Hero Banner ===== */}
       <HeroBanner slides={heroSlides} compact />
 
-      {/* ===== Filter & Search Bar ===== */}
-      <section className="sticky top-16 z-30 bg-[#FAF6EE]/95 backdrop-blur-md border-b border-[#B88A3B]/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7A5C38]/70" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by product name or category..."
-                className="pl-10 h-10 border-[#B88A3B]/30 bg-white focus:border-[#5E121B]"
-              />
-            </div>
+      {/* ===== Filter & Category Bar (Search lives only in Navbar) ===== */}
+      <section className="sticky top-14 sm:top-16 z-30 bg-[#FAF6EE]/95 backdrop-blur-md border-b border-[#B88A3B]/20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-2.5">
+          {/* Breadcrumbs + Sort */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#7A5C38]">
+              <Link href="/" className="hover:text-[#5E121B] font-medium transition-colors">
+                Home
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+              <button
+                type="button"
+                onClick={() => selectCategory('All')}
+                className="hover:text-[#5E121B] font-medium transition-colors cursor-pointer"
+              >
+                Shop
+              </button>
+              {activeCategory !== 'All' && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                  <button
+                    type="button"
+                    onClick={() => selectSubcategory('')}
+                    className={`font-semibold transition-colors cursor-pointer ${
+                      activeSub ? 'text-[#7A5C38] hover:text-[#5E121B]' : 'text-[#5E121B]'
+                    }`}
+                  >
+                    {activeCategory}
+                  </button>
+                </>
+              )}
+              {activeSub && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                  <span className="font-semibold text-[#5E121B]">{activeSub}</span>
+                </>
+              )}
+            </nav>
+
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-              <SelectTrigger className="sm:w-52 h-10 border-[#B88A3B]/30 bg-white text-[#2D0F13]">
+              <SelectTrigger className="w-48 h-9 border-[#B88A3B]/30 bg-white text-[#2D0F13] text-xs">
                 <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5 text-[#7A5C38]" />
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
@@ -316,7 +363,7 @@ function CollectionInner({
                   key={cat}
                   type="button"
                   onClick={() => selectCategory(cat)}
-                  className={`shrink-0 px-4 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`shrink-0 px-4 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-[#5E121B] text-[#FAF6EE] border border-[#B88A3B]/50'
                       : 'bg-white text-[#5E121B]/80 border border-[#B88A3B]/25 hover:border-[#B88A3B]/60'
@@ -328,13 +375,71 @@ function CollectionInner({
             })}
           </div>
 
-          {subcategoriesForActive.length > 0 && (
-            <div className="flex items-center gap-2 overflow-x-auto text-xs pt-0.5 [&::-webkit-scrollbar]:hidden">
-              <span className="text-[#7A5C38] shrink-0">Subcategory:</span>
+          {/* Agarbathis Structured Subcategories */}
+          {activeCategory === 'Agarbathis' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
+              <span className="text-[#7A5C38] font-medium shrink-0">Agarbathis:</span>
               <button
                 type="button"
-                onClick={() => setActiveSub('')}
-                className={`shrink-0 px-2.5 py-1 rounded-md transition-colors ${
+                onClick={() => selectSubcategory('')}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  !activeSub
+                    ? 'bg-[#5E121B] text-[#FAF6EE] font-semibold'
+                    : 'bg-white border border-[#E6DAC4] text-[#5E121B] hover:border-[#B88A3B]'
+                }`}
+              >
+                All
+              </button>
+              {AGARBATHIS_SUBCATEGORIES.map((sub) => {
+                const isActive = activeSub.toLowerCase() === sub.label.toLowerCase()
+                return (
+                  <div key={sub.label} className="inline-flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => selectSubcategory(sub.label)}
+                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#5E121B] text-[#FAF6EE] font-semibold'
+                          : 'bg-white border border-[#E6DAC4] text-[#5E121B] hover:border-[#B88A3B]'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                    {sub.children && (
+                      <div className="inline-flex items-center gap-1 pl-1 border-l border-[#D9C7A8]">
+                        {sub.children.map((nested) => {
+                          const isNestedActive = activeSub.toLowerCase() === nested.toLowerCase()
+                          return (
+                            <button
+                              key={nested}
+                              type="button"
+                              onClick={() => selectSubcategory(nested)}
+                              className={`px-2 py-1 rounded-md text-[11px] transition-colors cursor-pointer ${
+                                isNestedActive
+                                  ? 'bg-[#B88A3B]/25 text-[#5E121B] font-semibold border border-[#B88A3B]/50'
+                                  : 'bg-[#FAF6EE] text-[#7A5C38] hover:text-[#5E121B] border border-transparent'
+                              }`}
+                            >
+                              {nested}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Other Category Subcategories */}
+          {subcategoriesForActive.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto text-xs pt-0.5 [&::-webkit-scrollbar]:hidden">
+              <span className="text-[#7A5C38] font-medium shrink-0">Subcategory:</span>
+              <button
+                type="button"
+                onClick={() => selectSubcategory('')}
+                className={`shrink-0 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                   !activeSub
                     ? 'bg-[#B88A3B]/20 text-[#5E121B] font-semibold'
                     : 'text-[#7A5C38] hover:text-[#5E121B]'
@@ -346,8 +451,8 @@ function CollectionInner({
                 <button
                   key={sub}
                   type="button"
-                  onClick={() => setActiveSub(sub)}
-                  className={`shrink-0 px-2.5 py-1 rounded-md transition-colors ${
+                  onClick={() => selectSubcategory(sub)}
+                  className={`shrink-0 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     activeSub.toLowerCase() === sub.toLowerCase()
                       ? 'bg-[#B88A3B]/20 text-[#5E121B] font-semibold'
                       : 'text-[#7A5C38] hover:text-[#5E121B]'
@@ -363,21 +468,23 @@ function CollectionInner({
 
       {/* ===== Product Grid ===== */}
       <section id="collection-grid" className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        <div className="mb-5 flex items-center justify-between gap-4">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <p className="text-xs sm:text-sm text-[#7A5C38] tabular-nums">
             Showing <span className="font-semibold text-[#3D0D14]">{visible.length}</span> of{' '}
             {allProducts.length} products
+            {searchQuery.trim() && (
+              <span>
+                {' '}
+                for <strong className="text-[#5E121B]">&ldquo;{searchQuery.trim()}&rdquo;</strong>
+              </span>
+            )}
           </p>
-          {(search || activeCategory !== 'All' || activeSub) && (
+          {(searchQuery.trim() || activeCategory !== 'All' || activeSub) && (
             <Button
               variant="ghost"
               size="sm"
               className="text-xs text-[#5E121B] hover:bg-[#B88A3B]/10"
-              onClick={() => {
-                setSearch('')
-                setActiveCategory('All')
-                setActiveSub('')
-              }}
+              onClick={resetAllFilters}
             >
               <X className="w-3.5 h-3.5 mr-1" /> Reset filters
             </Button>
@@ -391,11 +498,7 @@ function CollectionInner({
             <Button
               variant="link"
               className="text-[#9E6822] mt-1"
-              onClick={() => {
-                setSearch('')
-                setActiveCategory('All')
-                setActiveSub('')
-              }}
+              onClick={resetAllFilters}
             >
               Show all products
             </Button>
@@ -404,75 +507,78 @@ function CollectionInner({
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
             {visible.map((p) => {
               const isWished = wishlist.includes(p.id)
+              const inStock = p.status !== 'Out of Stock' && (p.stock ?? 1) > 0
               return (
                 <Card
                   key={p.id}
-                  className="group relative overflow-hidden border-[#B88A3B]/20 bg-white transition-all duration-200 hover:shadow-lg hover:shadow-[#5E121B]/10 hover:-translate-y-0.5 flex flex-col"
+                  className="group relative overflow-hidden border-[#E6DAC4] bg-[#F9F4EB] transition-all duration-200 hover:shadow-lg hover:shadow-[#5E121B]/10 hover:-translate-y-0.5 flex flex-col p-0 gap-0"
                 >
-                  <div className="relative aspect-[4/5] bg-[#FFFDF9] overflow-hidden border-b border-[#B88A3B]/10">
-                    <button
-                      type="button"
-                      onClick={() => setQuickView(p)}
-                      aria-label={`Quick view ${p.name}`}
-                      className="w-full h-full p-2 sm:p-3 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
+                  <div className="relative aspect-[4/5] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                    <Link
+                      href={`/products/${p.id}`}
+                      aria-label={`View ${p.name}`}
+                      className="w-full h-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
                     >
                       {p.image ? (
                         <Image
                           src={p.image}
                           alt={p.name}
-                          width={400}
-                          height={500}
-                          className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                          width={480}
+                          height={600}
+                          className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : (
                         <Package className="w-14 h-14 text-[#B88A3B]/35" />
                       )}
-                    </button>
+                    </Link>
 
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        // Use the context's handleToggleWishlist
                         handleToggleWishlist({
                           id: p.id,
                           name: p.name,
+                          category: p.parentCategory,
                           price: p.price,
                           originalPrice: p.originalPrice ?? p.price,
                           image: p.image || '',
+                          inStock,
                         })
                       }}
-                      aria-label="Toggle wishlist"
-                      className="absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-white/95 border border-[#B88A3B]/20 flex items-center justify-center text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs"
+                      title={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
+                      aria-label={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
+                      className="absolute top-2.5 right-2.5 z-10 h-7 px-2.5 rounded-full bg-white/95 border border-[#E6DAC4] flex items-center justify-center gap-1 text-[11px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs cursor-pointer"
                     >
-                      <Heart className={`w-4 h-4 ${isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''}`} />
+                      <Heart className={`w-3.5 h-3.5 shrink-0 ${isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''}`} />
+                      <span>{isWished ? 'Saved' : 'Wishlist'}</span>
                     </button>
                   </div>
 
-                  <CardContent
-                    onClick={() => setQuickView(p)}
-                    className="p-3.5 sm:p-4 flex-1 cursor-pointer"
-                  >
-                    <p className="text-[11px] uppercase tracking-[0.1em] text-[#7A5C38]">
-                      {p.parentCategory}
-                      {p.subcategory && p.subcategory !== p.parentCategory ? ` · ${p.subcategory}` : ''}
-                    </p>
-                    <h3 className="font-serif font-semibold text-[#3D0D14] text-sm sm:text-base leading-snug mt-1 line-clamp-2">
-                      {p.name}
-                    </h3>
-                    <div className="flex items-baseline gap-2 mt-2">
-                      <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums">
-                        ₹{p.price}
-                      </span>
-                    </div>
+                  <CardContent className="p-3.5 sm:p-4 flex-1">
+                    <Link href={`/products/${p.id}`} className="block">
+                      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#7A5C38]">
+                        {p.parentCategory}
+                        {p.subcategory && p.subcategory !== p.parentCategory ? ` · ${p.subcategory}` : ''}
+                      </p>
+                      <h3 className="font-semibold text-[#3D0D14] text-sm sm:text-[15px] leading-snug mt-1 line-clamp-2 hover:text-[#5E121B]">
+                        {p.name}
+                      </h3>
+                      <div className="flex items-baseline gap-2 mt-2">
+                        <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums">
+                          ₹{p.price}
+                        </span>
+                      </div>
+                    </Link>
                   </CardContent>
 
                   <CardFooter className="p-3.5 sm:p-4 pt-0 flex gap-2">
                     <Button
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleAddToCart(p)
-                        router.push('/checkout')
+                        if (handleAddToCart(p, true)) {
+                          router.push(session ? '/checkout' : '/login?next=/checkout')
+                        }
                       }}
                       className="flex-1 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/35 font-semibold text-xs min-h-[40px]"
                       size="sm"
@@ -485,14 +591,21 @@ function CollectionInner({
                         e.stopPropagation()
                         handleAddToCart(p)
                       }}
+                      title={justAdded === p.id ? 'Added to cart' : `Add ${p.name} to cart`}
                       aria-label={`Add ${p.name} to cart`}
-                      className="border-[#B88A3B]/40 text-[#5E121B] hover:bg-[#5E121B]/5 min-h-[40px] px-3"
+                      className="border-[#B88A3B]/40 bg-white text-[#5E121B] hover:bg-[#5E121B]/5 min-h-[40px] px-3 gap-1.5 text-xs font-semibold"
                       size="sm"
                     >
                       {justAdded === p.id ? (
-                        <Check className="w-4 h-4 text-emerald-600" />
+                        <>
+                          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>Added</span>
+                        </>
                       ) : (
-                        <ShoppingCart className="w-4 h-4" />
+                        <>
+                          <ShoppingCart className="w-4 h-4 shrink-0" />
+                          <span>Cart</span>
+                        </>
                       )}
                     </Button>
                   </CardFooter>
@@ -503,115 +616,7 @@ function CollectionInner({
         )}
       </section>
 
-      {/* ===== Quick View Dialog ===== */}
-      <Dialog open={!!quickView} onOpenChange={(open) => !open && setQuickView(null)}>
-        <DialogContent className="max-w-2xl p-0 overflow-hidden bg-[#FAF6EE]">
-          {quickView && (
-            <div className="grid grid-cols-1 md:grid-cols-2">
-              <div className="bg-white p-6 flex items-center justify-center border-b md:border-b-0 md:border-r border-[#B88A3B]/15">
-                {quickView.image ? (
-                  <Image
-                    src={quickView.image}
-                    alt={quickView.name}
-                    width={600}
-                    height={600}
-                    className="max-h-72 max-w-full w-auto h-auto object-contain"
-                  />
-                ) : (
-                  <Package className="w-24 h-24 text-[#B88A3B]/35" />
-                )}
-              </div>
-              <div className="p-6 flex flex-col justify-between">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A5C38]">
-                    {quickView.parentCategory} · {quickView.subcategory}
-                  </p>
-                  <DialogTitle className="font-serif text-xl font-bold text-[#3D0D14] mt-1">
-                    {quickView.name}
-                  </DialogTitle>
-                  <DialogDescription className="text-xs text-[#7A5C38] mt-1">
-                    {quickView.status}
-                    {typeof quickView.stock === 'number' ? ` · ${quickView.stock} in stock` : ''}
-                  </DialogDescription>
-
-                  <div className="flex items-center gap-0.5 mt-3">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-3.5 h-3.5 ${
-                          i < Math.floor(quickView.rating)
-                            ? 'fill-[#B88A3B] text-[#B88A3B]'
-                            : 'text-[#B88A3B]/25'
-                        }`}
-                      />
-                    ))}
-                    {!!quickView.reviews && (
-                      <span className="text-xs text-[#7A5C38] ml-1.5 tabular-nums">
-                        ({quickView.reviews})
-                      </span>
-                    )}
-                  </div>
-
-                  {quickView.fragrance && (
-                    <p className="text-sm text-[#5E121B]/80 flex items-center gap-1 mt-3">
-                      <FlameKindling className="w-3.5 h-3.5 text-[#B88A3B]" /> {quickView.fragrance}
-                    </p>
-                  )}
-
-                  <div className="mt-5">
-                    <span className="text-2xl font-bold text-[#5E121B] tabular-nums">
-                      ₹{quickView.price}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-6 flex flex-col sm:flex-row gap-2">
-                  <Button
-                    onClick={() => {
-                      handleAddToCart(quickView)
-                      setQuickView(null)
-                      router.push('/checkout')
-                    }}
-                    className="flex-1 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/40 font-semibold h-11"
-                  >
-                    <Flame className="w-4 h-4 mr-2" /> Buy Now
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      handleAddToCart(quickView)
-                      setQuickView(null)
-                    }}
-                    className="border-[#B88A3B]/40 text-[#5E121B] hover:bg-[#5E121B]/5 h-11"
-                  >
-                    <ShoppingCart className="w-4 h-4 mr-1.5" /> Add
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      handleToggleWishlist({
-                        id: quickView.id,
-                        name: quickView.name,
-                        price: quickView.price,
-                        originalPrice: quickView.originalPrice ?? quickView.price,
-                        image: quickView.image || '',
-                      })
-                    }}
-                    aria-label="Toggle wishlist"
-                    className="border-[#B88A3B]/40 h-11 px-3"
-                  >
-                    <Heart
-                      className={`w-4 h-4 ${
-                        wishlist.includes(quickView.id) ? 'fill-[#5E121B] text-[#5E121B]' : 'text-[#5E121B]'
-                      }`}
-                    />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <Footer />
     </div>
   )
 }
@@ -631,16 +636,16 @@ function CollectionContent() {
 
 export default function CollectionPage() {
   return (
-    <ClientStateProvider>
-      <Suspense
-        fallback={
-          <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
-            <div className="w-9 h-9 rounded-full border-3 border-[#5E121B] border-t-transparent animate-spin" />
-          </div>
-        }
-      >
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
+          <div className="w-9 h-9 rounded-full border-3 border-[#5E121B] border-t-transparent animate-spin" />
+        </div>
+      }
+    >
+      <ClientStateProvider>
         <CollectionContent />
-      </Suspense>
-    </ClientStateProvider>
+      </ClientStateProvider>
+    </Suspense>
   )
 }

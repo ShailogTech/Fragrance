@@ -54,11 +54,11 @@ export default function SiteFooter() {
           <div className="lg:col-span-6 space-y-3.5">
             <div className="flex items-center gap-3.5">
               <img
-                src="/images/logo.png"
+                src="/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png"
                 alt="Shri Fragrance"
                 width={42}
                 height={42}
-                className="rounded-full ring-1 ring-temple-gold/35"
+                className="object-contain"
               />
               <span className="text-[11px] font-medium tracking-[0.28em] text-[#E5C16C] uppercase">
                 Established 1948 · South India

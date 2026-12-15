@@ -6,16 +6,17 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowLeft, User, Truck, Wallet, CheckCircle2, Mail, Phone, MapPin,
   ShieldCheck, ChevronRight, CreditCard, IndianRupee, Smartphone,
-  Flame, Lock, Check, Sparkles,
+  Flame, Lock, Check, Sparkles, AlertCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/hooks/use-toast'
-import { loadCart, saveCart, fetchCart, type CartLine } from '@/lib/cart'
-import { addOrder } from '@/lib/orders'
+import { type CartLine } from '@/lib/cart'
+import { submitOrder } from '@/lib/orders'
 import { MIN_ORDER_VALUE, SHIPPING_EXPRESS, SHIPPING_STANDARD } from '@/lib/constants'
-import { getSession, subscribeAuth, type Session } from '@/lib/auth'
+import { ensureAdminSeed, getSession, logout, subscribeAuth, type Session } from '@/lib/auth'
+import { authHeaders } from '@/lib/client-auth'
 import { Navbar } from '@/components/Navbar'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
@@ -29,6 +30,10 @@ const STEPS: { key: Step; label: string; icon: React.ComponentType<{ className?:
 
 type PayMethod = 'upi' | 'card'
 
+const EMAIL_RE = /^\S+@\S+\.\S+$/
+const PINCODE_RE = /^\d{6}$/
+const UPI_RE = /^[\w.\-]{2,}@[a-zA-Z0-9.\-]{2,}$/
+
 function CheckoutContent() {
   const router = useRouter()
   const { toast } = useToast()
@@ -37,16 +42,54 @@ function CheckoutContent() {
   const [step, setStep] = useState<Step>('address')
   const [orderId, setOrderId] = useState<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
+  const [placingOrder, setPlacingOrder] = useState(false)
+  const [orderError, setOrderError] = useState<string | null>(null)
 
   useEffect(() => {
-    const refresh = () => setSession(getSession())
-    queueMicrotask(() => {
-      setHydrated(true)
-      refresh()
+    ensureAdminSeed()
+    let active = true
+    const checkAuth = async () => {
+      const s = getSession()
+      if (!s) {
+        if (active) {
+          setSession(null)
+          setHydrated(true)
+        }
+        router.replace('/login?next=/checkout')
+        return
+      }
+      try {
+        const res = await fetch('/api/auth/me', { headers: await authHeaders() })
+        if (res.status === 401) {
+          await logout()
+          if (active) {
+            setSession(null)
+            setHydrated(true)
+          }
+          toast({
+            title: 'Session expired',
+            description: 'Please sign in again to complete your checkout.',
+          })
+          router.replace('/login?next=/checkout')
+          return
+        }
+      } catch {
+        // Keep cached session if offline; server order route still enforces auth
+      }
+      if (active) {
+        setSession(s)
+        setHydrated(true)
+      }
+    }
+    void checkAuth()
+    const unsub = subscribeAuth(() => {
+      void checkAuth()
     })
-    const unsub = subscribeAuth(refresh)
-    return () => { unsub() }
-  }, [])
+    return () => {
+      active = false
+      unsub()
+    }
+  }, [router, toast])
 
   const items = cart
 
@@ -61,78 +104,138 @@ function CheckoutContent() {
 
   // Pre-fill from session + saved profile.
   useEffect(() => {
-    let name = session?.name ?? ''
-    let email = session?.email ?? ''
+    if (!session) return
+    let name = session.name ?? ''
+    let email = session.email ?? ''
     let phone = ''
     try {
       const raw = localStorage.getItem('shri:profile')
       if (raw) {
         const saved = JSON.parse(raw) as { name?: string; email?: string; phone?: string }
-        name = saved.name ?? name
-        email = saved.email ?? email
-        phone = saved.phone ?? phone
+        if (!saved.email || saved.email === session.email) {
+          name = saved.name ?? name
+          phone = saved.phone ?? phone
+        }
       }
     } catch {}
     queueMicrotask(() => {
-      setForm(prev => ({ ...prev, name, email, phone }))
+      setForm((prev) => ({
+        ...prev,
+        name: prev.name || name,
+        email: prev.email || email,
+        phone: prev.phone || phone,
+      }))
     })
   }, [session])
 
   const subtotal = useMemo(() => items.reduce((s, i) => s + i.price * i.quantity, 0), [items])
   const belowMinimum = subtotal < MIN_ORDER_VALUE
-  // Flat shipping fee on every order — no free-delivery tier.
   const shippingFee = items.length === 0
     ? 0
     : form.method === 'express'
-    ? SHIPPING_EXPRESS
-    : SHIPPING_STANDARD
+      ? SHIPPING_EXPRESS
+      : SHIPPING_STANDARD
   const total = subtotal + shippingFee
   const totalCount = cartCount
 
   const goNext = useCallback(() => {
+    setOrderError(null)
     if (belowMinimum) {
-      toast({ title: `Minimum order is ₹${MIN_ORDER_VALUE}`, description: `Add ₹${MIN_ORDER_VALUE - subtotal} more to your cart to place an order.` })
+      toast({
+        title: `Minimum order is ₹${MIN_ORDER_VALUE}`,
+        description: `Add ₹${MIN_ORDER_VALUE - subtotal} more to your cart to place an order.`,
+        variant: 'destructive',
+      })
       return
     }
     if (step === 'address') {
       const f = form
-      if (!f.name.trim() || !f.email.trim() || !f.phone.trim()) {
-        toast({ title: 'Customer details required', description: 'Please fill in name, email and phone.' })
+      if (f.name.trim().length < 2) {
+        toast({ title: 'Valid full name required', variant: 'destructive' })
         return
       }
-      if (!f.address.trim() || !f.city.trim() || !f.state.trim() || !f.pincode.trim()) {
-        toast({ title: 'Shipping address required', description: 'Please complete the delivery address.' })
+      if (!EMAIL_RE.test(f.email.trim())) {
+        toast({ title: 'Valid email address required', variant: 'destructive' })
+        return
+      }
+      const digits = f.phone.replace(/[^\d]/g, '')
+      if (digits.length < 10) {
+        toast({ title: 'Valid 10-digit phone number required', variant: 'destructive' })
+        return
+      }
+      if (!f.address.trim() || !f.city.trim() || !f.state.trim()) {
+        toast({ title: 'Complete shipping address required', variant: 'destructive' })
+        return
+      }
+      if (!PINCODE_RE.test(f.pincode.trim())) {
+        toast({ title: 'Valid 6-digit pincode required', variant: 'destructive' })
         return
       }
       setStep('payment')
     } else if (step === 'payment') {
-      if (form.payment === 'upi' && !form.upiId.trim()) {
-        toast({ title: 'Enter UPI ID' })
+      if (form.payment === 'upi' && !UPI_RE.test(form.upiId.trim())) {
+        toast({ title: 'Enter a valid UPI ID (e.g. name@upi)', variant: 'destructive' })
         return
       }
-      if (form.payment === 'card' && (!form.cardNumber.trim() || !form.cardName.trim())) {
-        toast({ title: 'Enter card details' })
-        return
+      if (form.payment === 'card') {
+        const cardDigits = form.cardNumber.replace(/[\s-]/g, '')
+        if (form.cardName.trim().length < 2) {
+          toast({ title: 'Enter cardholder name', variant: 'destructive' })
+          return
+        }
+        if (!/^\d{13,19}$/.test(cardDigits)) {
+          toast({ title: 'Enter a valid card number', variant: 'destructive' })
+          return
+        }
+        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(form.cardExpiry.trim())) {
+          toast({ title: 'Enter expiry as MM/YY', variant: 'destructive' })
+          return
+        }
+        if (!/^\d{3,4}$/.test(form.cardCvv.trim())) {
+          toast({ title: 'Enter a valid 3 or 4 digit CVV', variant: 'destructive' })
+          return
+        }
       }
       setStep('review')
     }
   }, [step, form, toast, belowMinimum, subtotal])
 
-  const placeOrder = useCallback(() => {
-    if (items.length === 0 || belowMinimum) return
+  const placeOrder = useCallback(async () => {
+    if (!session) {
+      router.replace('/login?next=/checkout')
+      return
+    }
+    if (items.length === 0 || belowMinimum || placingOrder) return
+    setOrderError(null)
+    setPlacingOrder(true)
+
     const customer = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() }
     const shipment = {
-      address: form.address.trim(), city: form.city.trim(), state: form.state.trim(),
-      pincode: form.pincode.trim(), notes: form.notes.trim() || undefined, method: form.method,
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      pincode: form.pincode.trim(),
+      notes: form.notes.trim() || undefined,
+      method: form.method,
     }
-    const order = addOrder(items, total, { customer, shipment, payment: form.payment })
-    setOrderId(order.id)
+
+    const result = await submitOrder(items, total, { customer, shipment, payment: form.payment })
+    setPlacingOrder(false)
+
+    if (!result.ok || !result.order) {
+      const msg = result.error || 'Could not place order. Please try again.'
+      setOrderError(msg)
+      toast({ title: 'Order failed', description: msg, variant: 'destructive' })
+      return
+    }
+
+    setOrderId(result.order.id)
     setStep('confirmation')
     clearCart()
-    toast({ title: 'Order placed', description: `Order ${order.id} confirmed!` })
-  }, [items, form, total, toast, belowMinimum, clearCart])
+    toast({ title: 'Order placed', description: `Order ${result.order.id} confirmed!` })
+  }, [session, router, items, belowMinimum, placingOrder, form, total, clearCart, toast])
 
-  if (!hydrated) {
+  if (!hydrated || !session) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
         <div className="w-10 h-10 rounded-full border-4 border-[#5E121B] border-t-transparent animate-spin" />
@@ -162,16 +265,13 @@ function CheckoutContent() {
     <div className="min-h-screen bg-[#FAF6EE]">
       <Navbar />
 
-      {/* Confirmation step is a full-width centred view */}
       {step === 'confirmation' && orderId ? (
         <ConfirmationView orderId={orderId} customer={form} total={total} method={form.method} payment={form.payment} />
       ) : (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-          {/* Stepper */}
           <Stepper current={step} />
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8 mt-8">
-            {/* LEFT: forms by step */}
             <section className="space-y-6">
               {step === 'address' && (
                 <AddressStep form={form} setForm={setForm} />
@@ -183,23 +283,47 @@ function CheckoutContent() {
                 <ReviewStep form={form} items={items} total={total} subtotal={subtotal} shippingFee={shippingFee} />
               )}
 
+              {orderError && (
+                <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
+                  <div>
+                    <p className="font-semibold">Unable to complete order</p>
+                    <p className="text-xs mt-0.5">{orderError}</p>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-3 justify-between">
                 {step !== 'address' && (
-                  <Button variant="outline"
-                    onClick={() => setStep(step === 'payment' ? 'address' : 'payment')}
-                    className="border-[#E6DAC4] h-11">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setOrderError(null)
+                      setStep(step === 'payment' ? 'address' : 'payment')
+                    }}
+                    className="border-[#E6DAC4] h-11"
+                  >
                     <ArrowLeft className="w-4 h-4 mr-1" /> Back
                   </Button>
                 )}
                 {step !== 'review' ? (
-                  <Button onClick={goNext}
-                    className="sm:ml-auto h-11 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/30 font-bold px-8">
+                  <Button
+                    type="button"
+                    onClick={goNext}
+                    className="sm:ml-auto h-11 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/30 font-bold px-8"
+                  >
                     Continue <ChevronRight className="w-4 h-4 ml-1" />
                   </Button>
                 ) : (
-                  <Button onClick={placeOrder} disabled={belowMinimum}
-                    className="sm:ml-auto h-11 bg-gradient-to-r from-[#D4722A] to-[#C5972E] text-white hover:brightness-110 font-bold px-8 shadow-lg shadow-[#D4722A]/25 disabled:opacity-50 disabled:shadow-none">
-                    <Check className="w-4 h-4 mr-2" /> Place Order — ₹{total}
+                  <Button
+                    type="button"
+                    onClick={() => void placeOrder()}
+                    disabled={belowMinimum || placingOrder}
+                    className="sm:ml-auto h-11 bg-gradient-to-r from-[#D4722A] to-[#C5972E] text-white hover:brightness-110 font-bold px-8 shadow-lg shadow-[#D4722A]/25 disabled:opacity-50 disabled:shadow-none"
+                  >
+                    <Check className="w-4 h-4 mr-2" />
+                    {placingOrder ? 'Placing Order...' : `Place Order — ₹${total}`}
                   </Button>
                 )}
               </div>
@@ -212,16 +336,16 @@ function CheckoutContent() {
                   <Flame className="w-4 h-4 text-[#D4A853]" /> Order Summary
                 </h2>
                 <ul className="space-y-3 max-h-56 overflow-y-auto pr-1">
-                  {items.map(it => (
+                  {items.map((it) => (
                     <li key={it.id} className="flex gap-3">
-                      <div className="w-14 h-14 rounded-lg bg-[#FAF6EE]/60 border border-[#E6DAC4] p-1.5 flex items-center justify-center shrink-0">
+                      <div className="w-14 h-14 rounded-lg bg-white border border-[#E6DAC4] p-1.5 flex items-center justify-center shrink-0">
                         <img src={it.image} alt={it.name} className="max-h-full max-w-full object-contain" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold text-[#2D1410] truncate">{it.name}</p>
                         <p className="text-[10px] text-[#5E121B]/55">Qty: {it.quantity}</p>
                       </div>
-                      <p className="text-xs font-bold text-[#5E121B] shrink-0">₹{it.price * it.quantity}</p>
+                      <p className="text-xs font-bold text-[#5E121B] shrink-0 tabular-nums">₹{it.price * it.quantity}</p>
                     </li>
                   ))}
                 </ul>
@@ -230,11 +354,12 @@ function CheckoutContent() {
 
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between text-[#5E121B]/75">
-                    <span>Subtotal ({totalCount})</span><span>₹{subtotal}</span>
+                    <span>Subtotal ({totalCount})</span>
+                    <span className="tabular-nums">₹{subtotal}</span>
                   </div>
                   <div className="flex justify-between text-[#5E121B]/75">
                     <span>Shipping</span>
-                    <span>₹{shippingFee}</span>
+                    <span className="tabular-nums">₹{shippingFee}</span>
                   </div>
                 </div>
 
@@ -242,7 +367,7 @@ function CheckoutContent() {
 
                 <div className="flex justify-between items-baseline">
                   <span className="text-sm font-bold text-[#5E121B]">Total</span>
-                  <span className="text-xl font-bold text-[#5E121B]">₹{total}</span>
+                  <span className="text-xl font-bold text-[#5E121B] tabular-nums">₹{total}</span>
                 </div>
 
                 {belowMinimum && (
@@ -264,10 +389,8 @@ function CheckoutContent() {
   )
 }
 
-// ───────────────────────── components ─────────────────────────
-
 function Stepper({ current }: { current: Step }) {
-  const idx = STEPS.findIndex(s => s.key === current)
+  const idx = STEPS.findIndex((s) => s.key === current)
   const safeIdx = idx === -1 ? STEPS.length - 1 : idx
   return (
     <ol className="flex items-center justify-center gap-1 sm:gap-3 max-w-2xl mx-auto">
@@ -277,11 +400,15 @@ function Stepper({ current }: { current: Step }) {
         return (
           <li key={s.key} className="flex items-center gap-1 sm:gap-3">
             <div className="flex items-center gap-2">
-              <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                done ? 'bg-emerald-500 text-white' :
-                active ? 'bg-[#D4A853] text-white shadow-lg shadow-[#D4A853]/30 scale-110' :
-                'bg-[#E6DAC4] text-[#5E121B]/40'
-              }`}>
+              <span
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                  done
+                    ? 'bg-emerald-500 text-white'
+                    : active
+                      ? 'bg-[#D4A853] text-white shadow-lg shadow-[#D4A853]/30 scale-110'
+                      : 'bg-[#E6DAC4] text-[#5E121B]/40'
+                }`}
+              >
                 {done ? <Check className="w-4 h-4" /> : <s.icon className="w-4 h-4" />}
               </span>
               <span className={`text-xs sm:text-sm font-semibold ${active ? 'text-[#5E121B]' : 'text-[#5E121B]/45'}`}>
@@ -303,20 +430,31 @@ function AddressStep({ form, setForm }: { form: any; setForm: any }) {
     <>
       <Section icon={User} title="Contact Information">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input placeholder="Full name *" value={form.name}
-            onChange={e => setForm((f: any) => ({ ...f, name: e.target.value }))}
-            className="h-11 border-[#E6DAC4] sm:col-span-2" />
+          <Input
+            placeholder="Full name *"
+            value={form.name}
+            onChange={(e) => setForm((f: any) => ({ ...f, name: e.target.value }))}
+            className="h-11 border-[#E6DAC4] sm:col-span-2"
+          />
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5E121B]/40" />
-            <Input type="email" placeholder="Email *" value={form.email}
-              onChange={e => setForm((f: any) => ({ ...f, email: e.target.value }))}
-              className="pl-9 h-11 border-[#E6DAC4]" />
+            <Input
+              type="email"
+              placeholder="Email *"
+              value={form.email}
+              onChange={(e) => setForm((f: any) => ({ ...f, email: e.target.value }))}
+              className="pl-9 h-11 border-[#E6DAC4]"
+            />
           </div>
           <div className="relative">
             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5E121B]/40" />
-            <Input type="tel" placeholder="Phone *" value={form.phone}
-              onChange={e => setForm((f: any) => ({ ...f, phone: e.target.value }))}
-              className="pl-9 h-11 border-[#E6DAC4]" />
+            <Input
+              type="tel"
+              placeholder="Phone *"
+              value={form.phone}
+              onChange={(e) => setForm((f: any) => ({ ...f, phone: e.target.value }))}
+              className="pl-9 h-11 border-[#E6DAC4]"
+            />
           </div>
         </div>
       </Section>
@@ -325,22 +463,39 @@ function AddressStep({ form, setForm }: { form: any; setForm: any }) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-3 relative">
             <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5E121B]/40" />
-            <Input placeholder="Street address, apartment, etc. *" value={form.address}
-              onChange={e => setForm((f: any) => ({ ...f, address: e.target.value }))}
-              className="pl-9 h-11 border-[#E6DAC4]" />
+            <Input
+              placeholder="Street address, apartment, etc. *"
+              value={form.address}
+              onChange={(e) => setForm((f: any) => ({ ...f, address: e.target.value }))}
+              className="pl-9 h-11 border-[#E6DAC4]"
+            />
           </div>
-          <Input placeholder="City *" value={form.city}
-            onChange={e => setForm((f: any) => ({ ...f, city: e.target.value }))}
-            className="h-11 border-[#E6DAC4]" />
-          <Input placeholder="State *" value={form.state}
-            onChange={e => setForm((f: any) => ({ ...f, state: e.target.value }))}
-            className="h-11 border-[#E6DAC4]" />
-          <Input placeholder="Pincode *" value={form.pincode}
-            onChange={e => setForm((f: any) => ({ ...f, pincode: e.target.value }))}
-            className="h-11 border-[#E6DAC4]" />
-          <Input placeholder="Delivery notes (optional)" value={form.notes}
-            onChange={e => setForm((f: any) => ({ ...f, notes: e.target.value }))}
-            className="h-11 border-[#E6DAC4] sm:col-span-3" />
+          <Input
+            placeholder="City *"
+            value={form.city}
+            onChange={(e) => setForm((f: any) => ({ ...f, city: e.target.value }))}
+            className="h-11 border-[#E6DAC4]"
+          />
+          <Input
+            placeholder="State *"
+            value={form.state}
+            onChange={(e) => setForm((f: any) => ({ ...f, state: e.target.value }))}
+            className="h-11 border-[#E6DAC4]"
+          />
+          <Input
+            placeholder="Pincode (6 digits) *"
+            inputMode="numeric"
+            maxLength={6}
+            value={form.pincode}
+            onChange={(e) => setForm((f: any) => ({ ...f, pincode: e.target.value }))}
+            className="h-11 border-[#E6DAC4]"
+          />
+          <Input
+            placeholder="Delivery notes (optional)"
+            value={form.notes}
+            onChange={(e) => setForm((f: any) => ({ ...f, notes: e.target.value }))}
+            className="h-11 border-[#E6DAC4] sm:col-span-3"
+          />
         </div>
 
         <div className="mt-4">
@@ -349,14 +504,20 @@ function AddressStep({ form, setForm }: { form: any; setForm: any }) {
             {[
               { v: 'standard' as const, label: 'Standard', sub: '3–5 business days', fee: `₹${SHIPPING_STANDARD}` },
               { v: 'express' as const, label: 'Express', sub: '1–2 business days', fee: `₹${SHIPPING_EXPRESS}` },
-            ].map(opt => (
-              <button key={opt.v} type="button" onClick={() => setForm((f: any) => ({ ...f, method: opt.v }))}
-                className={`p-3.5 rounded-xl border text-left transition-all ${form.method === opt.v
-                  ? 'border-[#D4A853] bg-[#D4A853]/10 ring-1 ring-[#D4A853]/40 shadow-sm'
-                  : 'border-[#E6DAC4] bg-white hover:border-[#E6DAC4]/35'}`}>
+            ].map((opt) => (
+              <button
+                key={opt.v}
+                type="button"
+                onClick={() => setForm((f: any) => ({ ...f, method: opt.v }))}
+                className={`p-3.5 rounded-xl border text-left transition-all ${
+                  form.method === opt.v
+                    ? 'border-[#D4A853] bg-[#D4A853]/10 ring-1 ring-[#D4A853]/40 shadow-sm'
+                    : 'border-[#E6DAC4] bg-white hover:border-[#B88A3B]/40'
+                }`}
+              >
                 <p className="text-sm font-bold text-[#5E121B]">{opt.label}</p>
                 <p className="text-[11px] text-[#5E121B]/55 mt-0.5">{opt.sub}</p>
-                <p className="text-[11px] text-[#D4A853] font-semibold mt-1">{opt.fee}</p>
+                <p className="text-[11px] text-[#9E6822] font-semibold mt-1">{opt.fee}</p>
               </button>
             ))}
           </div>
@@ -374,21 +535,27 @@ function PaymentStep({ form, setForm, total }: { form: any; setForm: any; total:
   return (
     <Section icon={Wallet} title="Payment Method">
       <div className="space-y-3">
-        {methods.map(m => {
+        {methods.map((m) => {
           const active = form.payment === m.v
           return (
-            <button key={m.v} type="button" onClick={() => setForm((f: any) => ({ ...f, payment: m.v }))}
-              className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 ${active
-                ? 'border-[#D4A853] bg-[#D4A853]/10 ring-1 ring-[#D4A853]/40'
-                : 'border-[#E6DAC4] bg-white hover:border-[#E6DAC4]/35'}`}>
-              <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${active ? 'bg-[#D4A853] text-white' : 'bg-[#E6DAC4] text-[#D4A853]'}`}>
+            <button
+              key={m.v}
+              type="button"
+              onClick={() => setForm((f: any) => ({ ...f, payment: m.v }))}
+              className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 ${
+                active
+                  ? 'border-[#D4A853] bg-[#D4A853]/10 ring-1 ring-[#D4A853]/40'
+                  : 'border-[#E6DAC4] bg-white hover:border-[#B88A3B]/40'
+              }`}
+            >
+              <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${active ? 'bg-[#D4A853] text-white' : 'bg-[#E6DAC4] text-[#9E6822]'}`}>
                 <m.icon className="w-5 h-5" />
               </span>
               <div className="flex-1">
                 <p className="text-sm font-bold text-[#5E121B]">{m.label}</p>
                 <p className="text-[11px] text-[#5E121B]/55">{m.desc}</p>
               </div>
-              <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${active ? 'border-[#D4A853] bg-[#D4A853]' : 'border-[#E6DAC4]/25'}`}>
+              <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${active ? 'border-[#D4A853] bg-[#D4A853]' : 'border-[#E6DAC4]'}`}>
                 {active && <span className="w-1.5 h-1.5 bg-white rounded-full" />}
               </span>
             </button>
@@ -399,25 +566,42 @@ function PaymentStep({ form, setForm, total }: { form: any; setForm: any; total:
       {form.payment === 'upi' && (
         <div className="mt-4">
           <p className="text-xs font-semibold text-[#5E121B]/70 mb-2">UPI ID</p>
-          <Input placeholder="yourname@upi" value={form.upiId}
-            onChange={e => setForm((f: any) => ({ ...f, upiId: e.target.value }))}
-            className="h-11 border-[#E6DAC4]" />
+          <Input
+            placeholder="yourname@upi"
+            value={form.upiId}
+            onChange={(e) => setForm((f: any) => ({ ...f, upiId: e.target.value }))}
+            className="h-11 border-[#E6DAC4]"
+          />
         </div>
       )}
       {form.payment === 'card' && (
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input placeholder="Name on card" value={form.cardName}
-            onChange={e => setForm((f: any) => ({ ...f, cardName: e.target.value }))}
-            className="h-11 border-[#E6DAC4] sm:col-span-2" />
-          <Input placeholder="Card number" inputMode="numeric" value={form.cardNumber}
-            onChange={e => setForm((f: any) => ({ ...f, cardNumber: e.target.value }))}
-            className="h-11 border-[#E6DAC4] sm:col-span-2" />
-          <Input placeholder="MM/YY" value={form.cardExpiry}
-            onChange={e => setForm((f: any) => ({ ...f, cardExpiry: e.target.value }))}
-            className="h-11 border-[#E6DAC4]" />
-          <Input placeholder="CVV" inputMode="numeric" value={form.cardCvv}
-            onChange={e => setForm((f: any) => ({ ...f, cardCvv: e.target.value }))}
-            className="h-11 border-[#E6DAC4]" />
+          <Input
+            placeholder="Name on card"
+            value={form.cardName}
+            onChange={(e) => setForm((f: any) => ({ ...f, cardName: e.target.value }))}
+            className="h-11 border-[#E6DAC4] sm:col-span-2"
+          />
+          <Input
+            placeholder="Card number"
+            inputMode="numeric"
+            value={form.cardNumber}
+            onChange={(e) => setForm((f: any) => ({ ...f, cardNumber: e.target.value }))}
+            className="h-11 border-[#E6DAC4] sm:col-span-2"
+          />
+          <Input
+            placeholder="MM/YY"
+            value={form.cardExpiry}
+            onChange={(e) => setForm((f: any) => ({ ...f, cardExpiry: e.target.value }))}
+            className="h-11 border-[#E6DAC4]"
+          />
+          <Input
+            placeholder="CVV"
+            inputMode="numeric"
+            value={form.cardCvv}
+            onChange={(e) => setForm((f: any) => ({ ...f, cardCvv: e.target.value }))}
+            className="h-11 border-[#E6DAC4]"
+          />
         </div>
       )}
 
@@ -432,8 +616,18 @@ function PaymentStep({ form, setForm, total }: { form: any; setForm: any; total:
   )
 }
 
-function ReviewStep({ form, items, total, subtotal, shippingFee }: {
-  form: any; items: CartLine[]; total: number; subtotal: number; shippingFee: number
+function ReviewStep({
+  form,
+  items,
+  total,
+  subtotal,
+  shippingFee,
+}: {
+  form: any
+  items: CartLine[]
+  total: number
+  subtotal: number
+  shippingFee: number
 }) {
   return (
     <>
@@ -449,7 +643,7 @@ function ReviewStep({ form, items, total, subtotal, shippingFee }: {
             <p className="text-[10px] uppercase tracking-wider text-[#5E121B]/45 mb-1">Shipping to</p>
             <p className="text-sm text-[#5E121B]">{form.address}</p>
             <p className="text-xs text-[#5E121B]/65">{form.city}, {form.state} — {form.pincode}</p>
-            <p className="text-[11px] text-[#D4A853] font-semibold mt-1 uppercase tracking-wider">
+            <p className="text-[11px] text-[#9E6822] font-semibold mt-1 uppercase tracking-wider">
               {form.method === 'express' ? 'Express • 1–2 days' : 'Standard • 3–5 days'}
             </p>
           </div>
@@ -458,15 +652,15 @@ function ReviewStep({ form, items, total, subtotal, shippingFee }: {
 
       <Section icon={Wallet} title="Payment">
         <p className="text-sm font-semibold text-[#5E121B]">
-          {form.payment === 'upi' && 'UPI'}
-          {form.payment === 'upi' && `UPI · ${form.upiId || '—'}`}
-          {form.payment === 'card' && `Card ending ${form.cardNumber.slice(-4) || '••••'}`}
+          {form.payment === 'upi'
+            ? `UPI · ${form.upiId || '—'}`
+            : `Card ending ${form.cardNumber.slice(-4) || '••••'}`}
         </p>
       </Section>
 
       <Section icon={Flame} title="Items">
         <ul className="space-y-3">
-          {items.map(it => (
+          {items.map((it) => (
             <li key={it.id} className="flex gap-3 p-2.5 rounded-lg bg-[#FAF6EE]/40">
               <div className="w-14 h-14 rounded-md bg-white p-1.5 border border-[#E6DAC4] flex items-center justify-center shrink-0">
                 <img src={it.image} alt={it.name} className="max-h-full max-w-full object-contain" />
@@ -475,7 +669,7 @@ function ReviewStep({ form, items, total, subtotal, shippingFee }: {
                 <p className="text-sm font-semibold text-[#2D1410]">{it.name}</p>
                 <p className="text-[11px] text-[#5E121B]/55">Qty: {it.quantity} × ₹{it.price}</p>
               </div>
-              <p className="text-sm font-bold text-[#5E121B]">₹{it.quantity * it.price}</p>
+              <p className="text-sm font-bold text-[#5E121B] tabular-nums">₹{it.quantity * it.price}</p>
             </li>
           ))}
         </ul>
@@ -493,7 +687,10 @@ function ReviewStep({ form, items, total, subtotal, shippingFee }: {
 }
 
 function Section({
-  icon: Icon, title, titleAction, children,
+  icon: Icon,
+  title,
+  titleAction,
+  children,
 }: {
   icon: React.ComponentType<{ className?: string }>
   title: string
@@ -514,7 +711,11 @@ function Section({
 }
 
 function ConfirmationView({
-  orderId, customer, total, method, payment,
+  orderId,
+  customer,
+  total,
+  method,
+  payment,
 }: {
   orderId: string
   customer: { name: string; email: string; phone: string; address: string; city: string; state: string; pincode: string; notes?: string }
@@ -525,7 +726,7 @@ function ConfirmationView({
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
       <div className="bg-white rounded-3xl border border-[#E6DAC4] shadow-xl shadow-[#5E121B]/5 p-8 sm:p-12 text-center">
-        <div className="w-20 h-20 rounded-full bg-gradient-to-r from-[#D4722A] to-[#C5972E] flex items-center justify-center mx-auto mb-5 animate-glow shadow-2xl shadow-[#D4722A]/30">
+        <div className="w-20 h-20 rounded-full bg-gradient-to-r from-[#D4722A] to-[#C5972E] flex items-center justify-center mx-auto mb-5 shadow-2xl shadow-[#D4722A]/30">
           <Check className="w-10 h-10 text-white" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">Thank you for your order!</h1>
@@ -536,7 +737,7 @@ function ConfirmationView({
 
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
           <div className="p-4 rounded-xl bg-[#FAF6EE]/60 border border-[#E6DAC4]">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#D4A853] mb-2 flex items-center gap-1">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9E6822] mb-2 flex items-center gap-1">
               <User className="w-3 h-3" /> Customer
             </p>
             <p className="text-sm font-semibold text-[#5E121B]">{customer.name}</p>
@@ -544,12 +745,12 @@ function ConfirmationView({
             <p className="text-xs text-[#5E121B]/65 mt-0.5 flex items-center gap-1"><Phone className="w-3 h-3" /> {customer.phone}</p>
           </div>
           <div className="p-4 rounded-xl bg-[#FAF6EE]/60 border border-[#E6DAC4]">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#D4A853] mb-2 flex items-center gap-1">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9E6822] mb-2 flex items-center gap-1">
               <Truck className="w-3 h-3" /> Shipping to
             </p>
             <p className="text-sm text-[#5E121B]">{customer.address}</p>
             <p className="text-xs text-[#5E121B]/65 mt-0.5">{customer.city}, {customer.state} — {customer.pincode}</p>
-            <p className="text-[11px] text-[#D4A853] font-semibold uppercase tracking-wider mt-1">
+            <p className="text-[11px] text-[#9E6822] font-semibold uppercase tracking-wider mt-1">
               {method === 'express' ? 'Express • 1–2 days' : 'Standard • 3–5 days'}
             </p>
           </div>
@@ -560,7 +761,7 @@ function ConfirmationView({
             <IndianRupee className="w-4 h-4" />
             {payment === 'upi' ? 'Paid via UPI' : 'Paid via Card'}
           </span>
-          <span className="text-xl font-bold">₹{total}</span>
+          <span className="text-xl font-bold tabular-nums">₹{total}</span>
         </div>
 
         <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">

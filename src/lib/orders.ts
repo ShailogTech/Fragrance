@@ -125,10 +125,30 @@ export async function fetchAllOrders(): Promise<StoredOrder[]> {
   try {
     const res = await fetch('/api/orders?all=1', { headers: await authHeaders() })
     const data = await res.json()
-    if (!data.ok) return sortByNewest(loadOrders())
+    if (!res.ok || !data.ok) return []
     return sortByNewest(data.orders as StoredOrder[])
   } catch {
-    return sortByNewest(loadOrders())
+    return []
+  }
+}
+
+export async function updateOrderStatusOnServer(
+  id: string,
+  status: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: await authHeaders(),
+      body: JSON.stringify({ status }),
+    })
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Could not update order status.' }
+    }
+    return { ok: true }
+  } catch {
+    return { ok: false, error: 'Network error while updating order status.' }
   }
 }
 
@@ -154,6 +174,56 @@ export function setOrderStatus(id: string, status: string): StoredOrder[] {
   saveOrders(next)
   void updateCloudStatus(id, status)
   return next
+}
+
+export interface SubmitOrderResult {
+  ok: boolean
+  order?: StoredOrder
+  error?: string
+}
+
+export async function submitOrder(
+  items: CartLine[],
+  total: number,
+  details?: { customer?: CustomerDetails; shipment?: ShipmentDetails; payment?: string },
+): Promise<SubmitOrderResult> {
+  const session = getSession()
+  if (!session) {
+    return { ok: false, error: 'Please sign in to place an order.' }
+  }
+  const order: StoredOrder = {
+    id: 'ORD-' + Date.now().toString(36).toUpperCase(),
+    date: new Date().toLocaleDateString('en-US', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+    items,
+    total,
+    status: 'Processing',
+    payment: details?.payment,
+    customer: details?.customer,
+    shipment: details?.shipment,
+    uid: session.email,
+    userEmail: session.email.toLowerCase(),
+    createdAt: Date.now(),
+  }
+
+  try {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify(order),
+    })
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Could not place your order. Please try again.' }
+    }
+    saveOrders([order, ...loadOrders()])
+    return { ok: true, order }
+  } catch {
+    return { ok: false, error: 'Network error while placing order. Please try again.' }
+  }
 }
 
 export function addOrder(

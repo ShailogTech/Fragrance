@@ -16,16 +16,42 @@ export interface CartLine {
   quantity: number
 }
 
+export function normalizeCart(items: unknown[]): CartLine[] {
+  const byId = new Map<number, CartLine>()
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue
+    const candidate = raw as Partial<CartLine>
+    const id = Number(candidate.id)
+    const price = Number(candidate.price)
+    const rawQty = Math.round(Number(candidate.quantity))
+    if (!Number.isFinite(id) || id <= 0) continue
+    if (!Number.isFinite(price) || price <= 0) continue
+    if (!Number.isFinite(rawQty) || rawQty < 1) continue
+    const quantity = Math.min(99, rawQty)
+    const existing = byId.get(id)
+    if (existing) {
+      existing.quantity = Math.min(99, existing.quantity + quantity)
+    } else {
+      byId.set(id, {
+        id,
+        name: String(candidate.name || 'Product'),
+        price,
+        image: String(candidate.image || ''),
+        quantity,
+      })
+    }
+  }
+  return Array.from(byId.values())
+}
+
 export function loadCart(): CartLine[] {
+  if (typeof window === 'undefined') return []
   try {
     const raw = localStorage.getItem(CART_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (i): i is CartLine =>
-        i && typeof i.id === 'number' && typeof i.quantity === 'number',
-    )
+    return normalizeCart(parsed)
   } catch {
     return []
   }
@@ -46,50 +72,81 @@ async function pushCartToCloud(items: CartLine[]): Promise<void> {
 }
 
 export function saveCart(items: CartLine[]): void {
-  try {
-    localStorage.setItem(CART_KEY, JSON.stringify(items))
-  } catch {
-    /* storage unavailable */
+  const normalized = normalizeCart(items)
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(normalized))
+      window.dispatchEvent(new Event('shri:cart-change'))
+    } catch {
+      /* storage unavailable */
+    }
   }
-  void pushCartToCloud(items)
+  void pushCartToCloud(normalized)
+}
+
+function mergeGuestAndServerCart(localItems: CartLine[], serverItems: CartLine[]): CartLine[] {
+  const merged = new Map<number, CartLine>()
+  for (const item of normalizeCart(serverItems)) {
+    merged.set(item.id, { ...item })
+  }
+  for (const item of normalizeCart(localItems)) {
+    const existing = merged.get(item.id)
+    if (existing) {
+      existing.quantity = Math.min(99, Math.max(existing.quantity, item.quantity))
+    } else {
+      merged.set(item.id, { ...item })
+    }
+  }
+  return Array.from(merged.values())
 }
 
 /**
- * Load the signed-in user's cart from the server and refresh the cache. If the
- * server is empty but the guest had a local cart, that cart is migrated up.
- * Falls back to the cache if there is no user or the request fails.
+ * Load the signed-in user's cart from the server and refresh the cache without
+ * discarding any items added while browsing as a guest.
  */
 export async function fetchCart(): Promise<CartLine[]> {
-  if (!isSignedIn()) return loadCart()
+  const local = loadCart()
+  if (!isSignedIn()) return local
   try {
     const res = await fetch('/api/cart', { headers: await authHeaders() })
     const data = await res.json()
-    if (!data.ok) return loadCart()
-    const items = (data.items ?? []) as CartLine[]
-    if (items.length === 0) {
-      // First sign-in: seed the server from whatever the guest had locally.
-      const local = loadCart()
-      if (local.length) {
-        await pushCartToCloud(local)
-        return local
-      }
+    if (!data.ok) return local
+    const serverItems = normalizeCart(Array.isArray(data.items) ? data.items : [])
+    const merged = local.length > 0 ? mergeGuestAndServerCart(local, serverItems) : serverItems
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(merged))
+    } catch {
+      /* ignore */
     }
-    try { localStorage.setItem(CART_KEY, JSON.stringify(items)) } catch { /* ignore */ }
-    return items
+    if (local.length > 0 && JSON.stringify(merged) !== JSON.stringify(serverItems)) {
+      await pushCartToCloud(merged)
+    }
+    return merged
   } catch {
-    return loadCart()
+    return local
   }
 }
 
 // Pure helper: returns a new array with the line added/merged by id.
 export function addLine(items: CartLine[], line: CartLine): CartLine[] {
-  const existing = items.find(i => i.id === line.id)
+  const normalized = normalizeCart(items)
+  const addQty = Math.max(1, Math.round(Number(line.quantity) || 1))
+  const existing = normalized.find((i) => i.id === line.id)
   if (existing) {
-    return items.map(i =>
-      i.id === line.id ? { ...i, quantity: i.quantity + line.quantity } : i,
+    return normalized.map((i) =>
+      i.id === line.id ? { ...i, quantity: Math.min(99, i.quantity + addQty) } : i,
     )
   }
-  return [...items, line]
+  return [
+    ...normalized,
+    {
+      id: line.id,
+      name: line.name,
+      price: line.price,
+      image: line.image,
+      quantity: Math.min(99, addQty),
+    },
+  ]
 }
 
 // Add to the persisted cart directly (used from pages without cart state,

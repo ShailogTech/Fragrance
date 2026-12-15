@@ -94,8 +94,7 @@ export async function GET(req: Request) {
 }
 
 // POST /api/orders — record a placed order (and push it to Shiprocket when
-// configured). Signed-in users authenticate with a Bearer token; guest
-// checkout is allowed but the payload is validated strictly. Item prices and
+// configured). Requires an authenticated customer session. Item prices and
 // the total are recomputed server-side from the product catalog — client
 // values are never trusted.
 export async function POST(req: Request) {
@@ -103,8 +102,13 @@ export async function POST(req: Request) {
   try {
     user = await requireUser(req)
   } catch (e) {
-    if (e instanceof AuthError) return authErrorResponse(e)
-    user = null // network hiccup verifying a token — treat as guest below
+    return authErrorResponse(e)
+  }
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: 'Authentication required to place an order.' },
+      { status: 401 },
+    )
   }
 
   let order: OrderDoc
@@ -135,7 +139,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'Unsupported payment method.' }, { status: 400 })
   }
 
-  // Shape validation applies to every order (guest or signed-in).
+  // Shape and contact/address validation applies to every order.
   if (!Array.isArray(order.items) || order.items.length === 0 || order.items.length > 50) {
     return NextResponse.json({ ok: false, error: 'Order must contain 1-50 items.' }, { status: 400 })
   }
@@ -145,11 +149,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'Invalid order items.' }, { status: 400 })
     }
   }
-  if (!user) {
-    const email = (order.userEmail || order.customer?.email || '').toLowerCase()
-    if (!EMAIL_RE.test(email)) {
-      return NextResponse.json({ ok: false, error: 'A valid email is required.' }, { status: 400 })
-    }
+  const custEmail = String(order.customer?.email || user.email || '').trim().toLowerCase()
+  const custName = String(order.customer?.name || '').trim()
+  const custPhone = String(order.customer?.phone || '').replace(/[^\d]/g, '')
+  if (!custName || !EMAIL_RE.test(custEmail) || custPhone.length < 10) {
+    return NextResponse.json({ ok: false, error: 'Valid customer name, email, and phone are required.' }, { status: 400 })
+  }
+  const shipAddress = String(order.shipment?.address || '').trim()
+  const shipCity = String(order.shipment?.city || '').trim()
+  const shipState = String(order.shipment?.state || '').trim()
+  const shipPincode = String(order.shipment?.pincode || '').trim()
+  if (!shipAddress || !shipCity || !shipState || !/^\d{6}$/.test(shipPincode)) {
+    return NextResponse.json({ ok: false, error: 'Valid shipping address and 6-digit pincode are required.' }, { status: 400 })
   }
 
   if (!isMongoConfigured) return notConfigured()

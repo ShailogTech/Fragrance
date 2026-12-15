@@ -39,7 +39,6 @@ interface BestsellerCarousel3DProps<T extends CarouselProduct> {
   products: T[]
   wishlist: number[]
   justAdded: number | null
-  onQuickView: (product: T) => void
   onToggleWishlist: (product: T) => void
   onAddToCart: (product: T) => void
 }
@@ -55,14 +54,14 @@ const CAROUSEL_CSS = `
     touch-action: pan-y;
   }
   .bestseller-swiper .swiper-slide {
-    width: 300px;
+    width: min(82vw, 290px);
     height: auto;
   }
   @media (min-width: 640px) {
-    .bestseller-swiper .swiper-slide { width: 360px; }
+    .bestseller-swiper .swiper-slide { width: 320px; }
   }
   @media (min-width: 1024px) {
-    .bestseller-swiper .swiper-slide { width: 392px; }
+    .bestseller-swiper .swiper-slide { width: 340px; }
   }
   .bestseller-swiper .swiper-slide-shadow-left,
   .bestseller-swiper .swiper-slide-shadow-right {
@@ -93,7 +92,6 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
   products,
   wishlist,
   justAdded,
-  onQuickView,
   onToggleWishlist,
   onAddToCart,
 }: BestsellerCarousel3DProps<T>) {
@@ -172,16 +170,12 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
 
         {/* Kinetic Background Watermark */}
         <div className="absolute inset-x-0 top-[24%] flex flex-col items-center justify-center select-none overflow-hidden">
-          <span
-            className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#E5C16C]/30 transition-all duration-500"
-            style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
-          >
+          <span className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#E5C16C]/30 transition-all duration-500">
             {activeProduct.parentCategory}
           </span>
           <span
             className="text-[48px] sm:text-[108px] lg:text-[148px] font-bold uppercase tracking-[-0.03em] leading-none whitespace-nowrap transition-all duration-500"
             style={{
-              fontFamily: 'var(--font-display), Georgia, serif',
               color: 'rgba(229, 193, 108, 0.08)',
             }}
           >
@@ -196,11 +190,8 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
           <span className="w-2 h-2 rounded-full bg-[#D4A853] animate-pulse" />
           <span>Trusted by 500+ South Indian Temples</span>
         </div>
-        <h2
-          className="text-3xl sm:text-4xl font-bold text-[#FAF6EE]"
-          style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
-        >
-          Best <span className="text-[#E5C16C] italic">Sellers</span>
+        <h2 className="text-3xl sm:text-4xl font-bold text-[#FAF6EE]">
+          Best <span className="text-[#E5C16C]">Sellers</span>
         </h2>
       </div>
 
@@ -249,10 +240,10 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                   onClick={(e) => handleSlideClick(idx, e)}
                   className="h-full"
                 >
-                <div className="relative rounded-[24px] bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_24px_60px_-15px_rgba(94,18,27,0.25)] p-4 sm:p-5 overflow-hidden">
+                <div className="relative rounded-[22px] bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_24px_60px_-15px_rgba(94,18,27,0.25)] overflow-hidden">
                   {/* Top Category & Rating Strip */}
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="px-2.5 py-1 rounded-full bg-[#8B1A1A] text-[#FAF6EE] text-[10px] font-bold uppercase tracking-wider">
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#FAF6EE] border-b border-[#E6DAC4]">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#8B1A1A] text-[#FAF6EE] text-[10px] font-bold uppercase tracking-wider">
                       {p.parentCategory} · Best Seller
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5E121B] tabular-nums">
@@ -261,66 +252,21 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </span>
                   </div>
 
-                  {/* Product Visual Box with Rising Smoke + Petals */}
-                  <div
-                    onClick={(e) => {
-                      if (idx === safeIndex) {
-                        e.stopPropagation()
-                        onQuickView(p)
-                      }
-                    }}
-                    className="relative h-56 sm:h-64 rounded-2xl bg-gradient-to-b from-[#F5EFE4] to-[#EBDCC4] border border-[#B88A3B]/25 mb-3.5 p-3 sm:p-4 flex items-center justify-center overflow-hidden cursor-pointer"
-                  >
-                    <div
-                      className="absolute inset-0 opacity-50 pointer-events-none"
-                      style={{
-                        background:
-                          'radial-gradient(circle at 50% 45%, rgba(212, 168, 83, 0.36), transparent 70%)',
-                      }}
-                    />
-
-                    {/* Floating Petals */}
-                    <span className="animate-carousel-botanical absolute top-4 left-5 w-3.5 h-3.5 rounded-tl-full rounded-br-full bg-[#E5C16C]/80 pointer-events-none" />
-                    <span
-                      className="animate-carousel-botanical absolute bottom-6 right-6 w-3 h-3 rounded-tr-full rounded-bl-full bg-[#8B1A1A]/75 pointer-events-none"
-                      style={{ animationDelay: '1.5s' }}
-                    />
-
-                    {/* Rising Incense Smoke Wisps */}
-                    <svg
-                      viewBox="0 0 80 90"
-                      className="absolute top-2 right-6 w-12 h-14 pointer-events-none"
-                      fill="none"
+                  {/* Dominant Product Image Box (no excess whitespace) */}
+                  <div className="relative aspect-[4/5] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                    <Link
+                      href={`/products/${p.id}`}
+                      className="relative z-10 w-full h-full flex items-center justify-center"
                     >
-                      <path
-                        className="animate-carousel-smoke-1"
-                        d="M35 80 C28 62, 44 48, 34 30 C26 16, 38 8, 33 2"
-                        stroke="#5E121B"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        opacity="0.45"
-                      />
-                      <path
-                        className="animate-carousel-smoke-2"
-                        d="M46 84 C54 66, 38 52, 48 34 C56 20, 44 10, 49 4"
-                        stroke="#B88A3B"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        opacity="0.6"
-                      />
-                    </svg>
-
-                    {/* Levitating Real Product Photo */}
-                    <div className="relative z-10 w-full h-full flex items-center justify-center px-4 py-1">
                       <Image
                         src={p.image}
                         alt={p.name}
-                        width={400}
-                        height={400}
+                        width={480}
+                        height={600}
                         priority
-                        className="product-image animate-carousel-levitate drop-shadow-[0_14px_20px_rgba(45,20,16,0.22)]"
+                        className="w-full h-full object-contain object-center"
                       />
-                    </div>
+                    </Link>
 
                     {/* Wishlist Heart */}
                     <button
@@ -329,14 +275,16 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                         e.stopPropagation()
                         onToggleWishlist(p)
                       }}
-                      aria-label={`Save ${p.name} to wishlist`}
-                      className="absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-full bg-white/95 border border-[#B88A3B]/30 flex items-center justify-center text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs"
+                      title={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
+                      aria-label={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
+                      className="absolute top-2.5 right-2.5 z-20 h-7 px-2.5 rounded-full bg-white/95 border border-[#B88A3B]/30 flex items-center justify-center gap-1 text-[11px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs cursor-pointer"
                     >
                       <Heart
-                        className={`w-3.5 h-3.5 ${
+                        className={`w-3.5 h-3.5 shrink-0 ${
                           isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''
                         }`}
                       />
+                      <span>{isWished ? 'Saved' : 'Wishlist'}</span>
                     </button>
 
                     {/* Stock Pill */}
@@ -346,6 +294,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                   </div>
 
                   {/* Product Title & Stock Row */}
+                  <div className="p-3.5 sm:p-4">
                   <div className="text-left mb-3">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-semibold text-[#7A5C38] truncate">
@@ -355,18 +304,11 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                         {isOutOfStock ? '● Out of Stock' : '● In Stock'}
                       </span>
                     </div>
-                    <h3
-                      onClick={(e) => {
-                        if (idx === safeIndex) {
-                          e.stopPropagation()
-                          onQuickView(p)
-                        }
-                      }}
-                      className="text-lg sm:text-xl font-bold text-[#3D0D14] leading-tight line-clamp-1 mt-0.5 cursor-pointer hover:text-[#5E121B]"
-                      style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
-                    >
-                      {p.name}
-                    </h3>
+                    <Link href={`/products/${p.id}`} className="block">
+                      <h3 className="text-base sm:text-lg font-semibold text-[#3D0D14] leading-tight line-clamp-1 mt-0.5 hover:text-[#5E121B]">
+                        {p.name}
+                      </h3>
+                    </Link>
                   </div>
 
                   {/* Price & Quick Action Row */}
@@ -379,13 +321,12 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </span>
 
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onQuickView(p)}
-                        className="px-3 py-2 rounded-full border border-[#B88A3B]/45 bg-[#F5EFE4] hover:bg-[#5E121B] hover:text-[#FAF6EE] text-[11px] font-semibold text-[#5E121B] transition-colors cursor-pointer"
+                      <Link
+                        href={`/products/${p.id}`}
+                        className="px-3 py-2 rounded-full border border-[#B88A3B]/45 bg-[#F5EFE4] hover:bg-[#5E121B] hover:text-[#FAF6EE] text-[11px] font-semibold text-[#5E121B] transition-colors"
                       >
                         Details
-                      </button>
+                      </Link>
                       <button
                         type="button"
                         disabled={isOutOfStock}
@@ -406,6 +347,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                       </button>
                     </div>
                   </div>
+                  </div>
                 </div>
                 </div>
               </SwiperSlide>
@@ -418,20 +360,24 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
           id="carousel-prev-btn"
           type="button"
           onClick={prevSlide}
+          title="Previous Bestseller"
           aria-label="Previous Bestseller"
-          className="absolute left-2 sm:left-6 lg:left-12 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center transition-all cursor-pointer"
+          className="absolute left-2 sm:left-6 lg:left-12 top-1/2 -translate-y-1/2 z-30 h-10 sm:h-11 px-3 sm:px-3.5 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center gap-1 text-xs font-semibold transition-all cursor-pointer"
         >
-          <ChevronLeft className="w-5 h-5" />
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+          <span className="hidden sm:inline">Prev</span>
         </button>
 
         <button
           id="carousel-next-btn"
           type="button"
           onClick={nextSlide}
+          title="Next Bestseller"
           aria-label="Next Bestseller"
-          className="absolute right-2 sm:right-6 lg:right-12 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center transition-all cursor-pointer"
+          className="absolute right-2 sm:right-6 lg:right-12 top-1/2 -translate-y-1/2 z-30 h-10 sm:h-11 px-3 sm:px-3.5 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center gap-1 text-xs font-semibold transition-all cursor-pointer"
         >
-          <ChevronRight className="w-5 h-5" />
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
         </button>
       </motion.div>
 

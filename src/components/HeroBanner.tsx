@@ -11,13 +11,13 @@ export interface HeroSlide {
   subtext: string
   ctaLabel: string
   ctaHref?: string
-  filterCategory?: 'Featured' | 'Best Sellers' | 'Combos' | 'Bathis' | 'Cups'
+  filterCategory?: 'Featured' | 'Best Sellers' | 'Combos' | 'Agarbathis' | 'Sambrani Cups'
   image?: string
 }
 
 const DEFAULT_HOME_SLIDES: HeroSlide[] = [
   {
-    badge: 'SACRED AGARBATHI',
+    badge: 'SACRED AGARBATHIS',
     headline: 'Buy Pack of 4 @ ₹300',
     subtext: 'Offer auto applied · Handcrafted from Temple Flowers',
     ctaLabel: 'Shop Combos',
@@ -25,11 +25,11 @@ const DEFAULT_HOME_SLIDES: HeroSlide[] = [
     image: '/images/hero-banner-sticks.jpg',
   },
   {
-    badge: 'SAMBRANI & CUPS',
+    badge: 'SAMBRANI CUPS',
     headline: 'Pure Temple Sambrani',
     subtext: '100% Natural Resin · Charcoal-Free Sacred Aroma',
-    ctaLabel: 'Explore Cups',
-    filterCategory: 'Cups',
+    ctaLabel: 'Explore Sambrani Cups',
+    filterCategory: 'Sambrani Cups',
     image: '/images/hero-banner-sticks.jpg',
   },
   {
@@ -65,7 +65,7 @@ function FloralOrnament({ className = '' }: { className?: string }) {
 
 interface HeroBannerProps {
   slides?: HeroSlide[]
-  onSelectFilter?: (filter: 'Featured' | 'Best Sellers' | 'Combos' | 'Bathis' | 'Cups') => void
+  onSelectFilter?: (filter: 'Featured' | 'Best Sellers' | 'Combos' | 'Agarbathis' | 'Sambrani Cups') => void
   compact?: boolean
 }
 

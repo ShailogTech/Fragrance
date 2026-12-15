@@ -41,6 +41,24 @@ export function passwordPolicyError(password: string): string | null {
   return null
 }
 
+export interface CustomerAddressDoc {
+  id: number
+  label: string
+  name: string
+  line1: string
+  line2: string
+  pincode: string
+  phone: string
+  isDefault: boolean
+}
+
+export interface CustomerNotificationsDoc {
+  orderUpdates: boolean
+  promoOffers: boolean
+  priceDrop: boolean
+  newArrivals: boolean
+}
+
 export interface UserDoc {
   _id?: unknown
   email: string
@@ -51,6 +69,8 @@ export interface UserDoc {
   createdAt: Date
   // Changes whenever the password does; embedded in every session token.
   tokenVersion?: string
+  addresses?: CustomerAddressDoc[]
+  notifications?: CustomerNotificationsDoc
 }
 
 /** Fresh per-account value for session tokens (see UserDoc.tokenVersion). */

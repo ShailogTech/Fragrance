@@ -141,6 +141,39 @@ export async function login(email: string, password: string): Promise<AuthResult
   }
 }
 
+export async function adminLogin(email: string, password: string): Promise<AuthResult> {
+  const e = email.trim().toLowerCase()
+  if (!e || !password) return { ok: false, error: 'Enter admin email and password.' }
+  try {
+    const res = await fetch('/api/auth/admin-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: e, password }),
+    })
+    const data = (await res.json()) as { ok: boolean; error?: string; session?: Session }
+    if (!res.ok || !data.ok || !data.session || data.session.role !== 'admin') {
+      return { ok: false, error: data.error || 'Invalid admin credentials.' }
+    }
+    clearToken()
+    cachedSession = data.session
+    persistSession(data.session)
+    notify()
+    return { ok: true, session: data.session }
+  } catch {
+    return { ok: false, error: 'Network error. Check your connection.' }
+  }
+}
+
+export function updateSession(patch: Partial<Session>): Session | null {
+  const current = getSession()
+  if (!current) return null
+  const next: Session = { ...current, ...patch }
+  cachedSession = next
+  persistSession(next)
+  notify()
+  return next
+}
+
 export async function signup(input: {
   email: string
   name: string

@@ -1,410 +1,726 @@
-"use client";
+'use client'
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import { useToast } from "@/hooks/use-toast";
-import { ensureAdminSeed, getSession, logout as authLogout, subscribeAuth, type Session, type StoredUser, USERS_KEY } from "@/lib/auth";
-import { fetchAllOrders, setOrderStatus, type StoredOrder } from "@/lib/orders";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useToast } from '@/hooks/use-toast'
+import {
+  ensureAdminSeed,
+  getSession,
+  logout as authLogout,
+  subscribeAuth,
+  type Session,
+} from '@/lib/auth'
+import { authHeaders } from '@/lib/client-auth'
+import {
+  fetchAllOrders,
+  updateOrderStatusOnServer,
+  type StoredOrder,
+} from '@/lib/orders'
+import {
+  BRAND_LOGO_URL,
+  EXISTING_PRODUCT_IMAGES,
+  MAIN_CATEGORIES,
+  adminProductsSeed as productsList,
+  type AdminProduct,
+} from '@/lib/catalog-data'
+import { fetchCatalog, saveCatalogToServer } from '@/lib/catalog'
+import { MIN_ORDER_VALUE } from '@/lib/constants'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import {
   Dialog,
   DialogContent,
   DialogTitle,
   DialogDescription,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog'
 import {
-  LayoutDashboard, Package, ShoppingCart, Users, BarChart3,
-  Settings, Menu, X, Bell, Search, TrendingUp, TrendingDown,
-  IndianRupee, ChevronDown, Landmark, Flame, Sparkles,
-  ArrowUpRight, ArrowDownRight, MoreHorizontal, Eye,
-  ArrowLeft, Home, Plus, Edit3, Trash2, Filter,
-  DollarSign, Star, Clock, CheckCircle2, XCircle,
-  Truck, AlertCircle, RefreshCw, Download, Upload,
-  Save, Mail, Phone, MapPin, Calendar, Tag, Percent,
-  BarChart2, PieChart, Activity, TrendingUp as TrendIcon,
-  UserPlus, Shield, Lock, BellRing, Globe, Palette,
-} from "lucide-react";
-import { adminProductsSeed as productsList, fetchCatalog, saveCatalog } from "@/lib/catalog";
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Users,
+  BarChart3,
+  Settings,
+  Menu,
+  X,
+  Bell,
+  Search,
+  TrendingUp,
+  IndianRupee,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  ArrowLeft,
+  Home,
+  Plus,
+  Edit3,
+  Trash2,
+  Star,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Truck,
+  AlertCircle,
+  RefreshCw,
+  Download,
+  Upload,
+  Save,
+  Mail,
+  Phone,
+  Shield,
+  Lock,
+  Globe,
+  LogOut,
+  Boxes,
+  ExternalLink,
+} from 'lucide-react'
 
-// ── Color Palette ──────────────────────────────────────
-const colors = {
-  maroon: "#800020",
-  saffron: "#FF6F00",
-  templeGold: "#D4AF37",
-  warmCream: "#FFF8E7",
-  deep: "#1A0A2E",
-};
+// ====== TYPES ======
 
-// ── Mock Data ──────────────────────────────────────────
-const statsData = [
-  { title: "Total Revenue", value: "₹12,45,678", change: "+12.5%", trend: "up" as const, icon: IndianRupee },
-  { title: "Orders", value: "1,234", change: "+8.2%", trend: "up" as const, icon: ShoppingCart },
-  { title: "Customers", value: "5,678", change: "+3.1%", trend: "up" as const, icon: Users },
-  { title: "Conversion Rate", value: "3.2%", change: "-0.4%", trend: "down" as const, icon: BarChart3 },
-];
-
-const monthlyRevenue = [
-  { month: "Jan", value: 65000 }, { month: "Feb", value: 72000 }, { month: "Mar", value: 85000 },
-  { month: "Apr", value: 78000 }, { month: "May", value: 92000 }, { month: "Jun", value: 105000 },
-  { month: "Jul", value: 98000 }, { month: "Aug", value: 112000 }, { month: "Sep", value: 120000 },
-  { month: "Oct", value: 115000 }, { month: "Nov", value: 130000 }, { month: "Dec", value: 142000 },
-];
-
-const orderCategories = [
-  { label: "Incense", value: 35, color: colors.saffron },
-  { label: "Oils", value: 25, color: colors.templeGold },
-  { label: "Puja Kits", value: 20, color: colors.maroon },
-  { label: "Dhoop", value: 12, color: "#C2185B" },
-  { label: "Others", value: 8, color: colors.deep },
-];
-
-const recentOrders = [
-  { id: "ORD-7892", customer: "Rajesh Kumar", product: "Chandan Premium Incense", amount: "₹2,450", status: "Delivered", date: "2024-01-15" },
-  { id: "ORD-7891", customer: "Priya Sharma", product: "Sandalwood Oil 50ml", amount: "₹1,890", status: "Processing", date: "2024-01-15" },
-  { id: "ORD-7890", customer: "Arun Iyer", product: "Temple Puja Kit", amount: "₹3,200", status: "Shipped", date: "2024-01-14" },
-  { id: "ORD-7889", customer: "Meena Nair", product: "Jasmine Dhoop Sticks", amount: "₹650", status: "Delivered", date: "2024-01-14" },
-  { id: "ORD-7888", customer: "Vikram Patel", product: "Frankincense Resin", amount: "₹1,100", status: "Cancelled", date: "2024-01-13" },
-  { id: "ORD-7887", customer: "Lakshmi Reddy", product: "Rose Attar Perfume", amount: "₹4,500", status: "Delivered", date: "2024-01-13" },
-  { id: "ORD-7886", customer: "Suresh Menon", product: "Agarbatti Variety Pack", amount: "₹780", status: "Processing", date: "2024-01-12" },
-  { id: "ORD-7885", customer: "Kavitha Iyengar", product: "Camphor Tablets Box", amount: "₹320", status: "Shipped", date: "2024-01-12" },
-];
-
-const topProducts = [
-  { name: "Chandan Premium Incense", sales: 342, revenue: 83900, maxRevenue: 83900 },
-  { name: "Sandalwood Oil 50ml", sales: 278, revenue: 52500, maxRevenue: 83900 },
-  { name: "Temple Puja Kit", sales: 195, revenue: 62400, maxRevenue: 83900 },
-  { name: "Jasmine Dhoop Sticks", sales: 412, revenue: 26800, maxRevenue: 83900 },
-  { name: "Rose Attar Perfume", sales: 156, revenue: 70200, maxRevenue: 83900 },
-];
-
-const customerAnalytics = [
-  { month: "Jan", new: 120, returning: 340 }, { month: "Feb", new: 145, returning: 380 },
-  { month: "Mar", new: 160, returning: 420 }, { month: "Apr", new: 135, returning: 390 },
-  { month: "May", new: 180, returning: 450 }, { month: "Jun", new: 210, returning: 510 },
-  { month: "Jul", new: 195, returning: 480 }, { month: "Aug", new: 230, returning: 540 },
-  { month: "Sep", new: 250, returning: 580 }, { month: "Oct", new: 240, returning: 560 },
-  { month: "Nov", new: 270, returning: 620 }, { month: "Dec", new: 300, returning: 680 },
-];
-
-
-const customersList = [
-  { id: 1, name: "Rajesh Kumar", email: "rajesh@email.com", orders: 12, spent: "₹18,450", location: "Chennai", joined: "Jan 2023", status: "Active" },
-  { id: 2, name: "Priya Sharma", email: "priya@email.com", orders: 24, spent: "₹45,200", location: "Mumbai", joined: "Mar 2022", status: "VIP" },
-  { id: 3, name: "Arun Iyer", email: "arun@email.com", orders: 8, spent: "₹9,800", location: "Bangalore", joined: "Aug 2023", status: "Active" },
-  { id: 4, name: "Meena Nair", email: "meena@email.com", orders: 3, spent: "₹2,150", location: "Kochi", joined: "Nov 2023", status: "New" },
-  { id: 5, name: "Vikram Patel", email: "vikram@email.com", orders: 1, spent: "₹1,100", location: "Ahmedabad", joined: "Dec 2023", status: "Inactive" },
-  { id: 6, name: "Lakshmi Reddy", email: "lakshmi@email.com", orders: 18, spent: "₹32,600", location: "Hyderabad", joined: "Feb 2022", status: "VIP" },
-];
-
-const navItems = [
-  { icon: LayoutDashboard, label: "Dashboard", key: "dashboard" },
-  { icon: Package, label: "Products", key: "products" },
-  { icon: ShoppingCart, label: "Orders", key: "orders" },
-  { icon: Users, label: "Customers", key: "customers" },
-  { icon: BarChart3, label: "Analytics", key: "analytics" },
-  { icon: Settings, label: "Settings", key: "settings" },
-];
-
-const bottomNavItems = [
-  { icon: Home, label: "Back to Home", href: "/" },
-];
-
-// ── SVG Bar Chart ──────────────────────────────────────
-function BarChart() {
-  const maxVal = Math.max(...monthlyRevenue.map((d) => d.value));
-  const chartW = 700;
-  const chartH = 240;
-  const barW = 36;
-  const gap = (chartW - monthlyRevenue.length * barW) / (monthlyRevenue.length + 1);
-
-  return (
-    <svg viewBox={`0 0 ${chartW} ${chartH + 40}`} className="w-full h-auto">
-      {[0, 0.25, 0.5, 0.75, 1].map((pct, i) => {
-        const y = chartH - pct * chartH;
-        const val = Math.round((maxVal * pct) / 1000);
-        return (
-          <g key={i}>
-            <line x1={0} y1={y} x2={chartW} y2={y} stroke="#e5e0d5" strokeWidth={0.5} strokeDasharray="4,4" />
-            <text x={0} y={y - 4} fontSize={10} fill="#888" textAnchor="start">{val}k</text>
-          </g>
-        );
-      })}
-      {monthlyRevenue.map((d, i) => {
-        const x = gap + i * (barW + gap);
-        const barH = (d.value / maxVal) * chartH;
-        const y = chartH - barH;
-        return (
-          <g key={i}>
-            <rect x={x} y={y} width={barW} height={barH} rx={4} fill="url(#barGrad)" className="transition-all duration-300 hover:opacity-80" />
-            <text x={x + barW / 2} y={chartH + 16} fontSize={10} fill="#666" textAnchor="middle">{d.month}</text>
-          </g>
-        );
-      })}
-      <defs>
-        <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={colors.saffron} />
-          <stop offset="100%" stopColor={colors.maroon} />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
+interface AdminCustomer {
+  id: string
+  name: string
+  email: string
+  phone: string
+  role: string
+  addressCount: number
+  createdAt: string
 }
 
-// ── SVG Donut Chart ────────────────────────────────────
-function DonutChart() {
-  const total = orderCategories.reduce((s, c) => s + c.value, 0);
-  const cx = 120, cy = 120, r = 80, strokeW = 30;
-  const circumference = 2 * Math.PI * r;
-  const segments = orderCategories.reduce<{ color: string; dashLen: number; offset: number }[]>((acc, cat) => {
-    const pct = cat.value / total;
-    const dashLen = pct * circumference;
-    const offset = acc.length > 0 ? acc[acc.length - 1].offset + acc[acc.length - 1].dashLen : 0;
-    acc.push({ color: cat.color, dashLen, offset });
-    return acc;
-  }, []);
+type AdminSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'analytics' | 'settings'
+type AnalyticsRange = '7d' | '30d' | '90d' | 'all'
 
-  return (
-    <div className="flex items-center gap-6">
-      <svg viewBox="0 0 240 240" className="w-48 h-48 shrink-0">
-        {segments.map((seg, i) => (
-          <circle key={i} cx={cx} cy={cy} r={r} fill="none" stroke={seg.color} strokeWidth={strokeW}
-            strokeDasharray={`${seg.dashLen} ${circumference - seg.dashLen}`} strokeDashoffset={-seg.offset}
-            transform={`rotate(-90 ${cx} ${cy})`} className="transition-all duration-500" />
-        ))}
-        <text x={cx} y={cy - 8} textAnchor="middle" fontSize={22} fontWeight="bold" fill={colors.deep}>{total}%</text>
-        <text x={cx} y={cy + 14} textAnchor="middle" fontSize={11} fill="#888">Total</text>
-      </svg>
-      <div className="flex flex-col gap-2">
-        {orderCategories.map((cat, i) => (
-          <div key={i} className="flex items-center gap-2 text-sm">
-            <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
-            <span className="text-gray-600">{cat.label}</span>
-            <span className="font-semibold ml-auto" style={{ color: cat.color }}>{cat.value}%</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+const NAV_ITEMS: Array<{
+  key: AdminSection
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+}> = [
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'products', label: 'Products', icon: Package },
+  { key: 'orders', label: 'Orders', icon: ShoppingCart },
+  { key: 'customers', label: 'Customers', icon: Users },
+  { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'settings', label: 'Settings', icon: Settings },
+]
+
+const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = {
+  dashboard: { title: 'Dashboard', subtitle: 'Overview of store sales, orders, inventory, and customers' },
+  products: { title: 'Products', subtitle: 'Manage your fragrance catalog, pricing, stock, and status' },
+  orders: { title: 'Orders', subtitle: 'Review orders, verify payments, and update fulfillment status' },
+  customers: { title: 'Customers', subtitle: 'View registered customers and their order history' },
+  analytics: { title: 'Analytics', subtitle: 'Real-time sales, category distribution, and inventory insights' },
+  settings: { title: 'Settings', subtitle: 'Configure store rules, shipping, email notifications, and security' },
 }
 
-// ── SVG Area Chart ──────────────────────────────────────
-function AreaChart() {
-  const maxVal = Math.max(...customerAnalytics.map((d) => d.new + d.returning));
-  const chartW = 600, chartH = 200, padX = 30, padY = 10;
-  const plotW = chartW - padX * 2, plotH = chartH - padY * 2;
-  const toPoint = (idx: number, val: number) => ({
-    x: padX + (idx / (customerAnalytics.length - 1)) * plotW,
-    y: padY + plotH - (val / maxVal) * plotH,
-  });
-  const returningPoints = customerAnalytics.map((d, i) => toPoint(i, d.returning));
-  const newPoints = customerAnalytics.map((d, i) => toPoint(i, d.new));
-  const toPathD = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
-  const toAreaD = (pts: { x: number; y: number }[]) => `${toPathD(pts)} L${pts[pts.length - 1].x},${padY + plotH} L${pts[0].x},${padY + plotH} Z`;
-
-  return (
-    <svg viewBox={`0 0 ${chartW} ${chartH + 30}`} className="w-full h-auto">
-      {[0, 0.5, 1].map((pct, i) => {
-        const y = padY + plotH - pct * plotH;
-        return <line key={i} x1={padX} y1={y} x2={chartW - padX} y2={y} stroke="#e5e0d5" strokeWidth={0.5} strokeDasharray="4,4" />;
-      })}
-      <path d={toAreaD(returningPoints)} fill={`${colors.maroon}15`} />
-      <path d={toPathD(returningPoints)} fill="none" stroke={colors.maroon} strokeWidth={2} />
-      <path d={toAreaD(newPoints)} fill={`${colors.saffron}20`} />
-      <path d={toPathD(newPoints)} fill="none" stroke={colors.saffron} strokeWidth={2} />
-      {returningPoints.map((p, i) => <circle key={`r${i}`} cx={p.x} cy={p.y} r={3} fill={colors.maroon} />)}
-      {newPoints.map((p, i) => <circle key={`n${i}`} cx={p.x} cy={p.y} r={3} fill={colors.saffron} />)}
-      {customerAnalytics.map((d, i) => {
-        const x = padX + (i / (customerAnalytics.length - 1)) * plotW;
-        return <text key={i} x={x} y={chartH + 16} fontSize={9} fill="#888" textAnchor="middle">{d.month}</text>;
-      })}
-    </svg>
-  );
+const parsePriceNum = (price: string | number): number => {
+  if (typeof price === 'number') return Number.isFinite(price) ? price : 0
+  const n = Number.parseInt(String(price || '0').replace(/[^\d]/g, ''), 10)
+  return Number.isFinite(n) ? n : 0
 }
 
-// ── Status Badge ───────────────────────────────────────
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { bg: string; text: string; icon?: React.ReactNode }> = {
-    Delivered: { bg: "bg-emerald-100", text: "text-emerald-700", icon: <CheckCircle2 className="w-3 h-3 mr-1" /> },
-    Processing: { bg: "bg-amber-100", text: "text-amber-700", icon: <Clock className="w-3 h-3 mr-1" /> },
-    Shipped: { bg: "bg-sky-100", text: "text-sky-700", icon: <Truck className="w-3 h-3 mr-1" /> },
-    Cancelled: { bg: "bg-red-100", text: "text-red-700", icon: <XCircle className="w-3 h-3 mr-1" /> },
-  };
-  const s = map[status] ?? { bg: "bg-gray-100", text: "text-gray-700" };
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.bg} ${s.text}`}>{s.icon}{status}</span>;
+const formatCurrency = (amount: number) => `₹${Math.round(amount).toLocaleString('en-IN')}`
+
+const deriveInitials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('') || 'SF'
+
+// ====== BADGES ======
+
+function OrderStatusBadge({ status }: { status: string }) {
+  switch (status) {
+    case 'Delivered':
+      return (
+        <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+          <CheckCircle2 className="w-3 h-3 mr-1" />
+          Delivered
+        </Badge>
+      )
+    case 'Shipped':
+      return (
+        <Badge className="bg-sky-50 text-sky-700 border-sky-200 text-xs">
+          <Truck className="w-3 h-3 mr-1" />
+          Shipped
+        </Badge>
+      )
+    case 'Processing':
+      return (
+        <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs">
+          <Clock className="w-3 h-3 mr-1" />
+          Processing
+        </Badge>
+      )
+    case 'Cancelled':
+      return (
+        <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">
+          <XCircle className="w-3 h-3 mr-1" />
+          Cancelled
+        </Badge>
+      )
+    default:
+      return <Badge variant="outline" className="text-xs">{status}</Badge>
+  }
 }
 
 function ProductStatusBadge({ status }: { status: string }) {
-  const map: Record<string, { bg: string; text: string }> = {
-    Active: { bg: "bg-emerald-100", text: "text-emerald-700" },
-    "Low Stock": { bg: "bg-amber-100", text: "text-amber-700" },
-    "Out of Stock": { bg: "bg-red-100", text: "text-red-700" },
-  };
-  const s = map[status] ?? { bg: "bg-gray-100", text: "text-gray-700" };
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.bg} ${s.text}`}>{status}</span>;
+  if (status === 'Active') {
+    return <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Active</Badge>
+  }
+  if (status === 'Low Stock') {
+    return <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs">Low Stock</Badge>
+  }
+  if (status === 'Out of Stock') {
+    return <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">Out of Stock</Badge>
+  }
+  return <Badge variant="outline" className="text-xs">{status}</Badge>
 }
 
-function CustomerStatusBadge({ status }: { status: string }) {
-  const map: Record<string, { bg: string; text: string }> = {
-    VIP: { bg: "bg-amber-100", text: "text-amber-700" },
-    Active: { bg: "bg-emerald-100", text: "text-emerald-700" },
-    New: { bg: "bg-sky-100", text: "text-sky-700" },
-    Inactive: { bg: "bg-gray-100", text: "text-gray-500" },
-  };
-  const s = map[status] ?? { bg: "bg-gray-100", text: "text-gray-700" };
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.bg} ${s.text}`}>{status}</span>;
+// ====== REAL DATA SVG CHART ======
+
+function RevenueBarChart({
+  buckets,
+}: {
+  buckets: Array<{ label: string; value: number; orders: number }>
+}) {
+  if (buckets.length === 0) {
+    return (
+      <div className="h-56 flex flex-col items-center justify-center text-center border border-dashed border-[#E6DAC4] rounded-xl bg-[#FAF6EE]/60 p-6">
+        <BarChart3 className="w-8 h-8 text-[#B88A3B]/70 mb-2" />
+        <p className="text-sm font-semibold text-[#5E121B]">No order revenue recorded yet</p>
+        <p className="text-xs text-[#7A5C38] mt-1">
+          Sales trend bars appear automatically as customer orders are placed.
+        </p>
+      </div>
+    )
+  }
+
+  const maxVal = Math.max(1, ...buckets.map((b) => b.value))
+  const chartW = 700
+  const chartH = 220
+  const barW = Math.min(48, Math.max(20, Math.floor((chartW - 60) / Math.max(1, buckets.length) - 14)))
+  const gap = (chartW - buckets.length * barW) / (buckets.length + 1)
+
+  return (
+    <svg viewBox={`0 0 ${chartW} ${chartH + 38}`} className="w-full h-auto" role="img" aria-label="Revenue trend chart">
+      {[0, 0.25, 0.5, 0.75, 1].map((pct, i) => {
+        const y = chartH - pct * (chartH - 16)
+        const val = Math.round(maxVal * pct)
+        return (
+          <g key={i}>
+            <line x1={0} y1={y} x2={chartW} y2={y} stroke="#E6DAC4" strokeWidth={0.8} strokeDasharray="4,4" />
+            <text x={2} y={y - 4} fontSize={10} fill="#7A5C38" textAnchor="start">
+              {val >= 1000 ? `₹${(val / 1000).toFixed(1)}k` : `₹${val}`}
+            </text>
+          </g>
+        )
+      })}
+      {buckets.map((b, i) => {
+        const x = gap + i * (barW + gap)
+        const barH = Math.max(4, (b.value / maxVal) * (chartH - 16))
+        const y = chartH - barH
+        return (
+          <g key={b.label}>
+            <rect
+              x={x}
+              y={y}
+              width={barW}
+              height={barH}
+              rx={5}
+              fill="#5E121B"
+              className="transition-opacity duration-200 hover:opacity-85"
+            >
+              <title>{`${b.label}: ${formatCurrency(b.value)} (${b.orders} orders)`}</title>
+            </rect>
+            <rect x={x} y={y} width={barW} height={Math.min(4, barH)} rx={2} fill="#B88A3B" />
+            <text x={x + barW / 2} y={chartH + 18} fontSize={10} fill="#5A3A1E" textAnchor="middle">
+              {b.label}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
 }
 
-// ── Main Page ──────────────────────────────────────────
+// ====== MAIN ADMIN DASHBOARD ======
+
 export default function AdminDashboard() {
-  const { toast } = useToast();
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const { toast } = useToast()
+  const router = useRouter()
 
-  useEffect(() => {
-    ensureAdminSeed();
-    const refresh = () => {
-      const s = getSession();
-      setSession(s);
-      setAuthChecked(true);
-      if (!s) router.replace('/login?next=/admin');
-      else if (s.role !== 'admin') router.replace('/dashboard');
-    };
-    refresh();
-    return subscribeAuth(refresh);
-  }, [router]);
+  const [session, setSession] = useState<Session | null>(null)
+  const [authChecked, setAuthChecked] = useState(false)
 
-  const handleLogout = useCallback(() => {
-    authLogout();
-    router.replace('/login');
-  }, [router]);
+  // Responsive sidebar state (desktop starts open, mobile starts closed so no overlap on load)
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [activeNav, setActiveNav] = useState<AdminSection>('dashboard')
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [globalSearch, setGlobalSearch] = useState('')
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeNav, setActiveNav] = useState("dashboard");
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [orderFilter, setOrderFilter] = useState("All");
+  // Real data states
+  const [products, setProducts] = useState<AdminProduct[]>(productsList)
+  const [adminOrders, setAdminOrders] = useState<StoredOrder[]>([])
+  const [customers, setCustomers] = useState<AdminCustomer[]>([])
+  const [dataLoading, setDataLoading] = useState(true)
+  const [dataError, setDataError] = useState<string | null>(null)
 
-  // ── SETTINGS STATE ──────────────────────────────────
-  const [general, setGeneral] = useState({
-    storeName: "Shri Fragrance",
-    storeEmail: "",
-    currency: "INR (₹)",
-    timezone: "Asia/Kolkata (IST)",
-  });
-  const [themeColor, setThemeColor] = useState<"maroon" | "templeGold" | "saffron">("maroon");
-  const [darkMode, setDarkMode] = useState(false);
-  const [notifs, setNotifs] = useState([
-    { label: "New Order Alerts", desc: "Get notified for every new order", enabled: true },
-    { label: "Low Stock Warnings", desc: "Alert when products fall below threshold", enabled: true },
-    { label: "Customer Reviews", desc: "Notifications for new product reviews", enabled: false },
-    { label: "Revenue Milestones", desc: "Celebrate revenue achievements", enabled: true },
-  ]);
-  const [pwd, setPwd] = useState({ current: "", next: "" });
+  // Filters & interactive state
+  const [productCategoryFilter, setProductCategoryFilter] = useState('All')
+  const [productStatusFilter, setProductStatusFilter] = useState('All')
+  const [orderStatusFilter, setOrderStatusFilter] = useState('All')
+  const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30d')
 
-  // ── SHIPROCKET (DELIVERY PARTNER) STATE ─────────────
+  // Product dialogs
+  const [productDialogOpen, setProductDialogOpen] = useState(false)
+  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null)
+  const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(null)
+  const [deletingProduct, setDeletingProduct] = useState<AdminProduct | null>(null)
+  const [savingProduct, setSavingProduct] = useState(false)
+  const [productDraft, setProductDraft] = useState({
+    name: '',
+    category: 'Agarbathis',
+    subcategory: '',
+    price: '',
+    stock: '0',
+    status: 'Auto',
+    description: '',
+    image: '',
+  })
+
+  // Order & Customer detail modals
+  const [orderDetail, setOrderDetail] = useState<StoredOrder | null>(null)
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
+  const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null)
+
+  // Settings states (persisted cleanly via /api/admin/settings & /api/auth/change-password)
+  const [minOrderValue, setMinOrderValue] = useState<string>(String(MIN_ORDER_VALUE))
+  const [lowStockThreshold, setLowStockThreshold] = useState<number>(20)
+  const [storeInfo, setStoreInfo] = useState({
+    storeName: 'Shri Fragrance',
+    supportEmail: '',
+  })
+  const [savingStoreConfig, setSavingStoreConfig] = useState(false)
+
   const [shiprocket, setShiprocket] = useState({
-    email: "", password: "", pickupPincode: "", pickupLocation: "",
-  });
-  const [shiprocketConfigured, setShiprocketConfigured] = useState(false);
-  const [shiprocketBusy, setShiprocketBusy] = useState(false);
-  const [shiprocketMsg, setShiprocketMsg] = useState<{ ok: boolean; text: string } | null>(null);
+    email: '',
+    password: '',
+    pickupPincode: '',
+    pickupLocation: '',
+  })
+  const [shiprocketConfigured, setShiprocketConfigured] = useState(false)
+  const [shiprocketBusy, setShiprocketBusy] = useState(false)
+  const [shiprocketMsg, setShiprocketMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  // ── EMAIL / NOTIFICATIONS STATE ──────────────────────
   const [emailCfg, setEmailCfg] = useState({
-    smtpHost: "", smtpPort: "587", smtpSecure: false, username: "", password: "",
-    fromAddress: "", ownerEmail: "", siteUrl: "",
-  });
-  const [emailConfigured, setEmailConfigured] = useState(false);
-  const [emailBusy, setEmailBusy] = useState(false);
-  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
+    smtpHost: '',
+    smtpPort: '587',
+    smtpSecure: false,
+    username: '',
+    password: '',
+    fromAddress: '',
+    ownerEmail: '',
+    siteUrl: '',
+  })
+  const [emailConfigured, setEmailConfigured] = useState(false)
+  const [emailBusy, setEmailBusy] = useState(false)
+  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  // Load from localStorage on mount
-  useEffect(() => {
-    try {
-      const g = localStorage.getItem("shri:admin:general");
-      if (g) queueMicrotask(() => setGeneral(JSON.parse(g)));
-      const a = localStorage.getItem("shri:admin:appearance");
-      if (a) {
-        const parsed = JSON.parse(a);
-        if (parsed.themeColor) queueMicrotask(() => setThemeColor(parsed.themeColor));
-        if (typeof parsed.darkMode === "boolean") queueMicrotask(() => setDarkMode(parsed.darkMode));
-      }
-      const n = localStorage.getItem("shri:admin:notifs");
-      if (n) queueMicrotask(() => setNotifs(JSON.parse(n)));
-    } catch { /* ignore */ }
-  }, []);
+  const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
+  const [pwdBusy, setPwdBusy] = useState(false)
 
-  // Reflect dark mode on the admin root
+  // ====== SERVER-SIDE ADMIN AUTH CHECK ======
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    document.documentElement.classList.toggle("admin-dark", darkMode);
-  }, [darkMode]);
-
-  // Load the store's delivery-partner settings once we're signed in as admin.
-  useEffect(() => {
-    if (!session || session.role !== "admin") return
+    ensureAdminSeed()
     let active = true
+    const refresh = async () => {
+      const s = getSession()
+      if (!s) {
+        if (active) {
+          setSession(null)
+          setAuthChecked(true)
+        }
+        router.replace('/login?next=/admin')
+        return
+      }
+      if (s.role !== 'admin') {
+        if (active) {
+          setSession(null)
+          setAuthChecked(true)
+        }
+        router.replace('/dashboard?access=denied')
+        return
+      }
+      try {
+        const res = await fetch('/api/auth/me', { headers: await authHeaders() })
+        const data = (await res.json()) as { ok?: boolean; session?: { isAdmin?: boolean } }
+        if (!res.ok || !data.ok || !data.session?.isAdmin) {
+          if (active) {
+            setSession(null)
+            setAuthChecked(true)
+          }
+          router.replace('/dashboard?access=denied')
+          return
+        }
+      } catch {
+        // Offline tolerance; API routes still enforce requireAdmin
+      }
+      if (active) {
+        setSession(s)
+        setAuthChecked(true)
+      }
+    }
+    void refresh()
+    const unsub = subscribeAuth(() => {
+      void refresh()
+    })
+    return () => {
+      active = false
+      unsub()
+    }
+  }, [router])
+
+  // ====== DATA LOADERS ======
+  const loadCustomersFromServer = useCallback(async (): Promise<AdminCustomer[]> => {
+    const res = await fetch('/api/admin/customers', { headers: await authHeaders() })
+    const data = (await res.json()) as { ok?: boolean; error?: string; customers?: AdminCustomer[] }
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || 'Could not load registered customers.')
+    }
+    return Array.isArray(data.customers) ? data.customers : []
+  }, [])
+
+  const loadAllDashboardData = useCallback(async () => {
+    setDataLoading(true)
+    setDataError(null)
+    try {
+      const [catalogRes, ordersRes, customersRes] = await Promise.allSettled([
+        fetchCatalog(),
+        fetchAllOrders(),
+        loadCustomersFromServer(),
+      ])
+      if (catalogRes.status === 'fulfilled') setProducts(catalogRes.value)
+      if (ordersRes.status === 'fulfilled') setAdminOrders(ordersRes.value)
+      if (customersRes.status === 'fulfilled') {
+        setCustomers(customersRes.value)
+      } else {
+        setDataError(customersRes.reason instanceof Error ? customersRes.reason.message : 'Failed to load customers.')
+      }
+    } finally {
+      setDataLoading(false)
+    }
+  }, [loadCustomersFromServer])
+
+  useEffect(() => {
+    if (!session || session.role !== 'admin') return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void loadAllDashboardData()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [session, loadAllDashboardData])
+
+  // Load Store Settings from /api/admin/settings & local preference defaults
+  useEffect(() => {
+    if (!session || session.role !== 'admin') return
+    let active = true
+    try {
+      const savedThreshold = localStorage.getItem('shri:admin:low_stock_threshold')
+      if (savedThreshold) {
+        const parsed = Number.parseInt(savedThreshold, 10)
+        if (Number.isFinite(parsed) && parsed > 0) queueMicrotask(() => setLowStockThreshold(parsed))
+      }
+      const savedStore = localStorage.getItem('shri:admin:general')
+      if (savedStore) {
+        const parsed = JSON.parse(savedStore) as { storeName?: string; storeEmail?: string }
+        queueMicrotask(() =>
+          setStoreInfo({
+            storeName: parsed.storeName || 'Shri Fragrance',
+            supportEmail: parsed.storeEmail || '',
+          }),
+        )
+      }
+    } catch {
+      /* ignore */
+    }
+
     void (async () => {
       try {
-        const res = await fetch("/api/admin/settings")
+        const res = await fetch('/api/admin/settings', { headers: await authHeaders() })
         const data = await res.json()
-        if (!active) return
-        if (!data.ok) {
-          setShiprocketMsg({ ok: false, text: data.error || "Could not load settings." })
-          return
+        if (!active || !res.ok || !data.ok) return
+        if (typeof data.settings?.minOrderValue === 'number') {
+          setMinOrderValue(String(data.settings.minOrderValue))
         }
         const sr = data.settings?.shiprocket
         setShiprocketConfigured(Boolean(sr))
+        if (sr) {
+          setShiprocket((prev) => ({
+            ...prev,
+            email: sr.email || '',
+            pickupPincode: sr.pickupPincode || '',
+            pickupLocation: sr.pickupLocation || '',
+          }))
+        }
         const em = data.settings?.email
         setEmailConfigured(Boolean(em))
         if (em) {
-          setEmailCfg(prev => ({
+          setEmailCfg((prev) => ({
             ...prev,
-            smtpHost: em.smtpHost || "",
+            smtpHost: em.smtpHost || '',
             smtpPort: String(em.smtpPort || 587),
             smtpSecure: Boolean(em.smtpSecure),
-            username: em.username || "",
-            fromAddress: em.fromAddress || "",
-            ownerEmail: em.ownerEmail || "",
-            siteUrl: em.siteUrl || "",
-          }))
-        }
-        if (sr) {
-          setShiprocket(prev => ({
-            ...prev,
-            email: sr.email || "",
-            pickupPincode: sr.pickupPincode || "",
-            pickupLocation: sr.pickupLocation || "",
+            username: em.username || '',
+            fromAddress: em.fromAddress || '',
+            ownerEmail: em.ownerEmail || '',
+            siteUrl: em.siteUrl || '',
           }))
         }
       } catch {
-        if (active) setShiprocketMsg({ ok: false, text: "Could not load settings — is the server up?" })
+        /* ignore */
       }
     })()
-    return () => { active = false }
-  }, [session]);
+    return () => {
+      active = false
+    }
+  }, [session])
 
-  const saveGeneral = useCallback(() => {
-    try { localStorage.setItem("shri:admin:general", JSON.stringify(general)); } catch {}
-    toast({ title: "Settings saved", description: "General settings updated." });
-  }, [general, toast]);
+  const handleLogout = useCallback(() => {
+    void authLogout()
+    router.replace('/login')
+  }, [router])
+
+  // ====== PRODUCT CRUD ======
+  const openAddProduct = useCallback(() => {
+    setEditingProduct(null)
+    setProductDraft({
+      name: '',
+      category: 'Agarbathis',
+      subcategory: 'Floral',
+      price: '',
+      stock: '50',
+      status: 'Auto',
+      description: '',
+      image: EXISTING_PRODUCT_IMAGES[0].url,
+    })
+    setProductDialogOpen(true)
+  }, [])
+
+  const openEditProduct = useCallback((p: AdminProduct) => {
+    setEditingProduct(p)
+    setProductDraft({
+      name: p.name,
+      category: p.category || 'Agarbathis',
+      subcategory: p.subcategory || '',
+      price: String(p.price),
+      stock: String(p.stock),
+      status: p.status || 'Auto',
+      description: p.description || '',
+      image: p.image || '',
+    })
+    setProductDialogOpen(true)
+  }, [])
+
+  const handleImageUpload = useCallback(
+    (file: File | undefined) => {
+      if (!file) return
+      if (!file.type.startsWith('image/')) {
+        toast({ title: 'Invalid file', description: 'Please select an image file.', variant: 'destructive' })
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = () => {
+        const img = new window.Image()
+        img.onload = () => {
+          const max = 480
+          const scale = Math.min(1, max / Math.max(img.width, img.height))
+          const w = Math.max(1, Math.round(img.width * scale))
+          const h = Math.max(1, Math.round(img.height * scale))
+          const canvas = document.createElement('canvas')
+          canvas.width = w
+          canvas.height = h
+          const ctx = canvas.getContext('2d')
+          if (!ctx) return
+          ctx.drawImage(img, 0, 0, w, h)
+          setProductDraft((d) => ({ ...d, image: canvas.toDataURL('image/jpeg', 0.85) }))
+        }
+        img.src = String(reader.result || '')
+      }
+      reader.readAsDataURL(file)
+    },
+    [toast],
+  )
+
+  const handleSaveProduct = useCallback(async () => {
+    const name = productDraft.name.trim()
+    if (!name) {
+      toast({ title: 'Product name required', variant: 'destructive' })
+      return
+    }
+    const stock = Math.max(0, Number.parseInt(productDraft.stock, 10) || 0)
+    const numPrice = parsePriceNum(productDraft.price)
+    if (numPrice <= 0) {
+      toast({ title: 'Enter a valid price', variant: 'destructive' })
+      return
+    }
+    const formattedPrice = `₹${numPrice}`
+    const computedStatus =
+      productDraft.status && productDraft.status !== 'Auto'
+        ? productDraft.status
+        : stock === 0
+          ? 'Out of Stock'
+          : stock < lowStockThreshold
+            ? 'Low Stock'
+            : 'Active'
+
+    let nextCatalog: AdminProduct[]
+    if (editingProduct) {
+      nextCatalog = products.map((p) =>
+        p.id === editingProduct.id
+          ? {
+              ...p,
+              name,
+              category: productDraft.category.trim() || p.category,
+              subcategory: productDraft.subcategory.trim() || undefined,
+              price: formattedPrice,
+              stock,
+              status: computedStatus,
+              description: productDraft.description.trim() || p.description,
+              image: productDraft.image || p.image,
+            }
+          : p,
+      )
+    } else {
+      const nextId = products.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1
+      const newProduct: AdminProduct = {
+        id: nextId,
+        name,
+        category: productDraft.category.trim() || 'Agarbathis',
+        subcategory: productDraft.subcategory.trim() || undefined,
+        price: formattedPrice,
+        stock,
+        status: computedStatus,
+        sales: 0,
+        rating: 4.8,
+        description: productDraft.description.trim() || undefined,
+        image: productDraft.image || EXISTING_PRODUCT_IMAGES[0].url,
+        visible: true,
+      }
+      nextCatalog = [newProduct, ...products]
+    }
+
+    setSavingProduct(true)
+    const result = await saveCatalogToServer(nextCatalog)
+    setSavingProduct(false)
+    if (!result.ok) {
+      toast({
+        title: 'Save failed',
+        description: result.error || 'Could not persist catalog changes to the database.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setProducts(nextCatalog)
+    setProductDialogOpen(false)
+    toast({
+      title: editingProduct ? 'Product updated' : 'Product added',
+      description: `${name} is live on the storefront.`,
+    })
+  }, [editingProduct, lowStockThreshold, productDraft, products, toast])
+
+  const handleConfirmDeleteProduct = useCallback(async () => {
+    if (!deletingProduct) return
+    const nextCatalog = products.filter((p) => p.id !== deletingProduct.id)
+    setSavingProduct(true)
+    const result = await saveCatalogToServer(nextCatalog)
+    setSavingProduct(false)
+    if (!result.ok) {
+      toast({
+        title: 'Delete failed',
+        description: result.error || 'Could not delete product on server.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setProducts(nextCatalog)
+    toast({ title: 'Product deleted', description: `${deletingProduct.name} removed from catalog.` })
+    setDeletingProduct(null)
+  }, [deletingProduct, products, toast])
+
+  // ====== ORDER STATUS UPDATE ======
+  const handleUpdateOrderStatus = useCallback(
+    async (orderId: string, nextStatus: string) => {
+      setUpdatingOrderId(orderId)
+      const res = await updateOrderStatusOnServer(orderId, nextStatus)
+      setUpdatingOrderId(null)
+      if (!res.ok) {
+        toast({
+          title: 'Order update failed',
+          description: res.error || 'Could not update order status in database.',
+          variant: 'destructive',
+        })
+        return
+      }
+      setAdminOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)))
+      setOrderDetail((prev) => (prev && prev.id === orderId ? { ...prev, status: nextStatus } : prev))
+      toast({ title: 'Order updated', description: `Order ${orderId} marked as ${nextStatus}.` })
+    },
+    [toast],
+  )
+
+  // ====== SETTINGS HANDLERS ======
+  const saveStoreConfig = useCallback(async () => {
+    const parsedMin = Number.parseInt(minOrderValue, 10)
+    if (!Number.isFinite(parsedMin) || parsedMin < 0) {
+      toast({ title: 'Invalid minimum order amount', variant: 'destructive' })
+      return
+    }
+    setSavingStoreConfig(true)
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: await authHeaders(),
+        body: JSON.stringify({ minOrderValue: parsedMin }),
+      })
+      const data = (await res.json()) as { ok?: boolean; error?: string }
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not update settings.')
+      try {
+        localStorage.setItem('shri:admin:low_stock_threshold', String(lowStockThreshold))
+        localStorage.setItem(
+          'shri:admin:general',
+          JSON.stringify({ storeName: storeInfo.storeName, storeEmail: storeInfo.supportEmail }),
+        )
+      } catch {
+        /* ignore */
+      }
+      toast({ title: 'Store settings saved', description: 'Checkout minimum order value and preferences updated.' })
+    } catch (e) {
+      toast({ title: 'Save failed', description: (e as Error).message, variant: 'destructive' })
+    } finally {
+      setSavingStoreConfig(false)
+    }
+  }, [lowStockThreshold, minOrderValue, storeInfo, toast])
 
   const saveShiprocket = useCallback(async () => {
     if (!shiprocket.email.trim() || !shiprocket.pickupPincode.trim()) {
-      setShiprocketMsg({ ok: false, text: "Shiprocket email and pickup pincode are required." })
+      setShiprocketMsg({ ok: false, text: 'Shiprocket email and 6-digit pickup pincode are required.' })
       return
     }
     setShiprocketBusy(true)
     setShiprocketMsg(null)
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: await authHeaders(),
         body: JSON.stringify({
           shiprocket: {
             email: shiprocket.email.trim(),
@@ -415,49 +731,49 @@ export default function AdminDashboard() {
         }),
       })
       const data = await res.json()
-      if (!data.ok) throw new Error(data.error || "Save failed.")
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Save failed.')
       setShiprocketConfigured(Boolean(data.settings?.shiprocket))
-      setShiprocket(prev => ({ ...prev, password: "" }))
-      setShiprocketMsg({ ok: true, text: "Shiprocket settings saved. New orders will be shipped via Shiprocket." })
+      setShiprocket((prev) => ({ ...prev, password: '' }))
+      setShiprocketMsg({ ok: true, text: 'Shiprocket integration saved.' })
     } catch (e) {
       setShiprocketMsg({ ok: false, text: (e as Error).message })
     } finally {
       setShiprocketBusy(false)
     }
-  }, [shiprocket]);
+  }, [shiprocket])
 
   const disconnectShiprocket = useCallback(async () => {
-    if (!window.confirm("Disconnect Shiprocket? New orders will not be pushed for shipping.")) return
+    if (!window.confirm('Disconnect Shiprocket?')) return
     setShiprocketBusy(true)
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: await authHeaders(),
         body: JSON.stringify({ clearShiprocket: true }),
       })
       const data = await res.json()
-      if (!data.ok) throw new Error(data.error || "Disconnect failed.")
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed.')
       setShiprocketConfigured(false)
-      setShiprocket({ email: "", password: "", pickupPincode: "", pickupLocation: "" })
-      setShiprocketMsg({ ok: true, text: "Shiprocket disconnected." })
+      setShiprocket({ email: '', password: '', pickupPincode: '', pickupLocation: '' })
+      setShiprocketMsg({ ok: true, text: 'Shiprocket disconnected.' })
     } catch (e) {
       setShiprocketMsg({ ok: false, text: (e as Error).message })
     } finally {
       setShiprocketBusy(false)
     }
-  }, []);
+  }, [])
 
   const saveEmail = useCallback(async () => {
     if (!emailCfg.smtpHost.trim() || !emailCfg.username.trim() || !emailCfg.fromAddress.trim()) {
-      setEmailMsg({ ok: false, text: "SMTP host, username and from-address are required." })
+      setEmailMsg({ ok: false, text: 'SMTP host, username, and from-address are required.' })
       return
     }
     setEmailBusy(true)
     setEmailMsg(null)
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: await authHeaders(),
         body: JSON.stringify({
           email: {
             smtpHost: emailCfg.smtpHost.trim(),
@@ -472,963 +788,1453 @@ export default function AdminDashboard() {
         }),
       })
       const data = await res.json()
-      if (!data.ok) throw new Error(data.error || "Save failed.")
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Save failed.')
       setEmailConfigured(true)
-      setEmailCfg(prev => ({ ...prev, password: "" }))
-      setEmailMsg({ ok: true, text: "Email settings saved — order notifications are active." })
+      setEmailCfg((prev) => ({ ...prev, password: '' }))
+      setEmailMsg({ ok: true, text: 'Email notifications activated.' })
     } catch (e) {
       setEmailMsg({ ok: false, text: (e as Error).message })
     } finally {
       setEmailBusy(false)
     }
-  }, [emailCfg]);
+  }, [emailCfg])
 
   const sendTestEmail = useCallback(async () => {
-    const to = window.prompt("Send a test email to:", emailCfg.ownerEmail || "");
-    if (!to || !to.trim()) return;
-    setEmailBusy(true);
-    setEmailMsg(null);
+    const to = window.prompt('Send a test email to:', emailCfg.ownerEmail || '')
+    if (!to || !to.trim()) return
+    setEmailBusy(true)
+    setEmailMsg(null)
     try {
-      const res = await fetch("/api/admin/settings/test-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/admin/settings/test-email', {
+        method: 'POST',
+        headers: await authHeaders(),
         body: JSON.stringify({ to: to.trim() }),
-      });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || "Send failed.");
-      setEmailMsg({ ok: true, text: `Test email sent to ${to.trim()} — check the inbox.` });
+      })
+      const data = await res.json()
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Send failed.')
+      setEmailMsg({ ok: true, text: `Test email sent to ${to.trim()}.` })
     } catch (e) {
-      setEmailMsg({ ok: false, text: (e as Error).message });
+      setEmailMsg({ ok: false, text: (e as Error).message })
     } finally {
-      setEmailBusy(false);
+      setEmailBusy(false)
     }
-  }, [emailCfg.ownerEmail]);
+  }, [emailCfg.ownerEmail])
 
-  const clearEmail = useCallback(async () => {    if (!window.confirm("Turn off email notifications?")) return
+  const clearEmail = useCallback(async () => {
+    if (!window.confirm('Turn off email notifications?')) return
     setEmailBusy(true)
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: await authHeaders(),
         body: JSON.stringify({ clearEmail: true }),
       })
       const data = await res.json()
-      if (!data.ok) throw new Error(data.error || "Failed.")
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed.')
       setEmailConfigured(false)
-      setEmailCfg({ smtpHost: "", smtpPort: "587", smtpSecure: false, username: "", password: "", fromAddress: "", ownerEmail: "", siteUrl: "" })
-      setEmailMsg({ ok: true, text: "Email notifications turned off." })
+      setEmailCfg({
+        smtpHost: '',
+        smtpPort: '587',
+        smtpSecure: false,
+        username: '',
+        password: '',
+        fromAddress: '',
+        ownerEmail: '',
+        siteUrl: '',
+      })
+      setEmailMsg({ ok: true, text: 'Email notifications disabled.' })
     } catch (e) {
       setEmailMsg({ ok: false, text: (e as Error).message })
     } finally {
       setEmailBusy(false)
     }
-  }, []);
+  }, [])
 
-  const persistAppearance = useCallback((next: { themeColor?: typeof themeColor; darkMode?: boolean }) => {
-    const merged = { themeColor: next.themeColor ?? themeColor, darkMode: next.darkMode ?? darkMode };
-    try { localStorage.setItem("shri:admin:appearance", JSON.stringify(merged)); } catch {}
-  }, [themeColor, darkMode]);
-
-  const pickTheme = useCallback((c: typeof themeColor) => {
-    setThemeColor(c);
-    persistAppearance({ themeColor: c });
-    toast({ title: "Theme updated", description: `Primary color set to ${c}.` });
-  }, [persistAppearance, toast]);
-
-  const toggleDark = useCallback(() => {
-    setDarkMode(prev => {
-      const next = !prev;
-      persistAppearance({ darkMode: next });
-      return next;
-    });
-  }, [persistAppearance]);
-
-  const toggleNotif = useCallback((i: number) => {
-    setNotifs(prev => {
-      const next = prev.map((n, idx) => idx === i ? { ...n, enabled: !n.enabled } : n);
-      try { localStorage.setItem("shri:admin:notifs", JSON.stringify(next)); } catch {}
-      return next;
-    });
-  }, []);
-
-  const updatePassword = useCallback(() => {
-    if (!pwd.current || !pwd.next) {
-      toast({ title: "Missing fields", description: "Enter both current and new password." });
-      return;
+  const updateAdminPassword = useCallback(async () => {
+    const { currentPassword, newPassword, confirmPassword } = pwd
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      toast({ title: 'All password fields are required', variant: 'destructive' })
+      return
     }
-    if (pwd.next.length < 6) {
-      toast({ title: "Password too short", description: "Use at least 6 characters." });
-      return;
+    if (newPassword !== confirmPassword) {
+      toast({ title: 'Passwords do not match', variant: 'destructive' })
+      return
     }
-    setPwd({ current: "", next: "" });
-    toast({ title: "Password updated", description: "Your password has been changed." });
-  }, [pwd.current, pwd.next, toast]);
-
-  // ── PRODUCTS / ORDERS / CUSTOMERS STATE ─────────────
-  type AdminProduct = typeof productsList[number] & { image?: string };
-  const [products, setProducts] = useState<AdminProduct[]>(productsList);
-  const [productSearch, setProductSearch] = useState("");
-  const [customerSearch, setCustomerSearch] = useState("");
-  const [productDialogOpen, setProductDialogOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
-  const [productDraft, setProductDraft] = useState({ name: "", category: "", price: "", stock: "", image: "" });
-  const [adminOrders, setAdminOrders] = useState<StoredOrder[]>([]);
-  const [signedUpCustomers, setSignedUpCustomers] = useState<StoredUser[]>([]);
-  const [orderDetail, setOrderDetail] = useState<StoredOrder | null>(null);
-
-  const refreshOrders = useCallback(() => {
-    void fetchAllOrders().then(setAdminOrders);
-  }, []);
-
-  const refreshCustomers = useCallback(() => {
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      toast({
+        title: 'Weak password',
+        description: 'Use at least 8 characters with both letters and numbers.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setPwdBusy(true)
     try {
-      const raw = localStorage.getItem(USERS_KEY);
-      if (!raw) { setSignedUpCustomers([]); return; }
-      const parsed = JSON.parse(raw) as StoredUser[];
-      setSignedUpCustomers(Array.isArray(parsed) ? parsed.filter(u => u.role === 'customer') : []);
-    } catch { setSignedUpCustomers([]); }
-  }, []);
-
-  useEffect(() => {
-    void fetchCatalog().then(list => setProducts(list as AdminProduct[]));
-    queueMicrotask(refreshOrders);
-    queueMicrotask(refreshCustomers);
-    const onStorage = () => { refreshOrders(); refreshCustomers(); };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, [refreshOrders, refreshCustomers]);
-
-  const persistProducts = useCallback((list: AdminProduct[]) => {
-    setProducts(list);
-    saveCatalog(list);
-  }, []);
-
-  const handleDeleteProduct = useCallback((id: number) => {
-    persistProducts(products.filter(p => p.id !== id));
-    toast({ title: "Product deleted" });
-  }, [products, persistProducts, toast]);
-
-  const openAddProduct = useCallback(() => {
-    setEditingProduct(null);
-    setProductDraft({ name: "", category: "", price: "", stock: "", image: "" });
-    setProductDialogOpen(true);
-  }, []);
-
-  const openEditProduct = useCallback((p: AdminProduct) => {
-    setEditingProduct(p);
-    setProductDraft({ name: p.name, category: p.category, price: String(p.price), stock: String(p.stock), image: p.image || "" });
-    setProductDialogOpen(true);
-  }, []);
-
-  const handleImageFile = useCallback((file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { toast({ title: "Invalid file", description: "Please choose an image file." }); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onload = () => {
-        const max = 400;
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
-        const canvas = document.createElement("canvas");
-        canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, w, h);
-        setProductDraft(d => ({ ...d, image: canvas.toDataURL("image/jpeg", 0.8) }));
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-  }, [toast]);
-
-  const handleSaveProduct = useCallback(() => {
-    const name = productDraft.name.trim();
-    if (!name) { toast({ title: "Name required" }); return; }
-    const stock = parseInt(productDraft.stock, 10) || 0;
-    const status = stock === 0 ? "Out of Stock" : stock < 20 ? "Low Stock" : "Active";
-    let next: AdminProduct[];
-    if (editingProduct) {
-      next = products.map(p => p.id === editingProduct.id
-        ? { ...p, name, category: productDraft.category || p.category, price: productDraft.price || p.price, stock, status, image: productDraft.image || p.image }
-        : p);
-    } else {
-      const id = products.reduce((m, p) => Math.max(m, p.id), 0) + 1;
-      next = [{ id, name, category: productDraft.category || "Others", price: productDraft.price || "₹0", stock, status, sales: 0, rating: 0, image: productDraft.image }, ...products];
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const data = (await res.json()) as { ok?: boolean; error?: string }
+      if (!res.ok || !data.ok) {
+        toast({ title: 'Update failed', description: data.error || 'Could not update password.', variant: 'destructive' })
+        return
+      }
+      setPwd({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      toast({ title: 'Password updated', description: 'Please sign in again with your new password.' })
+      void authLogout()
+      router.replace('/login?next=/admin')
+    } catch {
+      toast({ title: 'Network error', variant: 'destructive' })
+    } finally {
+      setPwdBusy(false)
     }
-    persistProducts(next);
-    setProductDialogOpen(false);
-    toast({ title: editingProduct ? "Product updated" : "Product added", description: `${name} saved.` });
-  }, [productDraft, editingProduct, products, persistProducts, toast]);
+  }, [pwd, router, toast])
 
-  const updateOrderStatus = useCallback((id: string, status: string) => {
-    setOrderStatus(id, status);
-    setAdminOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
-    toast({ title: `Order ${id} → ${status}` });
-  }, [toast]);
-
+  // ====== CSV EXPORT ======
   const downloadCSV = useCallback((filename: string, rows: (string | number)[][]) => {
-    const csv = rows.map(r => r.map(v => {
-      const s = String(v ?? "").replace(/"/g, '""');
-      return /[",\n]/.test(s) ? `"${s}"` : s;
-    }).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = filename; a.click();
-    URL.revokeObjectURL(url);
-  }, []);
+    const csv = rows
+      .map((r) =>
+        r
+          .map((v) => {
+            const s = String(v ?? '').replace(/"/g, '""')
+            return /[",\n]/.test(s) ? `"${s}"` : s
+          })
+          .join(','),
+      )
+      .join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  }, [])
+
+  // ====== REAL DERIVED METRICS & FILTERS ======
+  const searchLower = globalSearch.trim().toLowerCase()
+
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>([...MAIN_CATEGORIES])
+    for (const p of products) {
+      if (p.category) set.add(p.category)
+    }
+    return ['All', ...Array.from(set)]
+  }, [products])
 
   const filteredProducts = useMemo(() => {
-    const q = productSearch.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(p => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
-  }, [products, productSearch]);
+    return products.filter((p) => {
+      if (productCategoryFilter !== 'All' && p.category !== productCategoryFilter) return false
+      if (productStatusFilter !== 'All' && p.status !== productStatusFilter) return false
+      if (!searchLower) return true
+      return (
+        p.name.toLowerCase().includes(searchLower) ||
+        p.category.toLowerCase().includes(searchLower) ||
+        (p.subcategory || '').toLowerCase().includes(searchLower)
+      )
+    })
+  }, [products, productCategoryFilter, productStatusFilter, searchLower])
+
+  const filteredOrders = useMemo(() => {
+    return adminOrders.filter((o) => {
+      if (orderStatusFilter !== 'All' && o.status !== orderStatusFilter) return false
+      if (!searchLower) return true
+      return (
+        o.id.toLowerCase().includes(searchLower) ||
+        (o.customer?.name || '').toLowerCase().includes(searchLower) ||
+        (o.customer?.email || '').toLowerCase().includes(searchLower) ||
+        o.items.some((i) => i.name.toLowerCase().includes(searchLower))
+      )
+    })
+  }, [adminOrders, orderStatusFilter, searchLower])
+
+  const customerOrderMap = useMemo(() => {
+    const map = new Map<string, { orders: StoredOrder[]; spent: number }>()
+    for (const o of adminOrders) {
+      const email = (o.customer?.email || o.userEmail || '').trim().toLowerCase()
+      if (!email) continue
+      const cur = map.get(email) ?? { orders: [], spent: 0 }
+      cur.orders.push(o)
+      if (o.status !== 'Cancelled') cur.spent += Number(o.total) || 0
+      map.set(email, cur)
+    }
+    return map
+  }, [adminOrders])
 
   const filteredCustomers = useMemo(() => {
-    const q = customerSearch.trim().toLowerCase();
-    if (!q) return signedUpCustomers;
-    return signedUpCustomers.filter(c => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
-  }, [signedUpCustomers, customerSearch]);
+    if (!searchLower) return customers
+    return customers.filter(
+      (c) =>
+        c.name.toLowerCase().includes(searchLower) ||
+        c.email.toLowerCase().includes(searchLower) ||
+        (c.phone || '').toLowerCase().includes(searchLower),
+    )
+  }, [customers, searchLower])
 
-  // Compute per-customer order stats for display.
-  const customerStats = useMemo(() => {
-    const map = new Map<string, { orders: number; spent: number }>();
-    for (const o of adminOrders) {
-      const email = o.customer?.email?.toLowerCase();
-      if (!email) continue;
-      const prev = map.get(email) ?? { orders: 0, spent: 0 };
-      map.set(email, { orders: prev.orders + 1, spent: prev.spent + o.total });
-    }
-    return map;
-  }, [adminOrders]);
+  const overviewMetrics = useMemo(() => {
+    const activeProducts = products.filter((p) => p.status === 'Active').length
+    const lowStockProducts = products.filter(
+      (p) => p.status === 'Low Stock' || p.status === 'Out of Stock' || p.stock < lowStockThreshold,
+    ).length
+    const nonCancelledOrders = adminOrders.filter((o) => o.status !== 'Cancelled')
+    const totalRevenue = nonCancelledOrders.reduce((s, o) => s + (Number(o.total) || 0), 0)
+    const processingCount = adminOrders.filter((o) => o.status === 'Processing').length
+    const shippedCount = adminOrders.filter((o) => o.status === 'Shipped').length
+    const deliveredCount = adminOrders.filter((o) => o.status === 'Delivered').length
 
-  const dashboardStats = useMemo(() => {
-    const totalRevenue = adminOrders.reduce((s, o) => s + o.total, 0);
-    const processing = adminOrders.filter(o => o.status === 'Processing').length;
-    const shipped = adminOrders.filter(o => o.status === 'Shipped').length;
-    const delivered = adminOrders.filter(o => o.status === 'Delivered').length;
     return {
-      totalRevenue, totalOrders: adminOrders.length,
-      totalCustomers: signedUpCustomers.length,
-      processing, shipped, delivered,
-    };
-  }, [adminOrders, signedUpCustomers]);
+      totalProducts: products.length,
+      activeProducts,
+      lowStockProducts,
+      totalOrders: adminOrders.length,
+      totalCustomers: customers.length,
+      totalRevenue,
+      processingCount,
+      shippedCount,
+      deliveredCount,
+    }
+  }, [adminOrders, customers.length, lowStockThreshold, products])
 
-  // ── SECTION RENDERERS ──────────────────────────────
+  const buildRevenueBuckets = useCallback(
+    (orders: StoredOrder[]) => {
+      const valid = orders.filter((o) => o.status !== 'Cancelled')
+      if (valid.length === 0) return []
+      const byBucket = new Map<string, { value: number; orders: number; sortKey: number }>()
+      for (const o of valid) {
+        const ts = o.createdAt || Date.parse(o.date) || Date.now()
+        const d = new Date(ts)
+        const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+        const sortKey = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+        const cur = byBucket.get(label) ?? { value: 0, orders: 0, sortKey }
+        cur.value += Number(o.total) || 0
+        cur.orders += 1
+        byBucket.set(label, cur)
+      }
+      return Array.from(byBucket.entries())
+        .map(([label, v]) => ({ label, value: v.value, orders: v.orders, sortKey: v.sortKey }))
+        .sort((a, b) => a.sortKey - b.sortKey)
+        .slice(-10)
+    },
+    [],
+  )
 
-  const renderDashboard = () => (
-    <>
-      {/* Page Title */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold" style={{ color: colors.deep }}>Dashboard</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Welcome back, Shri Admin. Here&apos;s your overview.</p>
-        </div>
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium gold-glow"
-          style={{ backgroundColor: `${colors.templeGold}12`, color: colors.maroon }}>
-          <Sparkles className="w-3.5 h-3.5" /> Navratri Season Active
-        </div>
-      </div>
+  const overviewRevenueBuckets = useMemo(
+    () => buildRevenueBuckets(adminOrders),
+    [adminOrders, buildRevenueBuckets],
+  )
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { title: "Total Revenue", value: `₹${dashboardStats.totalRevenue.toLocaleString('en-IN')}`, icon: IndianRupee },
-          { title: "Orders", value: String(dashboardStats.totalOrders), icon: ShoppingCart },
-          { title: "Customers", value: String(dashboardStats.totalCustomers), icon: Users },
-          { title: "Active Products", value: String(products.filter(p => p.status === 'Active').length), icon: Package },
-        ].map((stat, i) => {
-          const gradients = ["stat-gradient-revenue", "stat-gradient-orders", "stat-gradient-customers", "stat-gradient-conversion"];
-          const iconBgs = [colors.saffron, colors.maroon, colors.templeGold, colors.deep];
-          const delayClass = `card-enter-${i + 1}`;
-          return (
-            <Card key={stat.title} className={`card-enter ${delayClass} border-0 shadow-md hover:shadow-lg transition-shadow duration-300`}
-              style={{ borderTop: `3px solid ${iconBgs[i]}` }}>
-              <CardContent className={`p-5 rounded-xl ${gradients[i]}`}>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: iconBgs[i], color: colors.warmCream }}>
-                    <stat.icon className="w-5 h-5" />
-                  </div>
-                </div>
-                <p className="text-2xl font-bold" style={{ color: colors.deep }}>{stat.value}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{stat.title}</p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+  const analyticsFilteredOrders = useMemo(() => {
+    if (analyticsRange === 'all') return adminOrders
+    const days = analyticsRange === '7d' ? 7 : analyticsRange === '30d' ? 30 : 90
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000
+    return adminOrders.filter((o) => (o.createdAt || 0) >= cutoff)
+  }, [adminOrders, analyticsRange])
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2 border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base" style={{ color: colors.deep }}>Revenue Overview</CardTitle>
-              <div className="flex items-center gap-1 text-xs text-gray-400">
-                <TrendingUp className="w-3.5 h-3.5" style={{ color: colors.saffron }} /> +18.2% vs last year
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent><BarChart /></CardContent>
-        </Card>
-        <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base" style={{ color: colors.deep }}>Order Distribution</CardTitle>
-          </CardHeader>
-          <CardContent><DonutChart /></CardContent>
-        </Card>
-      </div>
+  const analyticsMetrics = useMemo(() => {
+    const valid = analyticsFilteredOrders.filter((o) => o.status !== 'Cancelled')
+    const revenue = valid.reduce((s, o) => s + (Number(o.total) || 0), 0)
+    const totalUnits = valid.reduce(
+      (s, o) => s + o.items.reduce((isum, it) => isum + (Number(it.quantity) || 1), 0),
+      0,
+    )
+    const aov = valid.length > 0 ? Math.round(revenue / valid.length) : 0
 
-      {/* Orders Table & Top Products */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2 border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base" style={{ color: colors.deep }}>Recent Orders</CardTitle>
-              <Button variant="ghost" size="sm" className="text-xs gap-1" style={{ color: colors.saffron }} onClick={() => setActiveNav("orders")}>
-                <Eye className="w-3.5 h-3.5" /> View All
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="px-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ borderColor: `${colors.templeGold}15` }}>
-                    <th className="px-6 py-3">Order ID</th><th className="px-6 py-3">Customer</th><th className="px-6 py-3 hidden md:table-cell">Product</th>
-                    <th className="px-6 py-3">Amount</th><th className="px-6 py-3">Status</th><th className="px-6 py-3 hidden sm:table-cell">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {adminOrders.slice(0, 5).map((order) => (
-                    <tr key={order.id} className="border-b hover:bg-gray-50/60 transition-colors" style={{ borderColor: `${colors.templeGold}10` }}>
-                      <td className="px-6 py-3 font-medium" style={{ color: colors.deep }}>{order.id}</td>
-                      <td className="px-6 py-3 text-gray-700">{order.customer?.name ?? '—'}</td>
-                      <td className="px-6 py-3 text-gray-500 hidden md:table-cell max-w-[180px] truncate">{order.items.map(i => i.name).join(', ')}</td>
-                      <td className="px-6 py-3 font-medium" style={{ color: colors.deep }}>₹{order.total}</td>
-                      <td className="px-6 py-3"><StatusBadge status={order.status} /></td>
-                      <td className="px-6 py-3 text-gray-400 hidden sm:table-cell">{order.date}</td>
-                    </tr>
-                  ))}
-                  {adminOrders.length === 0 && (
-                    <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 text-xs">No orders yet</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base" style={{ color: colors.deep }}>Top Products</CardTitle>
-              <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="w-4 h-4 text-gray-400" /></Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {(() => {
-              const top = [...products].sort((a, b) => b.sales - a.sales).slice(0, 5);
-              const maxSales = Math.max(1, ...top.map(p => p.sales));
-              return top.map((product, i) => (
-                <div key={product.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-700 truncate pr-2">{product.name}</span>
-                    <span className="text-xs font-semibold shrink-0" style={{ color: colors.saffron }}>{product.price}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-                      <div className="h-full rounded-full transition-all duration-700"
-                        style={{ width: `${(product.sales / maxSales) * 100}%`, background: `linear-gradient(90deg, ${colors.saffron}, ${colors.templeGold})` }} />
-                    </div>
-                    <span className="text-xs text-gray-400 shrink-0 w-14 text-right">{product.sales} sold</span>
-                  </div>
-                </div>
-              ));
-            })()}
-          </CardContent>
-        </Card>
-      </div>
+    // Real category performance from ordered items matched against catalog
+    const productById = new Map(products.map((p) => [p.id, p]))
+    const catTotals = new Map<string, { revenue: number; units: number }>()
+    const prodPerformance = new Map<string, { name: string; units: number; revenue: number }>()
 
-      {/* Customer Analytics */}
-      <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base" style={{ color: colors.deep }}>Customer Analytics</CardTitle>
-            <div className="flex items-center gap-4 text-xs">
-              <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-full" style={{ backgroundColor: colors.maroon }} />Returning</span>
-              <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-full" style={{ backgroundColor: colors.saffron }} />New</span>
-            </div>
+    for (const o of valid) {
+      for (const it of o.items) {
+        const matched = it.id ? productById.get(it.id) : undefined
+        const cat = matched?.category || 'Others'
+        const qty = Number(it.quantity) || 1
+        const lineRev = (Number(it.price) || 0) * qty
+        const prevCat = catTotals.get(cat) ?? { revenue: 0, units: 0 }
+        catTotals.set(cat, { revenue: prevCat.revenue + lineRev, units: prevCat.units + qty })
+
+        const prevProd = prodPerformance.get(it.name) ?? { name: it.name, units: 0, revenue: 0 }
+        prodPerformance.set(it.name, {
+          name: it.name,
+          units: prevProd.units + qty,
+          revenue: prevProd.revenue + lineRev,
+        })
+      }
+    }
+
+    return {
+      revenue,
+      orderCount: analyticsFilteredOrders.length,
+      totalUnits,
+      aov,
+      buckets: buildRevenueBuckets(analyticsFilteredOrders),
+      categories: Array.from(catTotals.entries())
+        .map(([category, v]) => ({ category, ...v }))
+        .sort((a, b) => b.revenue - a.revenue),
+      topSellingFromOrders: Array.from(prodPerformance.values())
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 6),
+    }
+  }, [analyticsFilteredOrders, buildRevenueBuckets, products])
+
+  const liveNotifications = useMemo(() => {
+    const items: Array<{ title: string; detail: string; target: AdminSection; tone: 'order' | 'stock' }> = []
+    for (const o of adminOrders.filter((o) => o.status === 'Processing').slice(0, 4)) {
+      items.push({
+        title: `Pending Order ${o.id}`,
+        detail: `${o.customer?.name || 'Customer'} · ${formatCurrency(o.total)}`,
+        target: 'orders',
+        tone: 'order',
+      })
+    }
+    for (const p of products
+      .filter((p) => p.stock === 0 || p.stock < lowStockThreshold || p.status !== 'Active')
+      .slice(0, 4)) {
+      items.push({
+        title: p.stock === 0 ? `Out of Stock: ${p.name}` : `Low Stock (${p.stock}): ${p.name}`,
+        detail: `${p.category} · ${p.price}`,
+        target: 'products',
+        tone: 'stock',
+      })
+    }
+    return items
+  }, [adminOrders, lowStockThreshold, products])
+
+  // ====== SECTION RENDERERS ======
+
+  const renderDashboard = () => {
+    const kpiCards = [
+      {
+        label: 'Total Products',
+        value: String(overviewMetrics.totalProducts),
+        hint: 'Items in catalog',
+        icon: Boxes,
+        target: 'products' as AdminSection,
+      },
+      {
+        label: 'Active Products',
+        value: String(overviewMetrics.activeProducts),
+        hint: 'Available for purchase',
+        icon: CheckCircle2,
+        target: 'products' as AdminSection,
+      },
+      {
+        label: 'Total Orders',
+        value: String(overviewMetrics.totalOrders),
+        hint: `${overviewMetrics.processingCount} processing`,
+        icon: ShoppingCart,
+        target: 'orders' as AdminSection,
+      },
+      {
+        label: 'Total Customers',
+        value: String(overviewMetrics.totalCustomers),
+        hint: 'Registered accounts',
+        icon: Users,
+        target: 'customers' as AdminSection,
+      },
+      {
+        label: 'Total Revenue',
+        value: formatCurrency(overviewMetrics.totalRevenue),
+        hint: 'Completed & active orders',
+        icon: IndianRupee,
+        target: 'analytics' as AdminSection,
+      },
+      {
+        label: 'Low Stock Products',
+        value: String(overviewMetrics.lowStockProducts),
+        hint: `Below ${lowStockThreshold} units`,
+        icon: AlertCircle,
+        target: 'products' as AdminSection,
+      },
+    ]
+
+    const bestSelling = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 5)
+    const maxSales = Math.max(1, ...bestSelling.map((p) => p.sales || 0))
+    const lowStockList = products.filter((p) => p.status !== 'Active' || p.stock < lowStockThreshold)
+    const outOfStockCount = products.filter((p) => p.stock === 0 || p.status === 'Out of Stock').length
+    const activeCount = products.filter((p) => p.status === 'Active' && p.stock >= lowStockThreshold).length
+    const lowOnlyCount = Math.max(0, products.length - activeCount - outOfStockCount)
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Overview</h2>
+            <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
+              Live store operations for Shri Fragrance
+            </p>
           </div>
-        </CardHeader>
-        <CardContent><AreaChart /></CardContent>
-      </Card>
-    </>
-  );
-
-  const renderProducts = () => (
-    <>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold" style={{ color: colors.deep }}>Products</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Manage your product inventory and catalog</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => downloadCSV(
-            'products.csv',
-            [['ID','Name','Category','Price','Stock','Status','Sales','Rating'],
-            ...products.map(p => [p.id, p.name, p.category, p.price, p.stock, p.status, p.sales, p.rating])]
-          )} className="text-xs gap-1" style={{ borderColor: `${colors.templeGold}30` }}>
-            <Download className="w-3.5 h-3.5" /> Export
-          </Button>
-          <Button size="sm" onClick={openAddProduct} className="text-xs gap-1 text-white" style={{ backgroundColor: colors.maroon }}>
-            <Plus className="w-3.5 h-3.5" /> Add Product
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void loadAllDashboardData()}
+            disabled={dataLoading}
+            className="self-start sm:self-auto border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] text-xs h-9 gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh Data</span>
           </Button>
         </div>
-      </div>
 
-      {/* Product Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { label: "Total Products", value: String(products.length), icon: Package, color: colors.saffron },
-          { label: "Active", value: String(products.filter(p => p.status === 'Active').length), icon: CheckCircle2, color: "#16a34a" },
-          { label: "Low Stock", value: String(products.filter(p => p.status === 'Low Stock').length), icon: AlertCircle, color: colors.saffron },
-          { label: "Out of Stock", value: String(products.filter(p => p.status === 'Out of Stock').length), icon: XCircle, color: colors.maroon },
-        ].map((s, i) => (
-          <Card key={i} className="border shadow-sm card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${s.color}15`, color: s.color }}>
-                <s.icon className="w-5 h-5" />
-              </div>
+        {/* 6 Real Database KPI Cards on Contrasting Champagne Panel */}
+        <div className="rounded-2xl bg-[#EFE4D2]/60 border border-[#E6DAC4] p-3.5 sm:p-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+            {kpiCards.map((card, idx) => (
+              <button
+                key={card.label}
+                type="button"
+                onClick={() => setActiveNav(card.target)}
+                className={`text-left rounded-2xl border border-[#E6DAC4] hover:border-[#B88A3B] p-4 shadow-xs hover:shadow-md transition-all cursor-pointer ${
+                  idx % 2 === 0 ? 'bg-white' : 'bg-[#FBF7F0]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-9 h-9 rounded-xl bg-[#F4EBDC] border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
+                    <card.icon className="w-4 h-4" />
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
+                </div>
+                <p className="mt-3 text-xl font-bold text-[#3D0D14] tabular-nums truncate">
+                  {card.value}
+                </p>
+                <p className="text-xs font-semibold text-[#5E121B] mt-0.5">{card.label}</p>
+                <p className="text-[11px] text-[#7A5C38] mt-0.5 truncate">{card.hint}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Sales Overview + Inventory Summary */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card className="lg:col-span-2 border-[#E6DAC4] bg-white shadow-xs">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
               <div>
-                <p className="text-xl font-bold" style={{ color: colors.deep }}>{s.value}</p>
-                <p className="text-xs text-gray-500">{s.label}</p>
+                <CardTitle className="text-base font-semibold text-[#5E121B]">Sales Overview</CardTitle>
+                <p className="text-xs text-[#7A5C38] mt-0.5">Daily order revenue from database</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveNav('analytics')}
+                className="text-xs text-[#5E121B] hover:bg-[#FAF6EE] gap-1"
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-[#B88A3B]" />
+                <span>Analytics</span>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <RevenueBarChart buckets={overviewRevenueBuckets} />
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E6DAC4] bg-white shadow-xs">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardTitle className="text-base font-semibold text-[#5E121B]">Inventory Summary</CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveNav('products')}
+                className="text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
+              >
+                Manage
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {[
+                { label: 'Healthy Stock', count: activeCount, barColor: '#15803d', bg: 'bg-emerald-50 text-emerald-700' },
+                { label: `Low Stock (< ${lowStockThreshold})`, count: lowOnlyCount, barColor: '#B88A3B', bg: 'bg-amber-50 text-amber-800' },
+                { label: 'Out of Stock', count: outOfStockCount, barColor: '#b91c1c', bg: 'bg-red-50 text-red-700' },
+              ].map((row) => {
+                const pct = products.length > 0 ? Math.round((row.count / products.length) * 100) : 0
+                return (
+                  <div key={row.label} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#3D0D14]">{row.label}</span>
+                      <span className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${row.bg}`}>
+                        {row.count} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#FAF6EE] overflow-hidden border border-[#E6DAC4]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${pct}%`, backgroundColor: row.barColor }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+
+              {lowStockList.length > 0 ? (
+                <div className="pt-2 border-t border-[#E6DAC4]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9E6822] mb-2">
+                    Attention Needed
+                  </p>
+                  <div className="space-y-1.5">
+                    {lowStockList.slice(0, 3).map((item) => (
+                      <div key={item.id} className="flex items-center justify-between text-xs">
+                        <span className="truncate pr-2 text-[#3D0D14]">{item.name}</span>
+                        <span className="font-semibold text-[#5E121B] tabular-nums shrink-0">
+                          {item.stock} left
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-[#7A5C38] pt-2 border-t border-[#E6DAC4]">
+                  All {products.length} catalog products are adequately stocked.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Orders & Best-Selling Products */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card className="lg:col-span-2 border-[#E6DAC4] bg-white shadow-xs">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardTitle className="text-base font-semibold text-[#5E121B]">Recent Orders</CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveNav('orders')}
+                className="text-xs text-[#5E121B] hover:bg-[#FAF6EE] gap-1"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>View All</span>
+              </Button>
+            </CardHeader>
+            <CardContent className="px-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[#E6DAC4] text-left text-[11px] font-semibold text-[#5E121B] uppercase tracking-wider bg-[#F4EBDC]/80">
+                      <th className="px-5 py-2.5">Order ID</th>
+                      <th className="px-5 py-2.5">Customer</th>
+                      <th className="px-5 py-2.5">Amount</th>
+                      <th className="px-5 py-2.5">Status</th>
+                      <th className="px-5 py-2.5 hidden sm:table-cell">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {adminOrders.slice(0, 6).map((order) => (
+                      <tr
+                        key={order.id}
+                        onClick={() => setOrderDetail(order)}
+                        className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors cursor-pointer"
+                      >
+                        <td className="px-5 py-3 font-semibold text-[#5E121B]">{order.id}</td>
+                        <td className="px-5 py-3 text-[#3D0D14]">{order.customer?.name || 'Customer'}</td>
+                        <td className="px-5 py-3 font-semibold text-[#3D0D14] tabular-nums">
+                          {formatCurrency(order.total)}
+                        </td>
+                        <td className="px-5 py-3">
+                          <OrderStatusBadge status={order.status} />
+                        </td>
+                        <td className="px-5 py-3 text-xs text-[#7A5C38] hidden sm:table-cell">{order.date}</td>
+                      </tr>
+                    ))}
+                    {adminOrders.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-5 py-8 text-center text-xs text-[#7A5C38]">
+                          No orders placed yet. Orders placed at checkout will appear here immediately.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
             </CardContent>
           </Card>
-        ))}
+
+          <Card className="border-[#E6DAC4] bg-white shadow-xs">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardTitle className="text-base font-semibold text-[#5E121B]">Best-Selling Products</CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveNav('products')}
+                className="text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
+              >
+                Catalog
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3.5">
+              {bestSelling.map((product) => (
+                <div key={product.id} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[#3D0D14] truncate">{product.name}</span>
+                    <span className="font-semibold text-[#5E121B] shrink-0">{product.price}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-2 rounded-full bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#5E121B]"
+                        style={{ width: `${Math.round(((product.sales || 0) / maxSales) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] text-[#7A5C38] tabular-nums shrink-0 w-14 text-right">
+                      {product.sales || 0} sold
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Customer Activity */}
+        <Card className="border-[#E6DAC4] bg-white shadow-xs">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-semibold text-[#5E121B]">Recent Customer Activity</CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveNav('customers')}
+              className="text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
+            >
+              All Customers
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {customers.length === 0 ? (
+              <p className="text-xs text-[#7A5C38] py-4 text-center">
+                No registered customers yet. Customer sign-ups will appear here.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {customers.slice(0, 6).map((c) => {
+                  const info = customerOrderMap.get(c.email.toLowerCase())
+                  const orderCount = info?.orders.length ?? 0
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCustomer(c)}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/50 hover:bg-[#FAF6EE] hover:border-[#B88A3B] text-left transition-colors cursor-pointer"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center text-xs font-bold shrink-0">
+                        {deriveInitials(c.name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-[#3D0D14] truncate">{c.name}</p>
+                        <p className="text-xs text-[#7A5C38] truncate">{c.email}</p>
+                        <p className="text-[11px] text-[#9E6822] mt-0.5 tabular-nums">
+                          {orderCount} {orderCount === 1 ? 'order' : 'orders'} · Joined{' '}
+                          {new Date(c.createdAt).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                          })}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const renderProducts = () => (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Products</h2>
+          <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
+            {products.length} products synchronized with the storefront
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadCSV('shri-products.csv', [
+                ['ID', 'Name', 'Category', 'Subcategory', 'Price', 'Stock', 'Status', 'Sales'],
+                ...products.map((p) => [
+                  p.id,
+                  p.name,
+                  p.category,
+                  p.subcategory || '',
+                  p.price,
+                  p.stock,
+                  p.status,
+                  p.sales,
+                ]),
+              ])
+            }
+            className="text-xs gap-1.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] h-9"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={openAddProduct}
+            className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Product</span>
+          </Button>
+        </div>
       </div>
 
-      {/* Products Table */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader className="pb-2">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <CardTitle className="text-base" style={{ color: colors.deep }}>Product Catalog</CardTitle>
-            <div className="flex items-center gap-2">
-              <Input placeholder="Search products..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)}
-                className="h-8 text-xs w-48" style={{ borderColor: `${colors.templeGold}30` }} />
-            </div>
+      {/* Category & Status Filters */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {categoryOptions.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setProductCategoryFilter(cat)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  productCategoryFilter === cat
+                    ? 'bg-[#5E121B] text-[#FAF6EE]'
+                    : 'bg-[#FAF6EE] text-[#5A3A1E] border border-[#E6DAC4] hover:border-[#B88A3B]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
-        </CardHeader>
+          <div className="flex items-center gap-2">
+            <label htmlFor="prod-status-filter" className="text-xs font-medium text-[#7A5C38] shrink-0">
+              Status:
+            </label>
+            <select
+              id="prod-status-filter"
+              value={productStatusFilter}
+              onChange={(e) => setProductStatusFilter(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-xs font-medium text-[#3D0D14]"
+            >
+              {['All', 'Active', 'Low Stock', 'Out of Stock'].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Catalog Table */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
         <CardContent className="px-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ borderColor: `${colors.templeGold}15` }}>
-                  <th className="px-6 py-3">Product</th>
-                  <th className="px-6 py-3">Category</th>
-                  <th className="px-6 py-3">Price</th>
-                  <th className="px-6 py-3">Stock</th>
-                  <th className="px-6 py-3">Sales</th>
-                  <th className="px-6 py-3">Rating</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3">Actions</th>
+                <tr className="border-b border-[#E6DAC4] text-left text-[11px] font-semibold text-[#5E121B] uppercase tracking-wider bg-[#F4EBDC]/80">
+                  <th className="px-5 py-3">Product</th>
+                  <th className="px-5 py-3">Category</th>
+                  <th className="px-5 py-3">Price</th>
+                  <th className="px-5 py-3">Stock</th>
+                  <th className="px-5 py-3 hidden md:table-cell">Sales</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredProducts.map((product) => (
-                  <tr key={product.id} className="border-b hover:bg-gray-50/60 transition-colors" style={{ borderColor: `${colors.templeGold}10` }}>
-                    <td className="px-6 py-3">
-                      <div className="flex items-center gap-2">
+                  <tr
+                    key={product.id}
+                    className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors"
+                  >
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3 min-w-[200px]">
                         {product.image ? (
-                          <img src={product.image} alt={product.name} className="w-8 h-8 rounded-md object-cover border" style={{ borderColor: `${colors.templeGold}25` }} />
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="w-10 h-10 rounded-lg object-contain bg-[#FAF6EE] border border-[#E6DAC4] p-0.5 shrink-0"
+                          />
                         ) : (
-                          <span className="w-8 h-8 rounded-md flex items-center justify-center" style={{ backgroundColor: `${colors.templeGold}15` }}>
-                            <Package className="w-3.5 h-3.5" style={{ color: colors.saffron }} />
+                          <span className="w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] flex items-center justify-center shrink-0">
+                            <Package className="w-4 h-4 text-[#B88A3B]" />
                           </span>
                         )}
-                        <span className="font-medium" style={{ color: colors.deep }}>{product.name}</span>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#3D0D14] truncate max-w-[240px]">
+                            {product.name}
+                          </p>
+                          {product.subcategory && (
+                            <p className="text-[11px] text-[#7A5C38] truncate">{product.subcategory}</p>
+                          )}
+                        </div>
                       </div>
                     </td>
-                    <td className="px-6 py-3 text-gray-500">{product.category}</td>
-                    <td className="px-6 py-3 font-medium" style={{ color: colors.deep }}>{product.price}</td>
-                    <td className="px-6 py-3">
-                      <span className={product.stock === 0 ? "text-red-500 font-medium" : product.stock < 20 ? "text-amber-600 font-medium" : "text-gray-700"}>
+                    <td className="px-5 py-3 text-xs font-medium text-[#5A3A1E]">{product.category}</td>
+                    <td className="px-5 py-3 font-semibold text-[#5E121B] tabular-nums">{product.price}</td>
+                    <td className="px-5 py-3 tabular-nums">
+                      <span
+                        className={`font-semibold ${
+                          product.stock === 0
+                            ? 'text-red-600'
+                            : product.stock < lowStockThreshold
+                              ? 'text-amber-700'
+                              : 'text-[#3D0D14]'
+                        }`}
+                      >
                         {product.stock}
                       </span>
                     </td>
-                    <td className="px-6 py-3 text-gray-600">{product.sales}</td>
-                    <td className="px-6 py-3">
-                      <span className="flex items-center gap-1 text-amber-600 font-medium">
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />{product.rating}
-                      </span>
+                    <td className="px-5 py-3 text-xs text-[#7A5C38] hidden md:table-cell tabular-nums">
+                      {product.sales}
                     </td>
-                    <td className="px-6 py-3"><ProductStatusBadge status={product.status} /></td>
-                    <td className="px-6 py-3">
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEditProduct(product)} className="h-7 w-7 hover:bg-amber-50"><Edit3 className="w-3.5 h-3.5" style={{ color: colors.saffron }} /></Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDeleteProduct(product.id)} className="h-7 w-7 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5 text-red-400" /></Button>
+                    <td className="px-5 py-3">
+                      <ProductStatusBadge status={product.status} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setViewingProduct(product)}
+                          title={`View ${product.name}`}
+                          className="h-8 px-2.5 gap-1 text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditProduct(product)}
+                          title={`Edit ${product.name}`}
+                          className="h-8 px-2.5 gap-1 text-xs text-[#9E6822] hover:bg-[#FAF6EE]"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeletingProduct(product)}
+                          title={`Delete ${product.name}`}
+                          className="h-8 px-2.5 gap-1 text-xs text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete</span>
+                        </Button>
                       </div>
                     </td>
                   </tr>
                 ))}
                 {filteredProducts.length === 0 && (
-                  <tr><td colSpan={8} className="px-6 py-10 text-center text-gray-400 text-xs">No products match your search.</td></tr>
+                  <tr>
+                    <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#7A5C38]">
+                      No products match the current search or filter.
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
           </div>
         </CardContent>
       </Card>
-    </>
-  );
+    </div>
+  )
 
-  const renderOrders = () => {
-    const filtered = orderFilter === "All" ? adminOrders : adminOrders.filter(o => o.status === orderFilter);
-    return (
-      <>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-bold" style={{ color: colors.deep }}>Orders</h2>
-            <p className="text-sm text-gray-500 mt-0.5">Track and manage customer orders ({adminOrders.length} total)</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => downloadCSV(
-              'orders.csv',
-              [['Order ID','Customer','Email','Phone','Items','Total','Status','Date','Address'],
-              ...adminOrders.map(o => [
-                o.id,
-                o.customer?.name ?? '',
-                o.customer?.email ?? '',
-                o.customer?.phone ?? '',
-                o.items.map(i => `${i.name} x${i.quantity}`).join('; '),
-                o.total,
-                o.status,
-                o.date,
-                o.shipment ? `${o.shipment.address}, ${o.shipment.city}, ${o.shipment.state} - ${o.shipment.pincode}` : '',
-              ])]
-            )} className="text-xs gap-1" style={{ borderColor: `${colors.templeGold}30` }}>
-              <Download className="w-3.5 h-3.5" /> Export
-            </Button>
-            <Button size="sm" onClick={refreshOrders} className="text-xs gap-1 text-white" style={{ backgroundColor: colors.maroon }}>
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
-            </Button>
-          </div>
-        </div>
-
-        {/* Order Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            { label: "Total Orders", value: String(dashboardStats.totalOrders), icon: ShoppingCart, color: colors.saffron },
-            { label: "Processing", value: String(dashboardStats.processing), icon: Clock, color: colors.saffron },
-            { label: "Shipped", value: String(dashboardStats.shipped), icon: Truck, color: "#0284c7" },
-            { label: "Delivered", value: String(dashboardStats.delivered), icon: CheckCircle2, color: "#16a34a" },
-          ].map((s, i) => (
-            <Card key={i} className="border shadow-sm card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${s.color}15`, color: s.color }}>
-                  <s.icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xl font-bold" style={{ color: colors.deep }}>{s.value}</p>
-                  <p className="text-xs text-gray-500">{s.label}</p>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {["All", "Processing", "Shipped", "Delivered", "Cancelled"].map((f) => (
-            <button key={f} onClick={() => setOrderFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
-                orderFilter === f ? "text-white shadow-sm" : "text-gray-500 hover:text-gray-700 bg-gray-100"
-              }`}
-              style={orderFilter === f ? { backgroundColor: colors.maroon } : undefined}>
-              {f}
-            </button>
-          ))}
-        </div>
-
-        {/* Orders Table */}
-        <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardContent className="px-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ borderColor: `${colors.templeGold}15` }}>
-                    <th className="px-6 py-3">Order ID</th><th className="px-6 py-3">Customer</th><th className="px-6 py-3">Product</th>
-                    <th className="px-6 py-3">Amount</th><th className="px-6 py-3">Status</th><th className="px-6 py-3">Date</th><th className="px-6 py-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((order) => (
-                    <tr key={order.id} className="border-b hover:bg-gray-50/60 transition-colors" style={{ borderColor: `${colors.templeGold}10` }}>
-                      <td className="px-6 py-3 font-medium" style={{ color: colors.deep }}>{order.id}</td>
-                      <td className="px-6 py-3 text-gray-700">{order.customer?.name ?? '—'}</td>
-                      <td className="px-6 py-3 text-gray-500 max-w-[220px] truncate">
-                        {order.items.map(i => `${i.name} ×${i.quantity}`).join(', ')}
-                      </td>
-                      <td className="px-6 py-3 font-medium" style={{ color: colors.deep }}>₹{order.total}</td>
-                      <td className="px-6 py-3">
-                        <select value={order.status} onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                          className="text-xs px-2 py-1 rounded-md border bg-white cursor-pointer"
-                          style={{ borderColor: `${colors.templeGold}40`, color: colors.deep }}>
-                          {["Processing","Shipped","Delivered","Cancelled"].map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </td>
-                      <td className="px-6 py-3 text-gray-400">{order.date}</td>
-                      <td className="px-6 py-3">
-                        <Button variant="ghost" size="sm" onClick={() => setOrderDetail(order)}
-                          className="text-xs gap-1 h-7" style={{ color: colors.saffron }}>
-                          <Eye className="w-3 h-3" /> View
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {filtered.length === 0 && (
-                    <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400 text-xs">No orders yet — place an order from the storefront and refresh.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      </>
-    );
-  };
-
-  const renderCustomers = () => (
-    <>
+  const renderOrders = () => (
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold" style={{ color: colors.deep }}>Customers</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Manage your customer base and relationships</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Orders</h2>
+          <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
+            {adminOrders.length} total orders in MongoDB
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => downloadCSV(
-            'customers.csv',
-            [['Name','Email','Phone','Orders','Spent','Joined','Role'],
-            ...signedUpCustomers.map(c => {
-              const stats = customerStats.get(c.email.toLowerCase()) ?? { orders: 0, spent: 0 };
-              return [c.name, c.email, c.phone ?? '', stats.orders, stats.spent, new Date(c.createdAt).toLocaleDateString(), c.role];
-            })]
-          )} className="text-xs gap-1" style={{ borderColor: `${colors.templeGold}30` }}>
-            <Download className="w-3.5 h-3.5" /> Export
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadCSV('shri-orders.csv', [
+                ['Order ID', 'Customer', 'Email', 'Phone', 'Payment', 'Total', 'Status', 'Date', 'Shipping Address'],
+                ...adminOrders.map((o) => [
+                  o.id,
+                  o.customer?.name || '',
+                  o.customer?.email || '',
+                  o.customer?.phone || '',
+                  o.payment || 'Online',
+                  o.total,
+                  o.status,
+                  o.date,
+                  o.shipment
+                    ? `${o.shipment.address}, ${o.shipment.city}, ${o.shipment.state} - ${o.shipment.pincode}`
+                    : '',
+                ]),
+              ])
+            }
+            className="text-xs gap-1.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] h-9"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
           </Button>
-          <Button size="sm" onClick={refreshCustomers} className="text-xs gap-1 text-white" style={{ backgroundColor: colors.maroon }}>
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          <Button
+            size="sm"
+            onClick={() => void loadAllDashboardData()}
+            className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
           </Button>
         </div>
       </div>
 
-      {/* Customer Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {(() => {
-          const totalSpent = Array.from(customerStats.values()).reduce((s, v) => s + v.spent, 0);
-          const buyers = Array.from(customerStats.values()).filter(v => v.orders > 0).length;
-          const aov = adminOrders.length > 0 ? Math.round(totalSpent / adminOrders.length) : 0;
-          const monthAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-          const newThisMonth = signedUpCustomers.filter(c => new Date(c.createdAt).getTime() >= monthAgo).length;
-          return [
-            { label: "Total Customers", value: String(signedUpCustomers.length), icon: Users, color: colors.templeGold },
-            { label: "Active Buyers", value: String(buyers), icon: Star, color: colors.saffron },
-            { label: "New This Month", value: String(newThisMonth), icon: UserPlus, color: "#16a34a" },
-            { label: "Avg. Order Value", value: `₹${aov.toLocaleString('en-IN')}`, icon: IndianRupee, color: colors.deep },
-          ];
-        })().map((s, i) => (
-          <Card key={i} className="border shadow-sm card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${s.color}15`, color: s.color }}>
-                <s.icon className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xl font-bold" style={{ color: colors.deep }}>{s.value}</p>
-                <p className="text-xs text-gray-500">{s.label}</p>
-              </div>
-            </CardContent>
-          </Card>
+      {/* Status Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {['All', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => setOrderStatusFilter(status)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              orderStatusFilter === status
+                ? 'bg-[#5E121B] text-[#FAF6EE]'
+                : 'bg-white text-[#5A3A1E] border border-[#E6DAC4] hover:border-[#B88A3B]'
+            }`}
+          >
+            {status}
+          </button>
         ))}
       </div>
 
-      {/* Customers Table */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader className="pb-2">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <CardTitle className="text-base" style={{ color: colors.deep }}>Customer Directory</CardTitle>
-            <Input placeholder="Search customers..." value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)}
-              className="h-8 text-xs w-48" style={{ borderColor: `${colors.templeGold}30` }} />
-          </div>
-        </CardHeader>
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
         <CardContent className="px-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ borderColor: `${colors.templeGold}15` }}>
-                  <th className="px-6 py-3">Name</th>
-                  <th className="px-6 py-3">Email</th>
-                  <th className="px-6 py-3">Orders</th>
-                  <th className="px-6 py-3">Total Spent</th>
-                  <th className="px-6 py-3">Phone</th>
-                  <th className="px-6 py-3">Joined</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3">Actions</th>
+                <tr className="border-b border-[#E6DAC4] text-left text-[11px] font-semibold text-[#5E121B] uppercase tracking-wider bg-[#F4EBDC]/80">
+                  <th className="px-5 py-3">Order ID</th>
+                  <th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3 hidden md:table-cell">Items</th>
+                  <th className="px-5 py-3">Payment</th>
+                  <th className="px-5 py-3">Amount</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredCustomers.map((customer) => {
-                  const stats = customerStats.get(customer.email.toLowerCase()) ?? { orders: 0, spent: 0 };
-                  const status = stats.spent > 5000 ? 'VIP' : stats.orders > 0 ? 'Active' : 'New';
-                  return (
-                    <tr key={customer.email} className="border-b hover:bg-gray-50/60 transition-colors" style={{ borderColor: `${colors.templeGold}10` }}>
-                      <td className="px-6 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: colors.maroon }}>
-                            {customer.name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
-                          </div>
-                          <span className="font-medium" style={{ color: colors.deep }}>{customer.name}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-3 text-gray-500">{customer.email}</td>
-                      <td className="px-6 py-3 text-gray-700">{stats.orders}</td>
-                      <td className="px-6 py-3 font-medium" style={{ color: colors.deep }}>₹{stats.spent.toLocaleString('en-IN')}</td>
-                      <td className="px-6 py-3 text-gray-500">{customer.phone || '—'}</td>
-                      <td className="px-6 py-3 text-gray-400">{new Date(customer.createdAt).toLocaleDateString()}</td>
-                      <td className="px-6 py-3"><CustomerStatusBadge status={status} /></td>
-                      <td className="px-6 py-3">
-                        <div className="flex items-center gap-1">
-                          <Button variant="ghost" size="icon" onClick={() => window.location.href = `mailto:${customer.email}`} className="h-7 w-7 hover:bg-amber-50">
-                            <Mail className="w-3.5 h-3.5" style={{ color: colors.saffron }} />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {filteredCustomers.length === 0 && (
-                  <tr><td colSpan={8} className="px-6 py-10 text-center text-gray-400 text-xs">No customers yet — invite signups via the storefront.</td></tr>
+                {filteredOrders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors"
+                  >
+                    <td className="px-5 py-3">
+                      <p className="font-semibold text-[#5E121B]">{order.id}</p>
+                      <p className="text-[11px] text-[#7A5C38]">{order.date}</p>
+                    </td>
+                    <td className="px-5 py-3">
+                      <p className="font-medium text-[#3D0D14]">{order.customer?.name || '—'}</p>
+                      <p className="text-[11px] text-[#7A5C38]">{order.customer?.email || ''}</p>
+                    </td>
+                    <td className="px-5 py-3 text-xs text-[#5A3A1E] hidden md:table-cell max-w-[220px] truncate">
+                      {order.items.map((i) => `${i.name} ×${i.quantity}`).join(', ')}
+                    </td>
+                    <td className="px-5 py-3 text-xs font-medium uppercase text-[#7A5C38]">
+                      {order.payment || 'Online'}
+                    </td>
+                    <td className="px-5 py-3 font-semibold text-[#3D0D14] tabular-nums">
+                      {formatCurrency(order.total)}
+                    </td>
+                    <td className="px-5 py-3">
+                      <select
+                        value={order.status}
+                        disabled={updatingOrderId === order.id}
+                        onChange={(e) => void handleUpdateOrderStatus(order.id, e.target.value)}
+                        aria-label={`Update status for ${order.id}`}
+                        className="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-[#3D0D14] font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        {['Processing', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setOrderDetail(order)}
+                        className="h-8 px-2.5 gap-1 text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#7A5C38]">
+                      No orders found matching your filter.
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
           </div>
         </CardContent>
       </Card>
-    </>
-  );
+    </div>
+  )
 
-  const renderAnalytics = () => (
-    <>
+  const renderCustomers = () => (
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold" style={{ color: colors.deep }}>Analytics</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Detailed insights and performance metrics</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Customers</h2>
+          <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
+            {customers.length} registered customer accounts in MongoDB
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="text-xs gap-1" style={{ borderColor: `${colors.templeGold}30` }}>
-            <Download className="w-3.5 h-3.5" /> Export Report
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadCSV('shri-customers.csv', [
+                ['Name', 'Email', 'Phone', 'Registered', 'Total Orders', 'Total Spent'],
+                ...customers.map((c) => {
+                  const st = customerOrderMap.get(c.email.toLowerCase())
+                  return [
+                    c.name,
+                    c.email,
+                    c.phone || '',
+                    new Date(c.createdAt).toLocaleDateString('en-IN'),
+                    st?.orders.length ?? 0,
+                    st?.spent ?? 0,
+                  ]
+                }),
+              ])
+            }
+            className="text-xs gap-1.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] h-9"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => void loadAllDashboardData()}
+            className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
           </Button>
         </div>
       </div>
 
-      {/* Analytics Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardContent className="px-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[#E6DAC4] text-left text-[11px] font-semibold text-[#5E121B] uppercase tracking-wider bg-[#F4EBDC]/80">
+                  <th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Email</th>
+                  <th className="px-5 py-3">Mobile</th>
+                  <th className="px-5 py-3 hidden md:table-cell">Registered</th>
+                  <th className="px-5 py-3">Orders</th>
+                  <th className="px-5 py-3">Spent</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCustomers.map((c) => {
+                  const stats = customerOrderMap.get(c.email.toLowerCase())
+                  const orderCount = stats?.orders.length ?? 0
+                  const spent = stats?.spent ?? 0
+                  return (
+                    <tr
+                      key={c.id}
+                      className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors"
+                    >
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center text-xs font-bold shrink-0">
+                            {deriveInitials(c.name)}
+                          </div>
+                          <span className="font-semibold text-[#3D0D14]">{c.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3 text-xs text-[#5A3A1E]">{c.email}</td>
+                      <td className="px-5 py-3 text-xs text-[#7A5C38]">{c.phone || '—'}</td>
+                      <td className="px-5 py-3 text-xs text-[#7A5C38] hidden md:table-cell">
+                        {new Date(c.createdAt).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      <td className="px-5 py-3 font-semibold text-[#3D0D14] tabular-nums">{orderCount}</td>
+                      <td className="px-5 py-3 font-semibold text-[#5E121B] tabular-nums">
+                        {formatCurrency(spent)}
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedCustomer(c)}
+                            className="h-8 px-2.5 gap-1 text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Details</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              window.location.href = `mailto:${c.email}`
+                            }}
+                            className="h-8 px-2.5 gap-1 text-xs text-[#9E6822] hover:bg-[#FAF6EE]"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Email</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {filteredCustomers.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#7A5C38]">
+                      {customers.length === 0
+                        ? 'No customers registered yet.'
+                        : 'No customers match your search query.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+
+  const renderAnalytics = () => (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Analytics</h2>
+          <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
+            Computed directly from live MongoDB orders and inventory
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {(
+            [
+              { key: '7d', label: '7 Days' },
+              { key: '30d', label: '30 Days' },
+              { key: '90d', label: '90 Days' },
+              { key: 'all', label: 'All Time' },
+            ] as const
+          ).map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setAnalyticsRange(r.key)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                analyticsRange === r.key
+                  ? 'bg-[#5E121B] text-[#FAF6EE]'
+                  : 'bg-white text-[#5A3A1E] border border-[#E6DAC4] hover:border-[#B88A3B]'
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Period Summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
-          { label: "Revenue", value: "₹12.4L", change: "+12.5%", trend: "up", icon: DollarSign },
-          { label: "Avg. Order Value", value: "₹1,008", change: "+5.2%", trend: "up", icon: IndianRupee },
-          { label: "Customer Lifetime Value", value: "₹3,450", change: "+8.1%", trend: "up", icon: Users },
-          { label: "Return Rate", value: "2.4%", change: "-0.8%", trend: "up", icon: RefreshCw },
-        ].map((s, i) => (
-          <Card key={i} className="border shadow-sm card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between mb-2">
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${colors.templeGold}15`, color: colors.templeGold }}>
-                  <s.icon className="w-4 h-4" />
-                </div>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${s.trend === "up" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-                  {s.change}
-                </span>
+          { label: 'Period Revenue', value: formatCurrency(analyticsMetrics.revenue), icon: IndianRupee },
+          { label: 'Orders in Period', value: String(analyticsMetrics.orderCount), icon: ShoppingCart },
+          { label: 'Total Units Sold', value: String(analyticsMetrics.totalUnits), icon: Package },
+          { label: 'Avg. Order Value', value: formatCurrency(analyticsMetrics.aov), icon: TrendingUp },
+        ].map((item) => (
+          <Card key={item.label} className="border-[#E6DAC4] bg-white shadow-xs">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
+                <item.icon className="w-4 h-4" />
               </div>
-              <p className="text-xl font-bold" style={{ color: colors.deep }}>{s.value}</p>
-              <p className="text-xs text-gray-500">{s.label}</p>
+              <div>
+                <p className="text-lg sm:text-xl font-bold text-[#3D0D14] tabular-nums">{item.value}</p>
+                <p className="text-xs text-[#7A5C38]">{item.label}</p>
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Revenue Chart */}
-      <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
         <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base" style={{ color: colors.deep }}>Revenue Trend</CardTitle>
-            <div className="flex items-center gap-1 text-xs text-gray-400">
-              <TrendingUp className="w-3.5 h-3.5" style={{ color: colors.saffron }} /> Monthly Breakdown
-            </div>
-          </div>
+          <CardTitle className="text-base font-semibold text-[#5E121B]">Revenue Trend</CardTitle>
         </CardHeader>
-        <CardContent><BarChart /></CardContent>
-      </Card>
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base" style={{ color: colors.deep }}>Order Distribution by Category</CardTitle>
-          </CardHeader>
-          <CardContent><DonutChart /></CardContent>
-        </Card>
-        <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base" style={{ color: colors.deep }}>Customer Growth</CardTitle>
-              <div className="flex items-center gap-4 text-xs">
-                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-full" style={{ backgroundColor: colors.maroon }} />Returning</span>
-                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-full" style={{ backgroundColor: colors.saffron }} />New</span>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent><AreaChart /></CardContent>
-        </Card>
-      </div>
-
-      {/* Top Performing Metrics */}
-      <Card className="border shadow-md card-enter" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base" style={{ color: colors.deep }}>Top Performing Products</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {topProducts.map((product, i) => (
-            <div key={i} className="flex items-center gap-4">
-              <span className="text-sm font-bold w-6 text-center" style={{ color: colors.templeGold }}>#{i + 1}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-700 truncate">{product.name}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${(product.revenue / product.maxRevenue) * 100}%`, background: `linear-gradient(90deg, ${colors.saffron}, ${colors.templeGold})` }} />
-                  </div>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-sm font-semibold" style={{ color: colors.deep }}>₹{(product.revenue / 1000).toFixed(1)}k</p>
-                <p className="text-xs text-gray-400">{product.sales} sold</p>
-              </div>
-            </div>
-          ))}
+        <CardContent>
+          <RevenueBarChart buckets={analyticsMetrics.buckets} />
         </CardContent>
       </Card>
-    </>
-  );
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-[#E6DAC4] bg-white shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-[#5E121B]">
+              Product Sales in Period
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {analyticsMetrics.topSellingFromOrders.length === 0 ? (
+              <p className="text-xs text-[#7A5C38] py-4 text-center">
+                No product sales recorded in this date window.
+              </p>
+            ) : (
+              analyticsMetrics.topSellingFromOrders.map((p) => (
+                <div
+                  key={p.name}
+                  className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE]/40"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#3D0D14] truncate">{p.name}</p>
+                    <p className="text-[11px] text-[#7A5C38] tabular-nums">{p.units} units sold</p>
+                  </div>
+                  <span className="text-sm font-bold text-[#5E121B] tabular-nums shrink-0">
+                    {formatCurrency(p.revenue)}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-[#E6DAC4] bg-white shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-[#5E121B]">
+              Category Revenue Breakdown
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {analyticsMetrics.categories.length === 0 ? (
+              <p className="text-xs text-[#7A5C38] py-4 text-center">
+                Category performance will display once orders arrive.
+              </p>
+            ) : (
+              analyticsMetrics.categories.map((cat) => {
+                const share =
+                  analyticsMetrics.revenue > 0
+                    ? Math.round((cat.revenue / analyticsMetrics.revenue) * 100)
+                    : 0
+                return (
+                  <div key={cat.category} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#3D0D14]">{cat.category}</span>
+                      <span className="text-[#5E121B] font-semibold tabular-nums">
+                        {formatCurrency(cat.revenue)} ({share}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden">
+                      <div className="h-full rounded-full bg-[#B88A3B]" style={{ width: `${share}%` }} />
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
 
   const renderSettings = () => (
-    <>
+    <div className="space-y-5 max-w-4xl">
       <div>
-        <h2 className="text-2xl font-bold" style={{ color: colors.deep }}>Settings</h2>
-        <p className="text-sm text-gray-500 mt-0.5">Configure your store and account preferences</p>
+        <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Settings</h2>
+        <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
+          Store rules, shipping partner, SMTP email notifications, and admin security
+        </p>
       </div>
 
-      {/* General Settings */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2" style={{ color: colors.deep }}>
-            <Globe className="w-5 h-5" style={{ color: colors.templeGold }} /> General Settings
+      {/* Admin Profile */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#B88A3B]" />
+            <span>Admin Profile</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]">
+            <p className="text-[#7A5C38]">Name</p>
+            <p className="font-semibold text-[#3D0D14] mt-0.5">{session?.name || 'Admin'}</p>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]">
+            <p className="text-[#7A5C38]">Email</p>
+            <p className="font-semibold text-[#3D0D14] mt-0.5 truncate">{session?.email}</p>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]">
+            <p className="text-[#7A5C38]">Role</p>
+            <p className="font-semibold text-[#5E121B] mt-0.5 uppercase">Administrator</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Store & Order Rules */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+            <Globe className="w-4 h-4 text-[#B88A3B]" />
+            <span>Store, Product & Order Settings</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Store Name</label>
-              <Input value={general.storeName} onChange={(e) => setGeneral(g => ({ ...g, storeName: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Store Name</label>
+              <Input
+                value={storeInfo.storeName}
+                onChange={(e) => setStoreInfo((s) => ({ ...s, storeName: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Store Email</label>
-              <Input value={general.storeEmail} onChange={(e) => setGeneral(g => ({ ...g, storeEmail: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                Minimum Order Value (₹)
+              </label>
+              <Input
+                type="number"
+                value={minOrderValue}
+                onChange={(e) => setMinOrderValue(e.target.value)}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Currency</label>
-              <Input value={general.currency} onChange={(e) => setGeneral(g => ({ ...g, currency: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                Low Stock Alert Threshold (units)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                value={lowStockThreshold}
+                onChange={(e) => setLowStockThreshold(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Timezone</label>
-              <Input value={general.timezone} onChange={(e) => setGeneral(g => ({ ...g, timezone: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                Customer Support Email
+              </label>
+              <Input
+                type="email"
+                placeholder="care@shrifragrance.com"
+                value={storeInfo.supportEmail}
+                onChange={(e) => setStoreInfo((s) => ({ ...s, supportEmail: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
           </div>
-          <Button size="sm" onClick={saveGeneral} className="text-xs gap-1 text-white" style={{ backgroundColor: colors.maroon }}>
-            <Save className="w-3.5 h-3.5" /> Save Changes
+          <Button
+            size="sm"
+            onClick={() => void saveStoreConfig()}
+            disabled={savingStoreConfig}
+            className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{savingStoreConfig ? 'Saving...' : 'Save Store Settings'}</span>
           </Button>
         </CardContent>
       </Card>
 
-
-      {/* Delivery Partner — Shiprocket */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center justify-between" style={{ color: colors.deep }}>
-            <span className="flex items-center gap-2">
-              <Truck className="w-5 h-5" style={{ color: colors.templeGold }} /> Delivery Partner — Shiprocket
-            </span>
-            {shiprocketConfigured ? (
-              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 text-[10px]">Connected</Badge>
-            ) : (
-              <Badge variant="outline" className="text-[10px] text-gray-500">Not connected</Badge>
-            )}
+      {/* Shiprocket Integration */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+            <Truck className="w-4 h-4 text-[#B88A3B]" />
+            <span>Shipping Partner — Shiprocket</span>
           </CardTitle>
+          {shiprocketConfigured ? (
+            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Connected</Badge>
+          ) : (
+            <Badge variant="outline" className="text-xs text-[#7A5C38] border-[#E6DAC4]">Not connected</Badge>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-xs text-gray-500 leading-relaxed">
-            Enter your Shiprocket account credentials (from{" "}
-            <a href="https://app.shiprocket.in/settings/account-details/integration" target="_blank" rel="noopener noreferrer"
-              className="underline" style={{ color: colors.saffron }}>Settings → Integrations → API</a>
-            ). Every new order is then pushed to Shiprocket automatically and customers can track it.
-          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Shiprocket Email</label>
-              <Input type="email" placeholder="you@example.com" value={shiprocket.email}
-                onChange={(e) => setShiprocket(s => ({ ...s, email: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Shiprocket Email</label>
+              <Input
+                type="email"
+                value={shiprocket.email}
+                onChange={(e) => setShiprocket((s) => ({ ...s, email: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">
-                Password {shiprocketConfigured && <span className="text-gray-400">(leave blank to keep current)</span>}
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                Password {shiprocketConfigured && '(blank keeps stored)'}
               </label>
-              <Input type="password" placeholder={shiprocketConfigured ? "••••••••" : "Shiprocket password"}
-                value={shiprocket.password} autoComplete="new-password"
-                onChange={(e) => setShiprocket(s => ({ ...s, password: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <Input
+                type="password"
+                autoComplete="new-password"
+                placeholder={shiprocketConfigured ? '••••••••' : 'Shiprocket API password'}
+                value={shiprocket.password}
+                onChange={(e) => setShiprocket((s) => ({ ...s, password: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Pickup Pincode</label>
-              <Input placeholder="600001" inputMode="numeric" value={shiprocket.pickupPincode}
-                onChange={(e) => setShiprocket(s => ({ ...s, pickupPincode: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Pickup Pincode</label>
+              <Input
+                inputMode="numeric"
+                value={shiprocket.pickupPincode}
+                onChange={(e) =>
+                  setShiprocket((s) => ({ ...s, pickupPincode: e.target.value.replace(/\D/g, '').slice(0, 6) }))
+                }
+                placeholder="600001"
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Pickup Location Name</label>
-              <Input placeholder="Primary" value={shiprocket.pickupLocation}
-                onChange={(e) => setShiprocket(s => ({ ...s, pickupLocation: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Pickup Location</label>
+              <Input
+                placeholder="Primary"
+                value={shiprocket.pickupLocation}
+                onChange={(e) => setShiprocket((s) => ({ ...s, pickupLocation: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
           </div>
-
           {shiprocketMsg && (
-            <p className={`text-xs ${shiprocketMsg.ok ? "text-emerald-600" : "text-red-500"}`}>
+            <p className={`text-xs ${shiprocketMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>
               {shiprocketMsg.text}
             </p>
           )}
-
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={shiprocketBusy} onClick={() => void saveShiprocket()}
-              className="text-xs gap-1 text-white" style={{ backgroundColor: colors.maroon }}>
-              <Save className="w-3.5 h-3.5" /> {shiprocketBusy ? "Saving…" : "Save & Connect"}
+            <Button
+              size="sm"
+              disabled={shiprocketBusy}
+              onClick={() => void saveShiprocket()}
+              className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{shiprocketBusy ? 'Saving...' : 'Save Shiprocket'}</span>
             </Button>
             {shiprocketConfigured && (
-              <Button size="sm" variant="outline" disabled={shiprocketBusy} onClick={() => void disconnectShiprocket()}
-                className="text-xs gap-1 text-red-600 border-red-200 hover:bg-red-50">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={shiprocketBusy}
+                onClick={() => void disconnectShiprocket()}
+                className="text-xs text-red-600 border-red-200 hover:bg-red-50 h-9"
+              >
                 Disconnect
               </Button>
             )}
@@ -1436,427 +2242,442 @@ export default function AdminDashboard() {
         </CardContent>
       </Card>
 
-
-      {/* Email / Notifications */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center justify-between" style={{ color: colors.deep }}>
-            <span className="flex items-center gap-2">
-              <Mail className="w-5 h-5" style={{ color: colors.templeGold }} /> Email &amp; Notifications
-            </span>
-            {emailConfigured ? (
-              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 text-[10px]">Active</Badge>
-            ) : (
-              <Badge variant="outline" className="text-[10px] text-gray-500">Not configured</Badge>
-            )}
+      {/* Email Notifications */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+            <Mail className="w-4 h-4 text-[#B88A3B]" />
+            <span>Email & Order Notifications (SMTP)</span>
           </CardTitle>
+          {emailConfigured ? (
+            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Active</Badge>
+          ) : (
+            <Badge variant="outline" className="text-xs text-[#7A5C38] border-[#E6DAC4]">Not configured</Badge>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-xs text-gray-500 leading-relaxed">
-            Customers get an order confirmation and a shipping/tracking email; you get a new-order
-            alert. Uses your own SMTP account (Brevo, SendGrid, Gmail app-password, or your mail
-            server). Works with the Windows-server deployment.
-          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">SMTP Host</label>
-              <Input placeholder="smtp-relay.brevo.com" value={emailCfg.smtpHost}
-                onChange={(e) => setEmailCfg(c => ({ ...c, smtpHost: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Port</label>
-                <Input placeholder="587" inputMode="numeric" value={emailCfg.smtpPort}
-                  onChange={(e) => setEmailCfg(c => ({ ...c, smtpPort: e.target.value.replace(/\D/g, "").slice(0, 5) }))}
-                  className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Security</label>
-                <button type="button"
-                  onClick={() => setEmailCfg(c => ({ ...c, smtpSecure: !c.smtpSecure }))}
-                  className="w-full h-9 px-3 rounded-md border text-xs font-medium flex items-center justify-between"
-                  style={{ borderColor: `${colors.templeGold}30` }}>
-                  <span>{emailCfg.smtpSecure ? "SSL/TLS (465)" : "STARTTLS (587)"}</span>
-                  <span className={`w-8 h-4 rounded-full relative transition-colors ${emailCfg.smtpSecure ? "bg-emerald-500" : "bg-gray-300"}`}>
-                    <span className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${emailCfg.smtpSecure ? "left-4" : "left-0.5"}`} />
-                  </span>
-                </button>
-              </div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">SMTP Host</label>
+              <Input
+                placeholder="smtp.gmail.com"
+                value={emailCfg.smtpHost}
+                onChange={(e) => setEmailCfg((c) => ({ ...c, smtpHost: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">SMTP Username</label>
-              <Input placeholder="user@example.com" value={emailCfg.username}
-                onChange={(e) => setEmailCfg(c => ({ ...c, username: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">SMTP Port</label>
+              <Input
+                inputMode="numeric"
+                value={emailCfg.smtpPort}
+                onChange={(e) =>
+                  setEmailCfg((c) => ({ ...c, smtpPort: e.target.value.replace(/\D/g, '').slice(0, 5) }))
+                }
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">
-                SMTP Password {emailConfigured && <span className="text-gray-400">(blank keeps current)</span>}
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">SMTP Username</label>
+              <Input
+                value={emailCfg.username}
+                onChange={(e) => setEmailCfg((c) => ({ ...c, username: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                SMTP Password {emailConfigured && '(blank keeps stored)'}
               </label>
-              <Input type="password" placeholder={emailConfigured ? "••••••••" : "SMTP password"}
-                value={emailCfg.password} autoComplete="new-password"
-                onChange={(e) => setEmailCfg(c => ({ ...c, password: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <Input
+                type="password"
+                autoComplete="new-password"
+                placeholder={emailConfigured ? '••••••••' : 'App password'}
+                value={emailCfg.password}
+                onChange={(e) => setEmailCfg((c) => ({ ...c, password: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">From Address</label>
-              <Input placeholder="Shri Fragrance <orders@shrifragrance.com>" value={emailCfg.fromAddress}
-                onChange={(e) => setEmailCfg(c => ({ ...c, fromAddress: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">From Address</label>
+              <Input
+                placeholder="Shri Fragrance <orders@shrifragrance.com>"
+                value={emailCfg.fromAddress}
+                onChange={(e) => setEmailCfg((c) => ({ ...c, fromAddress: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Owner Notification Email</label>
-              <Input type="email" placeholder="you@example.com" value={emailCfg.ownerEmail}
-                onChange={(e) => setEmailCfg(c => ({ ...c, ownerEmail: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Site URL (used in email links)</label>
-              <Input placeholder="https://shrifragrance.com" value={emailCfg.siteUrl}
-                onChange={(e) => setEmailCfg(c => ({ ...c, siteUrl: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Owner Alert Email</label>
+              <Input
+                type="email"
+                value={emailCfg.ownerEmail}
+                onChange={(e) => setEmailCfg((c) => ({ ...c, ownerEmail: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
           </div>
-
           {emailMsg && (
-            <p className={`text-xs ${emailMsg.ok ? "text-emerald-600" : "text-red-500"}`}>
-              {emailMsg.text}
-            </p>
+            <p className={`text-xs ${emailMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{emailMsg.text}</p>
           )}
-
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={emailBusy} onClick={() => void saveEmail()}
-              className="text-xs gap-1 text-white" style={{ backgroundColor: colors.maroon }}>
-              <Save className="w-3.5 h-3.5" /> {emailBusy ? "Saving…" : "Save & Activate"}
+            <Button
+              size="sm"
+              disabled={emailBusy}
+              onClick={() => void saveEmail()}
+              className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Save Email Settings</span>
             </Button>
-            <Button size="sm" variant="outline" disabled={emailBusy} onClick={() => void sendTestEmail()}
-              className="text-xs gap-1" style={{ borderColor: `${colors.templeGold}50`, color: colors.deep }}>
-              <Mail className="w-3.5 h-3.5" /> Send Test Email
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={emailBusy}
+              onClick={() => void sendTestEmail()}
+              className="text-xs gap-1.5 border-[#E6DAC4] text-[#5E121B] h-9"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Send Test Email</span>
             </Button>
             {emailConfigured && (
-              <Button size="sm" variant="outline" disabled={emailBusy} onClick={() => void clearEmail()}
-                className="text-xs gap-1 text-red-600 border-red-200 hover:bg-red-50">
-                Turn Off
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={emailBusy}
+                onClick={() => void clearEmail()}
+                className="text-xs text-red-600 border-red-200 hover:bg-red-50 h-9"
+              >
+                Disable
               </Button>
             )}
           </div>
         </CardContent>
       </Card>
 
-      {/* Appearance Settings */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2" style={{ color: colors.deep }}>
-            <Palette className="w-5 h-5" style={{ color: colors.templeGold }} /> Appearance
+      {/* Admin Password Change */}
+      <Card className="border-[#E6DAC4] bg-white shadow-xs">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+            <Lock className="w-4 h-4 text-[#B88A3B]" />
+            <span>Password Management</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between p-3 rounded-lg border" style={{ borderColor: `${colors.templeGold}15` }}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <p className="text-sm font-medium">Theme Color</p>
-              <p className="text-xs text-gray-500">Primary brand color for your store</p>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Current Password</label>
+              <Input
+                type="password"
+                value={pwd.currentPassword}
+                onChange={(e) => setPwd((p) => ({ ...p, currentPassword: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
-            <div className="flex items-center gap-2">
-              {(["maroon", "templeGold", "saffron"] as const).map(key => (
-                <button key={key} onClick={() => pickTheme(key)} aria-label={`Set theme to ${key}`}
-                  className={`w-7 h-7 rounded-full border-2 shadow transition-all ${themeColor === key ? "ring-2 ring-offset-2 scale-110" : "border-white"}`}
-                  style={{ backgroundColor: colors[key], ...(themeColor === key ? { boxShadow: `0 0 0 2px ${colors[key]}` } : {}) }}
-                />
-              ))}
+            <div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">New Password</label>
+              <Input
+                type="password"
+                value={pwd.newPassword}
+                onChange={(e) => setPwd((p) => ({ ...p, newPassword: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Confirm Password</label>
+              <Input
+                type="password"
+                value={pwd.confirmPassword}
+                onChange={(e) => setPwd((p) => ({ ...p, confirmPassword: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
             </div>
           </div>
-          <div className="flex items-center justify-between p-3 rounded-lg border" style={{ borderColor: `${colors.templeGold}15` }}>
-            <div>
-              <p className="text-sm font-medium">Dark Mode</p>
-              <p className="text-xs text-gray-500">Enable dark mode for admin panel</p>
-            </div>
-            <button onClick={toggleDark} aria-label="Toggle dark mode"
-              className={`relative w-11 h-6 rounded-full transition-colors ${darkMode ? "" : "bg-gray-300"}`}
-              style={darkMode ? { backgroundColor: colors.templeGold } : undefined}>
-              <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${darkMode ? "translate-x-[22px] left-0" : "left-1"}`} />
-            </button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Notification Settings */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2" style={{ color: colors.deep }}>
-            <BellRing className="w-5 h-5" style={{ color: colors.templeGold }} /> Notifications
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {notifs.map((setting, i) => (
-            <div key={i} className="flex items-center justify-between p-3 rounded-lg border" style={{ borderColor: `${colors.templeGold}15` }}>
-              <div>
-                <p className="text-sm font-medium">{setting.label}</p>
-                <p className="text-xs text-gray-500">{setting.desc}</p>
-              </div>
-              <button onClick={() => toggleNotif(i)} aria-label={`Toggle ${setting.label}`}
-                className={`relative w-11 h-6 rounded-full transition-colors ${setting.enabled ? "" : "bg-gray-300"}`}
-                style={setting.enabled ? { backgroundColor: colors.templeGold } : undefined}>
-                <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${setting.enabled ? "translate-x-[22px] left-0" : "left-1"}`} />
-              </button>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      {/* Security */}
-      <Card className="border shadow-md" style={{ borderColor: `${colors.templeGold}20` }}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2" style={{ color: colors.deep }}>
-            <Shield className="w-5 h-5" style={{ color: colors.templeGold }} /> Security
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Current Password</label>
-              <Input type="password" placeholder="Enter current password" value={pwd.current}
-                onChange={(e) => setPwd(p => ({ ...p, current: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">New Password</label>
-              <Input type="password" placeholder="Enter new password" value={pwd.next}
-                onChange={(e) => setPwd(p => ({ ...p, next: e.target.value }))}
-                className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={updatePassword} className="text-xs gap-1" style={{ borderColor: `${colors.templeGold}30`, color: colors.maroon }}>
-            <Lock className="w-3.5 h-3.5" /> Update Password
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pwdBusy}
+            onClick={() => void updateAdminPassword()}
+            className="text-xs gap-1.5 border-[#E6DAC4] text-[#5E121B] hover:bg-[#FAF6EE] h-9"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>{pwdBusy ? 'Updating...' : 'Update Password'}</span>
           </Button>
         </CardContent>
       </Card>
-    </>
-  );
+    </div>
+  )
 
-  // ── SECTION ROUTER ──────────────────────────────────
-  const renderContent = () => {
-    switch (activeNav) {
-      case "dashboard": return renderDashboard();
-      case "products": return renderProducts();
-      case "orders": return renderOrders();
-      case "customers": return renderCustomers();
-      case "analytics": return renderAnalytics();
-      case "settings": return renderSettings();
-      default: return renderDashboard();
-    }
-  };
-
-  // ── PAGE TITLES ─────────────────────────────────────
-  const pageTitles: Record<string, { title: string; subtitle: string }> = {
-    dashboard: { title: "Dashboard", subtitle: "Welcome back, Shri Admin. Here's your overview." },
-    products: { title: "Products", subtitle: "Manage your product inventory and catalog" },
-    orders: { title: "Orders", subtitle: "Track and manage customer orders" },
-    customers: { title: "Customers", subtitle: "Manage your customer base and relationships" },
-    analytics: { title: "Analytics", subtitle: "Detailed insights and performance metrics" },
-    settings: { title: "Settings", subtitle: "Configure your store and account preferences" },
-  };
-
-  // Gate the admin panel — show a loader until auth is verified.
   if (!authChecked || !session || session.role !== 'admin') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-temple-cream">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF6EE]">
         <div className="text-center">
-          <div className="w-10 h-10 rounded-full border-4 border-temple-saffron border-t-transparent animate-spin mx-auto mb-4" />
-          <p className="text-sm text-temple-deep/60">Checking access...</p>
+          <div className="w-10 h-10 rounded-full border-4 border-[#5E121B] border-t-transparent animate-spin mx-auto mb-4" />
+          <p className="text-sm text-[#5E121B]/75">Verifying admin session...</p>
         </div>
       </div>
-    );
+    )
   }
 
-  return (
-    <div className="flex min-h-screen" style={{ backgroundColor: colors.warmCream }}>
-      {/* ── CSS keyframe animations ──────────────────── */}
-      <style>{`
-        @keyframes slideInLeft {
-          from { transform: translateX(-100%); }
-          to { transform: translateX(0); }
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes pulseGold {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.3); }
-          50% { box-shadow: 0 0 18px 6px rgba(212,175,55,0.15); }
-        }
-        @keyframes goldBorderFlow {
-          0% { background-position: 0% 50%; }
-          100% { background-position: 200% 50%; }
-        }
-        @keyframes diyaFlicker {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          25% { transform: scale(1.08); opacity: 0.92; }
-          50% { transform: scale(0.95); opacity: 1; }
-          75% { transform: scale(1.04); opacity: 0.96; }
-        }
-        .sidebar-enter { animation: slideInLeft 0.3s ease-out; }
-        .card-enter { animation: fadeIn 0.5s ease-out both; }
-        .card-enter-1 { animation-delay: 0.05s; }
-        .card-enter-2 { animation-delay: 0.10s; }
-        .card-enter-3 { animation-delay: 0.15s; }
-        .card-enter-4 { animation-delay: 0.20s; }
-        .gold-glow { animation: pulseGold 3s ease-in-out infinite; }
-        .diya-animate { animation: diyaFlicker 2s ease-in-out infinite; }
-        .temple-header-bg {
-          background: linear-gradient(180deg, #1A0A2E 0%, ${colors.maroon} 60%, #3D1C00 100%);
-        }
-        .stat-gradient-revenue { background: linear-gradient(135deg, ${colors.saffron}12, ${colors.templeGold}08); }
-        .stat-gradient-orders { background: linear-gradient(135deg, ${colors.maroon}10, ${colors.saffron}06); }
-        .stat-gradient-customers { background: linear-gradient(135deg, ${colors.templeGold}10, ${colors.maroon}06); }
-        .stat-gradient-conversion { background: linear-gradient(135deg, ${colors.deep}08, ${colors.maroon}06); }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: ${colors.templeGold}60; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: ${colors.templeGold}; }
-      `}</style>
-
-      {/* ── Sidebar ──────────────────────────────────── */}
-      <aside className={`${sidebarOpen ? "w-64" : "w-0 overflow-hidden"} shrink-0 temple-header-bg text-white flex flex-col transition-all duration-300 relative z-30 sidebar-enter`}>
-        {/* Temple ornamental top */}
-        <div className="px-5 pt-5 pb-3" style={{ borderBottom: `1px solid ${colors.templeGold}30` }}>
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-lg flex items-center justify-center gold-glow" style={{ backgroundColor: colors.templeGold, color: colors.deep }}>
-              <Landmark className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="font-bold text-lg leading-tight" style={{ color: colors.templeGold }}>Shri Fragrance</h1>
-              <p className="text-[10px] opacity-50 flex items-center gap-1">
-                <span className="diya-animate inline-block">🔥</span> Admin Dashboard
-              </p>
-            </div>
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-[#4B0F1A] text-[#FAF6EE]">
+      {/* Official Brand Logo */}
+      <div className="px-4 py-4 border-b border-[#D4A853]/25 flex items-center justify-between gap-2 bg-[#3A0A14]">
+        <Link href="/" className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#D4A853]/50 p-1 flex items-center justify-center shrink-0">
+            <Image
+              src={BRAND_LOGO_URL}
+              alt="Shri Fragrance"
+              width={40}
+              height={32}
+              className="w-full h-full object-contain"
+            />
           </div>
-          {/* Decorative gold line */}
-          <div className="mt-3 h-px w-full" style={{ background: `linear-gradient(90deg, transparent, ${colors.templeGold}60, #FFD70040, ${colors.templeGold}60, transparent)` }} />
-        </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold tracking-[0.05em] text-[#FAF6EE] truncate">
+              SHRI FRAGRANCE
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E5C16C]">
+              Admin Suite
+            </p>
+          </div>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-label="Close menu"
+          className="lg:hidden p-1.5 rounded-lg border border-[#D4A853]/40 bg-[#4B0F1A] text-[#FAF6EE]"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
 
-        {/* Kolam dots background */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" style={{ backgroundImage: 'radial-gradient(circle, rgba(212,175,55,0.05) 1px, transparent 1px)', backgroundSize: '20px 20px' }}>
-          {navItems.map((item, idx) => {
-            const isActive = activeNav === item.key;
-            return (
-              <button key={item.key} onClick={() => setActiveNav(item.key)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 card-enter ${isActive ? "text-white shadow-lg" : "text-white/60 hover:text-white hover:bg-white/8"}`}
-                style={{
-                  ...(isActive ? { background: `linear-gradient(135deg, ${colors.saffron}, ${colors.maroon})`, animationDelay: `${idx * 0.05}s` } : {}),
-                  animationDelay: `${idx * 0.05}s`
-                }}>
-                <item.icon className="w-5 h-5 shrink-0" />
-                <span>{item.label}</span>
-                {isActive && <div className="ml-auto w-2 h-2 rounded-full diya-animate" style={{ backgroundColor: '#FFD700' }} />}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Back to Home link */}
-        <div className="px-3 py-2" style={{ borderTop: `1px solid ${colors.templeGold}25` }}>
-          {bottomNavItems.map((item) => (
-            <a key={item.href} href={item.href}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 text-white/60 hover:text-white hover:bg-white/8">
-              <item.icon className="w-5 h-5 shrink-0" />
+      {/* Navigation */}
+      <nav aria-label="Admin Navigation" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        {NAV_ITEMS.map((item) => {
+          const active = activeNav === item.key
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => {
+                setActiveNav(item.key)
+                setMobileSidebarOpen(false)
+              }}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#FAF6EE] text-[#4B0F1A] shadow-xs font-semibold border border-[#D4A853]/60'
+                  : 'text-[#FAF6EE]/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <item.icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#5E121B]' : 'text-[#E5C16C]'}`} />
               <span>{item.label}</span>
-              <ArrowLeft className="w-3.5 h-3.5 ml-auto opacity-50" />
-            </a>
-          ))}
-        </div>
+            </button>
+          )
+        })}
+      </nav>
 
-        {/* Sidebar footer */}
-        <div className="px-4 py-4" style={{ borderTop: `1px solid ${colors.templeGold}25` }}>
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold gold-glow" style={{ backgroundColor: colors.templeGold, color: colors.deep }}>SA</div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium truncate">Shri Admin</p>
-              <p className="text-[10px] opacity-40 truncate">{session?.email}</p>
-            </div>
-          </div>
-        </div>
+      {/* Storefront & Sign Out */}
+      <div className="px-3 py-3 border-t border-[#D4A853]/25 bg-[#3A0A14] space-y-1.5">
+        <Link
+          href="/"
+          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#FAF6EE] bg-white/10 border border-[#D4A853]/35 hover:bg-white/15 transition-colors"
+        >
+          <Home className="w-4 h-4 text-[#E5C16C] shrink-0" />
+          <span>View Storefront</span>
+          <ArrowLeft className="w-3.5 h-3.5 ml-auto text-[#E5C16C]" />
+        </Link>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#FAF6EE]/90 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+        >
+          <LogOut className="w-4 h-4 text-[#E5C16C] shrink-0" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex min-h-screen bg-[#FAF6EE] text-[#2D1410]">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden lg:flex flex-col shrink-0 border-r border-[#3A0A14] transition-all duration-200 overflow-hidden ${
+          desktopSidebarOpen ? 'w-64' : 'w-0 border-r-0'
+        }`}
+      >
+        <div className="w-64 h-full sticky top-0 max-h-screen">{sidebarContent}</div>
       </aside>
 
-      {/* ── Main Content ─────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* ── Top Bar with temple gold border ────────── */}
-        <header className="sticky top-0 z-20 flex items-center gap-3 px-4 md:px-6 py-3 border-b"
-          style={{ backgroundColor: "#fff", borderColor: `${colors.templeGold}25` }}>
-          {/* Temple gold accent line */}
-          <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${colors.templeGold}, ${colors.saffron}, ${colors.templeGold}, transparent)` }} />
+      {/* Mobile Collapsible Drawer */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="w-72 max-w-[85vw] h-full border-r border-[#3A0A14] shadow-xl">
+            {sidebarContent}
+          </div>
+          <div
+            className="flex-1 bg-black/40 backdrop-blur-[1px]"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        </div>
+      )}
 
-          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="shrink-0 hover:bg-gray-100">
-            {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar (Warm Champagne Header) */}
+        <header className="sticky top-0 z-30 bg-[#F4EBDC]/95 backdrop-blur-md border-b border-[#D9C7A8] px-3 sm:px-6 py-3 flex items-center gap-2.5 sm:gap-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                setMobileSidebarOpen(true)
+              } else {
+                setDesktopSidebarOpen((v) => !v)
+              }
+            }}
+            aria-label="Toggle sidebar menu"
+            className="h-9 px-2.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5 shrink-0"
+          >
+            <Menu className="w-4 h-4" />
+            <span className="hidden sm:inline text-xs font-semibold">Menu</span>
           </Button>
 
-          {/* Back to Home button */}
-          <a href="/"
-            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 hover:shadow-md"
-            style={{ backgroundColor: `${colors.maroon}10`, color: colors.maroon, border: `1px solid ${colors.maroon}20` }}>
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <Home className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Back to Home</span>
-          </a>
+          {/* Breadcrumb */}
+          <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-1.5 text-xs shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveNav('dashboard')}
+              className="font-medium text-[#7A5C38] hover:text-[#5E121B] cursor-pointer"
+            >
+              Admin
+            </button>
+            <ChevronRight className="w-3.5 h-3.5 text-[#B88A3B]" />
+            <span className="font-semibold text-[#5E121B]">{SECTION_META[activeNav].title}</span>
+          </nav>
 
+          {/* Global Search */}
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <Input placeholder="Search products, orders, customers..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9E6822]" />
+            <Input
+              value={globalSearch}
+              onChange={(e) => setGlobalSearch(e.target.value)}
+              placeholder={`Search ${activeNav === 'dashboard' ? 'products, orders, customers' : activeNav}...`}
+              aria-label="Search admin dashboard"
+              className="pl-9 pr-8 h-9 text-xs sm:text-sm bg-white border-[#E6DAC4] focus:border-[#5E121B]"
+            />
+            {globalSearch && (
+              <button
+                type="button"
+                onClick={() => setGlobalSearch('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A5C38] hover:text-[#5E121B]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 ml-auto shrink-0">
+            {/* Notifications */}
             <Dialog>
               <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative hover:bg-gray-100">
-                  <Bell className="w-5 h-5" />
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center text-white diya-animate"
-                    style={{ backgroundColor: colors.saffron }}>3</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Notifications"
+                  className="relative h-9 px-2.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5"
+                >
+                  <Bell className="w-4 h-4" />
+                  <span className="hidden md:inline text-xs font-semibold">Alerts</span>
+                  {liveNotifications.length > 0 && (
+                    <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      {liveNotifications.length}
+                    </span>
+                  )}
                 </Button>
               </DialogTrigger>
-              <DialogContent>
-                <DialogTitle className="font-semibold text-base" style={{ color: colors.deep }}>Notifications</DialogTitle>
-                <DialogDescription className="sr-only">Recent admin notifications and alerts.</DialogDescription>
-                <div className="space-y-3">
-                  <h3 className="sr-only">Recent activity</h3>
-                  {[
-                    { title: "New order #ORD-7893 received", time: "2 min ago", type: "order" },
-                    { title: "Low stock alert: Sandalwood Oil", time: "15 min ago", type: "alert" },
-                    { title: "Customer review: 5 stars on Chandan Incense", time: "1 hr ago", type: "review" },
-                  ].map((n, i) => (
-                    <div key={i} className="flex gap-3 p-2 rounded-lg hover:bg-gray-50 transition-colors">
-                      <div className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: n.type === "alert" ? colors.saffron : colors.templeGold }} />
-                      <div><p className="text-sm">{n.title}</p><p className="text-xs text-gray-400">{n.time}</p></div>
-                    </div>
-                  ))}
+              <DialogContent className="bg-white border-[#E6DAC4]">
+                <DialogTitle className="text-base font-bold text-[#5E121B]">
+                  Live Store Alerts
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#7A5C38]">
+                  Generated directly from current pending orders and low-stock products.
+                </DialogDescription>
+                <div className="space-y-2.5 mt-2 max-h-80 overflow-y-auto">
+                  {liveNotifications.length === 0 ? (
+                    <p className="text-xs text-[#7A5C38] py-4 text-center">
+                      No urgent alerts — all orders processed and stock healthy.
+                    </p>
+                  ) : (
+                    liveNotifications.map((n, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActiveNav(n.target)}
+                        className="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#FAF6EE] cursor-pointer"
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                            n.tone === 'stock' ? 'bg-amber-600' : 'bg-[#5E121B]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#3D0D14]">{n.title}</p>
+                          <p className="text-[11px] text-[#7A5C38]">{n.detail}</p>
+                        </div>
+                      </button>
+                    ))
+                  )}
                 </div>
               </DialogContent>
             </Dialog>
 
+            {/* Profile Menu */}
             <div className="relative">
-              <button onClick={() => setProfileOpen(!profileOpen)} className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 hover:bg-gray-100 transition-colors">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold gold-glow" style={{ backgroundColor: colors.maroon, color: colors.warmCream }}>
-                  {(session?.name ?? 'SA').slice(0, 2).toUpperCase()}
+              <button
+                type="button"
+                onClick={() => setProfileOpen((v) => !v)}
+                aria-label="Admin profile menu"
+                className="flex items-center gap-2 rounded-full border border-[#E6DAC4] bg-white pl-1 pr-2.5 py-1 hover:border-[#B88A3B] transition-colors cursor-pointer"
+              >
+                <div className="w-7 h-7 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center text-xs font-bold">
+                  {deriveInitials(session.name || 'Admin')}
                 </div>
-                <ChevronDown className="w-3.5 h-3.5 text-gray-500" />
+                <span className="hidden sm:inline text-xs font-semibold text-[#5E121B]">Admin</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#7A5C38]" />
               </button>
               {profileOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setProfileOpen(false)} />
-                  <div className="absolute right-0 top-11 w-56 bg-white rounded-lg shadow-xl border py-2 z-50" style={{ borderColor: `${colors.templeGold}25` }}>
-                    <div className="px-4 pb-2 border-b" style={{ borderColor: `${colors.templeGold}15` }}>
-                      <p className="text-sm font-semibold" style={{ color: colors.deep }}>{session?.name}</p>
-                      <p className="text-[11px] text-gray-500 truncate">{session?.email}</p>
+                  <div className="absolute right-0 top-11 w-56 bg-white rounded-xl shadow-lg border border-[#E6DAC4] py-2 z-50">
+                    <div className="px-4 pb-2 border-b border-[#E6DAC4]">
+                      <p className="text-sm font-semibold text-[#5E121B] truncate">{session.name}</p>
+                      <p className="text-[11px] text-[#7A5C38] truncate">{session.email}</p>
                     </div>
-                    {["Settings", "Logout"].map((item) => (
-                      <button key={item} className="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 transition-colors"
-                        style={item === "Logout" ? { color: colors.maroon, fontWeight: 600 } : undefined}
-                        onClick={() => {
-                          setProfileOpen(false);
-                          if (item === "Settings") setActiveNav("settings");
-                          else if (item === "Logout") handleLogout();
-                        }}>{item}</button>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        setActiveNav('settings')
+                      }}
+                      className="w-full text-left px-4 py-2 text-xs font-medium text-[#3D0D14] hover:bg-[#FAF6EE] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-[#B88A3B]" />
+                      <span>Store Settings</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        handleLogout()
+                      }}
+                      className="w-full text-left px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </button>
                   </div>
                 </>
               )}
@@ -1864,157 +2685,412 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        {/* ── Page Content ──────────────────────────── */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6" style={{ backgroundImage: 'radial-gradient(circle, rgba(212,175,55,0.02) 1px, transparent 1px)', backgroundSize: '30px 30px' }}>
-          {renderContent()}
+        {/* Main Workspace */}
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+          {dataError && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>{dataError}</span>
+            </div>
+          )}
+
+          {/* Global search quick jump when searching from Overview */}
+          {activeNav === 'dashboard' && searchLower && (
+            <Card className="border-[#B88A3B]/50 bg-white">
+              <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-[#3D0D14]">
+                  Search matches for <strong>&ldquo;{globalSearch.trim()}&rdquo;</strong>:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveNav('products')}
+                    className="h-7 text-xs border-[#E6DAC4] text-[#5E121B]"
+                  >
+                    {filteredProducts.length} Products
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveNav('orders')}
+                    className="h-7 text-xs border-[#E6DAC4] text-[#5E121B]"
+                  >
+                    {filteredOrders.length} Orders
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveNav('customers')}
+                    className="h-7 text-xs border-[#E6DAC4] text-[#5E121B]"
+                  >
+                    {filteredCustomers.length} Customers
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {activeNav === 'dashboard' && renderDashboard()}
+          {activeNav === 'products' && renderProducts()}
+          {activeNav === 'orders' && renderOrders()}
+          {activeNav === 'customers' && renderCustomers()}
+          {activeNav === 'analytics' && renderAnalytics()}
+          {activeNav === 'settings' && renderSettings()}
         </main>
+
+        <footer className="bg-[#2E0810] text-[#F3EAD8]/85 border-t border-[#D4A853]/25 px-4 sm:px-6 py-3.5">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <p>© 2026 Shri Fragrance. All rights reserved.</p>
+            <p className="text-[#E5C16C]/85">Store Management Suite · Private Admin Access</p>
+          </div>
+        </footer>
       </div>
 
-      {/* ── Mobile sidebar overlay ──────────────────── */}
-      {sidebarOpen && <div className="fixed inset-0 bg-black/30 z-20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+      {/* ====== DIALOGS ====== */}
 
-      {/* ── Product Add/Edit Dialog ─────────────────── */}
+      {/* Add / Edit Product Dialog */}
       <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogTitle className="text-base font-bold" style={{ color: colors.deep }}>
+        <DialogContent className="bg-white border-[#E6DAC4] max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogTitle className="text-base font-bold text-[#5E121B]">
             {editingProduct ? 'Edit Product' : 'Add Product'}
           </DialogTitle>
-          <DialogDescription className="text-xs text-gray-500">
-            {editingProduct ? 'Update product details and save.' : 'Add a new product to your catalog.'}
+          <DialogDescription className="text-xs text-[#7A5C38]">
+            Changes save directly to MongoDB and update the live storefront.
           </DialogDescription>
 
-          <div className="space-y-3 mt-3">
+          <div className="space-y-3 mt-2">
+            <div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Product Name *</label>
+              <Input
+                value={productDraft.name}
+                onChange={(e) => setProductDraft((d) => ({ ...d, name: e.target.value }))}
+                className="h-9 text-sm border-[#E6DAC4]"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Name *</label>
-                <Input value={productDraft.name} onChange={(e) => setProductDraft(d => ({ ...d, name: e.target.value }))}
-                  className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Category</label>
+                <select
+                  value={productDraft.category}
+                  onChange={(e) => setProductDraft((d) => ({ ...d, category: e.target.value }))}
+                  className="w-full h-9 px-3 rounded-md border border-[#E6DAC4] bg-white text-sm text-[#3D0D14]"
+                >
+                  {MAIN_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                  {!MAIN_CATEGORIES.includes(productDraft.category as (typeof MAIN_CATEGORIES)[number]) &&
+                    productDraft.category && (
+                      <option value={productDraft.category}>{productDraft.category}</option>
+                    )}
+                </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Category</label>
-                <Input value={productDraft.category} onChange={(e) => setProductDraft(d => ({ ...d, category: e.target.value }))}
-                  placeholder="Floral, Herbal, Premium..." className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Subcategory</label>
+                <Input
+                  placeholder="Floral, Sandal, Javathu..."
+                  value={productDraft.subcategory}
+                  onChange={(e) => setProductDraft((d) => ({ ...d, subcategory: e.target.value }))}
+                  className="h-9 text-sm border-[#E6DAC4]"
+                />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Price</label>
-                <Input value={productDraft.price} onChange={(e) => setProductDraft(d => ({ ...d, price: e.target.value }))}
-                  placeholder="₹299" className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Price (₹) *</label>
+                <Input
+                  placeholder="₹299"
+                  value={productDraft.price}
+                  onChange={(e) => setProductDraft((d) => ({ ...d, price: e.target.value }))}
+                  className="h-9 text-sm border-[#E6DAC4]"
+                />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Stock</label>
-                <Input type="number" value={productDraft.stock} onChange={(e) => setProductDraft(d => ({ ...d, stock: e.target.value }))}
-                  placeholder="0" className="h-9 text-sm" style={{ borderColor: `${colors.templeGold}30` }} />
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Stock Quantity</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={productDraft.stock}
+                  onChange={(e) => setProductDraft((d) => ({ ...d, stock: e.target.value }))}
+                  className="h-9 text-sm border-[#E6DAC4]"
+                />
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Product Image</label>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Status</label>
+              <select
+                value={productDraft.status}
+                onChange={(e) => setProductDraft((d) => ({ ...d, status: e.target.value }))}
+                className="w-full h-9 px-3 rounded-md border border-[#E6DAC4] bg-white text-sm text-[#3D0D14]"
+              >
+                <option value="Auto">Auto (based on stock quantity)</option>
+                <option value="Active">Active</option>
+                <option value="Low Stock">Low Stock</option>
+                <option value="Out of Stock">Out of Stock</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Description</label>
+              <textarea
+                rows={3}
+                value={productDraft.description}
+                onChange={(e) => setProductDraft((d) => ({ ...d, description: e.target.value }))}
+                className="w-full rounded-md border border-[#E6DAC4] bg-white p-2.5 text-sm text-[#3D0D14] focus:outline-none focus:border-[#5E121B]"
+                placeholder="Product aroma notes and details..."
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Product Image</label>
               <div className="flex items-center gap-3">
                 {productDraft.image ? (
-                  <img src={productDraft.image} alt="" className="w-16 h-16 rounded-lg object-cover border" style={{ borderColor: `${colors.templeGold}30` }} />
+                  <img
+                    src={productDraft.image}
+                    alt="Preview"
+                    className="w-16 h-16 rounded-lg object-contain bg-[#FAF6EE] border border-[#E6DAC4] p-1"
+                  />
                 ) : (
-                  <div className="w-16 h-16 rounded-lg flex items-center justify-center border" style={{ borderColor: `${colors.templeGold}30`, backgroundColor: `${colors.templeGold}10` }}>
-                    <Package className="w-6 h-6" style={{ color: colors.saffron }} />
+                  <div className="w-16 h-16 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] flex items-center justify-center">
+                    <Package className="w-6 h-6 text-[#B88A3B]" />
                   </div>
                 )}
-                <div className="flex flex-col gap-1.5">
-                  <input id="admin-product-image" type="file" accept="image/*" className="hidden"
-                    onChange={(e) => handleImageFile(e.target.files?.[0])} />
-                  <Button variant="outline" size="sm" type="button"
-                    onClick={() => document.getElementById('admin-product-image')?.click()}
-                    className="text-xs gap-1 h-8" style={{ borderColor: `${colors.templeGold}30` }}>
-                    <Upload className="w-3 h-3" /> {productDraft.image ? 'Change' : 'Upload'}
-                  </Button>
-                  {productDraft.image && (
-                    <Button variant="ghost" size="sm" type="button"
-                      onClick={() => setProductDraft(d => ({ ...d, image: '' }))}
-                      className="text-xs gap-1 h-7 text-red-500 hover:bg-red-50">
-                      <Trash2 className="w-3 h-3" /> Remove
+                <div className="space-y-1.5">
+                  <input
+                    id="admin-product-upload"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => document.getElementById('admin-product-upload')?.click()}
+                      className="text-xs gap-1 border-[#E6DAC4] text-[#5E121B] h-8"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Image</span>
                     </Button>
-                  )}
+                    {productDraft.image && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setProductDraft((d) => ({ ...d, image: '' }))}
+                        className="text-xs text-red-600 hover:bg-red-50 h-8"
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
-              <p className="text-[10px] text-gray-400 mt-1">Auto-resized to 400px JPEG, saved to your browser.</p>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 mt-5">
-            <Button variant="outline" onClick={() => setProductDialogOpen(false)} className="text-xs h-9" style={{ borderColor: `${colors.templeGold}30` }}>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setProductDialogOpen(false)}
+              className="text-xs h-9 border-[#E6DAC4]"
+            >
               Cancel
             </Button>
-            <Button onClick={handleSaveProduct} className="text-xs h-9 text-white gap-1" style={{ backgroundColor: colors.maroon }}>
-              <Save className="w-3.5 h-3.5" /> {editingProduct ? 'Save Changes' : 'Add Product'}
+            <Button
+              onClick={() => void handleSaveProduct()}
+              disabled={savingProduct}
+              className="text-xs h-9 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] gap-1.5"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingProduct ? 'Saving...' : editingProduct ? 'Save Changes' : 'Add Product'}</span>
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* ── Order Detail Dialog ─────────────────── */}
-      <Dialog open={!!orderDetail} onOpenChange={(open) => !open && setOrderDetail(null)}>
-        <DialogContent className="max-w-2xl">
+      {/* View Product Details Dialog */}
+      <Dialog open={Boolean(viewingProduct)} onOpenChange={(open) => { if (!open) setViewingProduct(null) }}>
+        <DialogContent className="bg-white border-[#E6DAC4] max-w-lg">
+          {viewingProduct && (
+            <>
+              <DialogTitle className="text-base font-bold text-[#5E121B]">{viewingProduct.name}</DialogTitle>
+              <DialogDescription className="text-xs text-[#7A5C38]">
+                {viewingProduct.category}
+                {viewingProduct.subcategory ? ` · ${viewingProduct.subcategory}` : ''}
+              </DialogDescription>
+              <div className="flex gap-4 mt-2">
+                {viewingProduct.image && (
+                  <img
+                    src={viewingProduct.image}
+                    alt={viewingProduct.name}
+                    className="w-28 h-28 rounded-xl object-contain bg-[#FAF6EE] border border-[#E6DAC4] p-2 shrink-0"
+                  />
+                )}
+                <div className="space-y-1.5 text-xs">
+                  <p className="text-lg font-bold text-[#5E121B] tabular-nums">{viewingProduct.price}</p>
+                  <p className="text-[#3D0D14]">Stock: <strong>{viewingProduct.stock}</strong></p>
+                  <p className="text-[#3D0D14]">Sales: <strong>{viewingProduct.sales}</strong></p>
+                  <p className="flex items-center gap-1 text-[#7A5C38]">
+                    <Star className="w-3.5 h-3.5 fill-[#B88A3B] text-[#B88A3B]" />
+                    <span>{viewingProduct.rating}</span>
+                  </p>
+                  <ProductStatusBadge status={viewingProduct.status} />
+                </div>
+              </div>
+              {viewingProduct.description && (
+                <p className="text-xs text-[#5A3A1E] leading-relaxed mt-2">{viewingProduct.description}</p>
+              )}
+              <div className="flex justify-end gap-2 mt-4">
+                <Link
+                  href={`/products/${viewingProduct.id}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-md border border-[#E6DAC4] text-xs font-semibold text-[#5E121B] hover:bg-[#FAF6EE]"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open on Storefront</span>
+                </Link>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const p = viewingProduct
+                    setViewingProduct(null)
+                    openEditProduct(p)
+                  }}
+                  className="bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs h-9"
+                >
+                  Edit Product
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Product Confirmation Dialog */}
+      <Dialog open={Boolean(deletingProduct)} onOpenChange={(open) => { if (!open) setDeletingProduct(null) }}>
+        <DialogContent className="bg-white border-red-200 max-w-md">
+          <DialogTitle className="text-base font-bold text-red-700 flex items-center gap-2">
+            <Trash2 className="w-4 h-4" />
+            <span>Delete Product</span>
+          </DialogTitle>
+          <DialogDescription className="text-xs text-[#7A5C38]">
+            Are you sure you want to remove <strong>{deletingProduct?.name}</strong> from the store catalog?
+          </DialogDescription>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" onClick={() => setDeletingProduct(null)} className="text-xs h-9 border-[#E6DAC4]">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleConfirmDeleteProduct()}
+              disabled={savingProduct}
+              className="text-xs h-9 bg-red-600 hover:bg-red-700 text-white"
+            >
+              {savingProduct ? 'Deleting...' : 'Confirm Delete'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Order Details Dialog */}
+      <Dialog open={Boolean(orderDetail)} onOpenChange={(open) => { if (!open) setOrderDetail(null) }}>
+        <DialogContent className="bg-white border-[#E6DAC4] max-w-2xl max-h-[90vh] overflow-y-auto">
           {orderDetail && (
             <>
-              <DialogTitle className="text-base font-bold" style={{ color: colors.deep }}>
-                Order {orderDetail.id}
+              <DialogTitle className="text-base font-bold text-[#5E121B]">
+                Order #{orderDetail.id}
               </DialogTitle>
-              <DialogDescription className="text-xs text-gray-500">
-                Placed on {orderDetail.date} · Status: {orderDetail.status}
+              <DialogDescription className="text-xs text-[#7A5C38]">
+                Placed {orderDetail.date} · Payment: {(orderDetail.payment || 'Online').toUpperCase()}
               </DialogDescription>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
-                <div className="p-3 rounded-lg border" style={{ borderColor: `${colors.templeGold}25` }}>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: colors.saffron }}>Customer</p>
-                  <p className="text-sm font-semibold" style={{ color: colors.deep }}>{orderDetail.customer?.name ?? '—'}</p>
-                  <p className="text-xs text-gray-500">{orderDetail.customer?.email}</p>
-                  <p className="text-xs text-gray-500">{orderDetail.customer?.phone}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+                <div className="p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9E6822] mb-1">
+                    Customer
+                  </p>
+                  <p className="text-sm font-semibold text-[#3D0D14]">{orderDetail.customer?.name || '—'}</p>
+                  <p className="text-xs text-[#7A5C38]">{orderDetail.customer?.email || ''}</p>
+                  <p className="text-xs text-[#7A5C38]">{orderDetail.customer?.phone || ''}</p>
                 </div>
-                <div className="p-3 rounded-lg border" style={{ borderColor: `${colors.templeGold}25` }}>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: colors.saffron }}>Shipping</p>
+                <div className="p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9E6822] mb-1">
+                    Shipping Address
+                  </p>
                   {orderDetail.shipment ? (
                     <>
-                      <p className="text-sm" style={{ color: colors.deep }}>{orderDetail.shipment.address}</p>
-                      <p className="text-xs text-gray-500">{orderDetail.shipment.city}, {orderDetail.shipment.state} — {orderDetail.shipment.pincode}</p>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider mt-1" style={{ color: colors.saffron }}>
-                        {orderDetail.shipment.method === 'express' ? 'Express • 1–2 days' : 'Standard • 3–5 days'}
+                      <p className="text-xs text-[#3D0D14]">{orderDetail.shipment.address}</p>
+                      <p className="text-xs text-[#7A5C38]">
+                        {orderDetail.shipment.city}, {orderDetail.shipment.state} — {orderDetail.shipment.pincode}
                       </p>
+                      {orderDetail.shipping?.awbCode && (
+                        <p className="text-[11px] font-medium text-[#5E121B] mt-1">
+                          AWB: {orderDetail.shipping.awbCode} ({orderDetail.shipping.courierName || 'Shiprocket'})
+                        </p>
+                      )}
                     </>
-                  ) : <p className="text-xs text-gray-400">No shipping info</p>}
+                  ) : (
+                    <p className="text-xs text-[#7A5C38]">No shipping address recorded</p>
+                  )}
                 </div>
               </div>
 
-              <div className="mt-4 rounded-lg border" style={{ borderColor: `${colors.templeGold}25` }}>
-                <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider border-b" style={{ color: colors.saffron, borderColor: `${colors.templeGold}25` }}>Items</p>
-                <ul className="divide-y" style={{ borderColor: `${colors.templeGold}15` }}>
-                  {orderDetail.items.map((it, i) => (
-                    <li key={i} className="flex justify-between items-center px-3 py-2 text-sm">
-                      <span style={{ color: colors.deep }}>{it.name} × {it.quantity}</span>
-                      <span className="font-semibold" style={{ color: colors.deep }}>₹{it.price * it.quantity}</span>
+              <div className="mt-3 rounded-xl border border-[#E6DAC4] overflow-hidden">
+                <p className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#9E6822] bg-[#FAF6EE] border-b border-[#E6DAC4]">
+                  Ordered Items
+                </p>
+                <ul className="divide-y divide-[#E6DAC4]">
+                  {orderDetail.items.map((it, idx) => (
+                    <li key={idx} className="px-4 py-2.5 flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#3D0D14]">
+                        {it.name} × {it.quantity}
+                      </span>
+                      <span className="font-semibold text-[#5E121B] tabular-nums">
+                        {formatCurrency((Number(it.price) || 0) * (Number(it.quantity) || 1))}
+                      </span>
                     </li>
                   ))}
                 </ul>
-                <div className="px-3 py-2 flex justify-between text-sm font-bold border-t" style={{ color: colors.deep, borderColor: `${colors.templeGold}25` }}>
-                  <span>Total</span><span>₹{orderDetail.total}</span>
+                <div className="px-4 py-2.5 bg-[#FAF6EE] border-t border-[#E6DAC4] flex justify-between text-sm font-bold text-[#5E121B]">
+                  <span>Total</span>
+                  <span className="tabular-nums">{formatCurrency(orderDetail.total)}</span>
                 </div>
               </div>
 
-              <div className="mt-4 flex justify-between items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-500">Status:</span>
-                  <select value={orderDetail.status} onChange={(e) => {
-                    updateOrderStatus(orderDetail.id, e.target.value);
-                    setOrderDetail({ ...orderDetail, status: e.target.value });
-                  }} className="text-xs px-2 py-1 rounded-md border bg-white cursor-pointer"
-                    style={{ borderColor: `${colors.templeGold}40`, color: colors.deep }}>
-                    {["Processing","Shipped","Delivered","Cancelled"].map(s => <option key={s} value={s}>{s}</option>)}
+                  <span className="text-xs font-medium text-[#7A5C38]">Update Status:</span>
+                  <select
+                    value={orderDetail.status}
+                    disabled={updatingOrderId === orderDetail.id}
+                    onChange={(e) => void handleUpdateOrderStatus(orderDetail.id, e.target.value)}
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-[#3D0D14] font-medium"
+                  >
+                    {['Processing', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <a href={`/invoice/${encodeURIComponent(orderDetail.id)}`} target="_blank" rel="noopener noreferrer"
-                    className="text-xs h-8 inline-flex items-center px-3 rounded-md border font-medium"
-                    style={{ borderColor: `${colors.templeGold}40`, color: colors.deep }}>
-                    Invoice
-                  </a>
-                  <Button onClick={() => setOrderDetail(null)} variant="outline" className="text-xs h-8" style={{ borderColor: `${colors.templeGold}30` }}>
+                  <Link
+                    href={`/invoice/${encodeURIComponent(orderDetail.id)}`}
+                    target="_blank"
+                    className="inline-flex items-center px-3 h-8 rounded-md border border-[#E6DAC4] text-xs font-semibold text-[#5E121B] hover:bg-[#FAF6EE]"
+                  >
+                    View Invoice
+                  </Link>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setOrderDetail(null)}
+                    className="text-xs h-8 border-[#E6DAC4]"
+                  >
                     Close
                   </Button>
                 </div>
@@ -2023,6 +3099,81 @@ export default function AdminDashboard() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Customer Details & Order History Dialog */}
+      <Dialog open={Boolean(selectedCustomer)} onOpenChange={(open) => { if (!open) setSelectedCustomer(null) }}>
+        <DialogContent className="bg-white border-[#E6DAC4] max-w-xl max-h-[90vh] overflow-y-auto">
+          {selectedCustomer && (() => {
+            const custStats = customerOrderMap.get(selectedCustomer.email.toLowerCase())
+            const custOrders = custStats?.orders ?? []
+            return (
+              <>
+                <DialogTitle className="text-base font-bold text-[#5E121B]">
+                  {selectedCustomer.name}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#7A5C38]">
+                  Registered customer · Member since{' '}
+                  {new Date(selectedCustomer.createdAt).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </DialogDescription>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2 text-xs">
+                  <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4]">
+                    <p className="text-[#7A5C38] flex items-center gap-1">
+                      <Mail className="w-3 h-3" /> Email
+                    </p>
+                    <p className="font-semibold text-[#3D0D14] mt-0.5 truncate">{selectedCustomer.email}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4]">
+                    <p className="text-[#7A5C38] flex items-center gap-1">
+                      <Phone className="w-3 h-3" /> Mobile
+                    </p>
+                    <p className="font-semibold text-[#3D0D14] mt-0.5">{selectedCustomer.phone || '—'}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4]">
+                    <p className="text-[#7A5C38]">Total Spent</p>
+                    <p className="font-bold text-[#5E121B] mt-0.5 tabular-nums">
+                      {formatCurrency(custStats?.spent ?? 0)} ({custOrders.length} orders)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-semibold text-[#5E121B]">Order History</p>
+                  {custOrders.length === 0 ? (
+                    <p className="text-xs text-[#7A5C38] py-4 text-center border border-dashed border-[#E6DAC4] rounded-xl">
+                      No orders placed by this customer yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {custOrders.map((o) => (
+                        <div
+                          key={o.id}
+                          className="p-3 rounded-xl border border-[#E6DAC4] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-[#5E121B]">{o.id}</p>
+                            <p className="text-[#7A5C38]">{o.date} · {o.items.length} item(s)</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <OrderStatusBadge status={o.status} />
+                            <span className="font-bold text-[#3D0D14] tabular-nums">
+                              {formatCurrency(o.total)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
-  );
+  )
 }

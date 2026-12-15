@@ -1,11 +1,12 @@
 import Link from "next/link";
 
-export default function ComingSoon({
+export default async function ComingSoon({
   searchParams,
 }: {
-  searchParams: { feature?: string };
+  searchParams: Promise<{ feature?: string }>;
 }) {
-  const f = searchParams.feature ?? "This feature";
+  const sp = await searchParams;
+  const f = sp.feature ?? "This feature";
   return (
     <div className="rounded-2xl border border-border bg-surface p-10 text-center">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-soft text-2xl">

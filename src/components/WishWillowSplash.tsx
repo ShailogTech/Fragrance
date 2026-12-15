@@ -879,11 +879,11 @@ export default function WishWillowSplash() {
       <div className="absolute inset-x-0 bottom-6 z-10 flex items-center justify-between px-6 sm:px-10">
         <div className="pointer-events-none flex items-center gap-2.5 opacity-80">
           <img
-            src="/images/logo.png"
+            src="/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png"
             alt="Shri Fragrance"
             width={28}
             height={28}
-            className="rounded-full"
+            className="object-contain"
           />
           <span className="text-xs font-semibold tracking-[0.18em] text-[#5C1A1A] uppercase">
             Shri Fragrance

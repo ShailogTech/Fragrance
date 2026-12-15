@@ -65,17 +65,28 @@ export async function fetchCatalog(): Promise<AdminProduct[]> {
   }
 }
 
-// Push the catalog to the server in the background. The write is authorized
+// Push the catalog to the server. The write is authorized
 // by the signed-in admin's session token (verified server-side).
-async function pushCatalogToCloud(list: AdminProduct[]): Promise<void> {
+export async function saveCatalogToServer(
+  list: AdminProduct[],
+): Promise<{ ok: boolean; error?: string }> {
+  cacheCatalog(list)
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('shri:catalog-change'))
+  }
   try {
-    await fetch('/api/products', {
+    const res = await fetch('/api/products', {
       method: 'PUT',
       headers: await authHeaders(),
       body: JSON.stringify({ products: list }),
     })
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Could not save catalog to server.' }
+    }
+    return { ok: true }
   } catch {
-    /* offline — cache still holds it */
+    return { ok: false, error: 'Network error while saving catalog.' }
   }
 }
 
@@ -84,9 +95,5 @@ async function pushCatalogToCloud(list: AdminProduct[]): Promise<void> {
  * server in the background.
  */
 export function saveCatalog(list: AdminProduct[]): void {
-  cacheCatalog(list)
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('shri:catalog-change'))
-  }
-  void pushCatalogToCloud(list)
+  void saveCatalogToServer(list)
 }

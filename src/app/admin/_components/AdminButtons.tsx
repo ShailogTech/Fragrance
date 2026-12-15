@@ -54,10 +54,12 @@ export function DeleteRowButton({
     <button
       onClick={handle}
       disabled={busy}
+      title="Delete"
       aria-label="Delete"
-      className="rounded-md p-1.5 text-danger hover:bg-danger/10 disabled:opacity-50"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
     >
-      <Trash2 size={14} />
+      <Trash2 size={14} className="shrink-0" />
+      <span>Delete</span>
     </button>
   );
 }
