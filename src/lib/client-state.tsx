@@ -34,6 +34,8 @@ interface ClientStateContextValue {
   categoryTree: CategoryTreeNode[]
   isHydrated: boolean
   addToCart: (product: { id: number; name: string; price: number; image: string }, silent?: boolean) => boolean
+  updateCartQuantity: (id: number, delta: number) => void
+  removeFromCart: (id: number) => void
   clearCart: () => void
   handleToggleWishlist: (product: { id: number; name: string; price: number; originalPrice: number; image: string }) => void
   handleAuthLogout: () => void
@@ -139,6 +141,20 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
 
+  const updateCartQuantity = useCallback((id: number, delta: number) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, quantity: Math.max(1, item.quantity + delta) }
+          : item,
+      ),
+    )
+  }, [])
+
+  const removeFromCart = useCallback((id: number) => {
+    setCart((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
   const clearCart = useCallback(() => {
     setCart([])
     saveCart([])
@@ -199,6 +215,8 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
     categoryTree,
     isHydrated,
     addToCart,
+    updateCartQuantity,
+    removeFromCart,
     clearCart,
     handleToggleWishlist,
     handleAuthLogout,

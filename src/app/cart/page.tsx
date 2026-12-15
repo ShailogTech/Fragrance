@@ -20,7 +20,14 @@ import { ClientStateProvider, useClientState } from '@/lib/client-state'
 function CartContent() {
   const router = useRouter()
   const { toast } = useToast()
-  const { cart, cartCount, addToCart } = useClientState()
+  const {
+    cart,
+    cartCount,
+    updateCartQuantity,
+    removeFromCart,
+    handleToggleWishlist,
+    wishlist,
+  } = useClientState()
   const [hydrated, setHydrated] = useState(false)
   const [promo, setPromo] = useState('')
   const [promoApplied, setPromoApplied] = useState(false)
@@ -32,27 +39,35 @@ function CartContent() {
 
   const items = cart
 
-  const updateQty = useCallback((id: number, delta: number) => {
-    // This would need to be implemented in the context
-    // For now, we'll use the local approach
-    // TODO: Add updateQty to client-state context
-  }, [])
+  const updateQty = useCallback(
+    (id: number, delta: number) => updateCartQuantity(id, delta),
+    [updateCartQuantity],
+  )
 
-  const removeItem = useCallback((id: number) => {
-    // TODO: Add removeItem to client-state context
-  }, [])
+  const removeItem = useCallback(
+    (id: number) => removeFromCart(id),
+    [removeFromCart],
+  )
 
-  const moveToWishlist = useCallback((id: number) => {
-    try {
-      const raw = localStorage.getItem('shri:wishlist')
-      const list = raw ? (JSON.parse(raw) as number[]) : []
-      if (!list.includes(id)) {
-        localStorage.setItem('shri:wishlist', JSON.stringify([...list, id]))
+  const moveToWishlist = useCallback(
+    (item: { id: number; name: string; price: number; image: string }) => {
+      if (!wishlist.includes(item.id)) {
+        handleToggleWishlist({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          originalPrice: item.price,
+          image: item.image,
+        })
       }
-    } catch {}
-    // removeItem(id) - would need context method
-    toast({ title: 'Moved to wishlist' })
-  }, [toast])
+      removeFromCart(item.id)
+      toast({
+        title: 'Saved for later',
+        description: `${item.name} moved to your wishlist.`,
+      })
+    },
+    [handleToggleWishlist, removeFromCart, toast, wishlist],
+  )
 
   const applyPromo = useCallback(() => {
     if (promo.trim().toUpperCase() === 'TEMPLE10') {
@@ -134,7 +149,7 @@ function CartContent() {
                           <div className="mt-4 flex flex-wrap items-center gap-3">
                             <div className="inline-flex items-center rounded-full border border-[#E6DAC4] bg-white overflow-hidden">
                               <button
-                                onClick={() => {}}
+                                onClick={() => updateQty(item.id, -1)}
                                 className="w-9 h-9 flex items-center justify-center text-[#5E121B] hover:bg-[#E6DAC4] transition-colors disabled:opacity-40"
                                 disabled={item.quantity <= 1}
                                 aria-label="Decrease quantity"
@@ -143,7 +158,7 @@ function CartContent() {
                               </button>
                               <span className="w-10 text-center text-sm font-semibold text-[#5E121B]">{item.quantity}</span>
                               <button
-                                onClick={() => {}}
+                                onClick={() => updateQty(item.id, 1)}
                                 className="w-9 h-9 flex items-center justify-center text-[#5E121B] hover:bg-[#E6DAC4] transition-colors"
                                 aria-label="Increase quantity"
                               >
@@ -151,11 +166,11 @@ function CartContent() {
                               </button>
                             </div>
 
-                            <button onClick={() => moveToWishlist(item.id)}
+                            <button onClick={() => moveToWishlist(item)}
                               className="text-xs font-medium text-[#5E121B]/70 hover:text-[#D4A853] flex items-center gap-1 transition-colors">
                               <Heart className="w-3.5 h-3.5" /> Save for later
                             </button>
-                            <button onClick={() => {}}
+                            <button onClick={() => removeItem(item.id)}
                               className="text-xs font-medium text-red-500/80 hover:text-red-600 flex items-center gap-1 transition-colors">
                               <Trash2 className="w-3.5 h-3.5" /> Remove
                             </button>
