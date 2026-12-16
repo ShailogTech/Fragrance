@@ -130,6 +130,7 @@ export function Footer() {
                 {[
                   { label: 'Home', href: '/' },
                   { label: 'Shop', href: '/collection' },
+                  { label: 'Gift Hampers', href: '/gifts' },
                   { label: 'Our Story', href: '/our-story' },
                   { label: 'Contact', href: '/#contact' },
                 ].map((link) => (

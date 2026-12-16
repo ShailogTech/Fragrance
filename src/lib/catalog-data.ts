@@ -4,7 +4,7 @@
 
 export const ADMIN_PRODUCTS_KEY = 'shri:admin:products'
 export const CATALOG_VERSION_KEY = 'shri:admin:catalog_version'
-export const CATALOG_VERSION = 'v7-english-names'
+export const CATALOG_VERSION = 'v8-gifts-whatsapp'
 
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
@@ -148,10 +148,10 @@ export const adminProductsSeed: AdminProduct[] = [
     burnTime: '45–55 mins per stick',
     weight: 'Festive Assortment Hamper',
     keywords: ['hamper', 'gift', 'festive', 'combo', 'pooja', 'basket'],
-    visible: true,
-    showOnHomepage: true,
+    visible: false,
+    showOnHomepage: false,
     sortOrder: 3,
-    isBestSeller: true,
+    isBestSeller: false,
   },
   {
     id: 4,
@@ -559,6 +559,8 @@ export function parseProductPrice(value: unknown): number {
 }
 
 export function isProductVisible(p: AdminProduct): boolean {
+  if (p.id === 3) return false
+  if (/divine\s*gift\s*(hamper|empire)/i.test(p.name || '')) return false
   return p.visible !== false
 }
 

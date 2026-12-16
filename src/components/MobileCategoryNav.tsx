@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { X, ChevronDown, ChevronRight, ShoppingCart, User, LogIn, ArrowRight, Home, Heart } from 'lucide-react'
+import { X, ChevronDown, ChevronRight, ShoppingCart, User, LogIn, ArrowRight, Home, Heart, Gift } from 'lucide-react'
 import { BRAND_LOGO_URL, type CategoryTreeNode } from '@/lib/catalog-data'
 import type { Session } from '@/lib/auth'
 
@@ -158,6 +158,18 @@ export function MobileCategoryNav({
             <span className="flex items-center gap-2.5">
               <Home className="w-4 h-4" />
               <span>Home</span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavigate('/gifts')}
+            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white border border-[#B88A3B]/25 text-[#5E121B] hover:bg-[#FAF6EE] transition-colors font-semibold text-sm"
+          >
+            <span className="flex items-center gap-2.5">
+              <Gift className="w-4 h-4" />
+              <span>Gifts</span>
             </span>
             <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
           </button>

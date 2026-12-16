@@ -589,6 +589,17 @@ export function Navbar() {
             </Link>
 
             <Link
+              href="/gifts"
+              className={`text-[12px] xl:text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
+                pathname === '/gifts'
+                  ? 'text-[#5E121B] border-[#B88A3B]'
+                  : 'text-[#3D1D17] border-transparent hover:text-[#5E121B] hover:border-[#B88A3B]'
+              }`}
+            >
+              Gifts
+            </Link>
+
+            <Link
               href="/our-story"
               className={`text-[12px] xl:text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
                 pathname === '/our-story'
