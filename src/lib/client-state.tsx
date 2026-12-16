@@ -20,7 +20,13 @@ import {
   type Session,
 } from '@/lib/auth'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
-import { adminProductsSeed, buildCategoryTree, type AdminProduct, type CategoryTreeNode } from '@/lib/catalog-data'
+import {
+  adminProductsSeed,
+  buildCategoryTree,
+  resolveProductDetails,
+  type AdminProduct,
+  type CategoryTreeNode,
+} from '@/lib/catalog-data'
 
 interface CartItem {
   id: number
@@ -80,6 +86,7 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
   const [wishlistItems, setWishlistItems] = useState<WishEntry[]>([])
   const [wishlistLoading, setWishlistLoading] = useState(false)
   const [catalogProducts, setCatalogProducts] = useState<AdminProduct[]>(adminProductsSeed)
+  const [catalogReady, setCatalogReady] = useState(false)
   const [categoryTree, setCategoryTree] = useState<CategoryTreeNode[]>([])
   const [isHydrated, setIsHydrated] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
@@ -202,6 +209,7 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
       if (!active) return
       setCatalogProducts(list)
       setCategoryTree(buildCategoryTree(list))
+      setCatalogReady(true)
     })
     window.addEventListener('storage', refresh)
     window.addEventListener('shri:catalog-change', refresh)
@@ -211,6 +219,36 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('shri:catalog-change', refresh)
     }
   }, [])
+
+  // Re-hydrate cart snapshots from the live catalog so old names/images never
+  // linger after an admin rename or image correction. Quantity and ids are
+  // preserved; only the display/pricing snapshot is refreshed.
+  useEffect(() => {
+    if (!catalogReady || cartRef.current.length === 0) return
+    const byId = new Map(
+      catalogProducts.map((p, idx) => [p.id, resolveProductDetails(p, idx)]),
+    )
+    let changed = false
+    const next = cartRef.current.map((item) => {
+      const live = byId.get(item.id)
+      if (!live) return item
+      if (item.name === live.name && item.image === live.image && item.price === live.price) {
+        return item
+      }
+      changed = true
+      return {
+        ...item,
+        name: live.name,
+        image: live.image,
+        price: live.price > 0 ? live.price : item.price,
+      }
+    })
+    if (!changed) return
+    const normalized = normalizeCart(next)
+    cartRef.current = normalized
+    setCart(normalized)
+    saveCart(normalized as CartLine[])
+  }, [catalogProducts, catalogReady])
 
   useEffect(() => {
     queueMicrotask(() => setIsHydrated(true))

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { authErrorResponse, requireUserStrict, type VerifiedUser, serverErrorResponse } from '@/lib/server-auth'
 import { sendShippingNotification, type MailOrderView } from '@/lib/mailer'
+import { getOrderCatalog, withLiveCatalog } from '@/lib/order-catalog'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,7 +56,9 @@ export async function GET(
     if (!order || (!user.isAdmin && order.uid !== user.uid)) {
       return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 })
     }
-    return NextResponse.json({ ok: true, order: { id, ...strip(order) } })
+    const catalog = await getOrderCatalog(db)
+    const liveOrder = { ...order, items: withLiveCatalog(order.items, catalog) }
+    return NextResponse.json({ ok: true, order: { id, ...strip(liveOrder) } })
   } catch (e) {
     return serverErrorResponse(e, 'api/orders/[id]')
   }

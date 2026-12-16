@@ -25,6 +25,7 @@ import {
   resolveParentCategory,
   resolveProductImage,
   resolveSubcategory,
+  searchCatalogProducts,
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
@@ -200,8 +201,16 @@ function CollectionInner({
     return Array.from(subs)
   }, [allProducts, activeCategory])
 
+  // Use the shared catalog search so names, descriptions, keywords and Tamil
+  // aliases all resolve through one source of truth (same logic as the navbar
+  // and /api/products?q=).
+  const searchMatchIds = useMemo(() => {
+    const term = searchQuery.trim()
+    if (!term) return null
+    return new Set(searchCatalogProducts(rawCatalog, term, 500).map((r) => r.id))
+  }, [rawCatalog, searchQuery])
+
   const visible = useMemo(() => {
-    const term = searchQuery.trim().toLowerCase()
     let list = allProducts.filter((p) => {
       let matchCategory = true
       if (activeCategory === 'Best Sellers') {
@@ -217,21 +226,14 @@ function CollectionInner({
           ? matchesAgarbathisSubcategory(p, activeSub)
           : p.subcategory.toLowerCase() === activeSub.toLowerCase() ||
             p.category.toLowerCase() === activeSub.toLowerCase()
-      const matchSearch =
-        !term ||
-        p.name.toLowerCase().includes(term) ||
-        (p.fragrance ?? '').toLowerCase().includes(term) ||
-        (p.subtitle ?? '').toLowerCase().includes(term) ||
-        p.subcategory.toLowerCase().includes(term) ||
-        p.category.toLowerCase().includes(term) ||
-        p.parentCategory.toLowerCase().includes(term)
+      const matchSearch = !searchMatchIds || searchMatchIds.has(p.id)
       return matchCategory && matchSub && matchSearch
     })
     if (sort === 'price-asc') list = [...list].sort((a, b) => a.price - b.price)
     else if (sort === 'price-desc') list = [...list].sort((a, b) => b.price - a.price)
     else if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating)
     return list
-  }, [allProducts, activeCategory, activeSub, searchQuery, sort])
+  }, [allProducts, activeCategory, activeSub, searchMatchIds, sort])
 
   const handleAddToCart = useCallback(
     (p: CollectionProduct, silent = false) => {

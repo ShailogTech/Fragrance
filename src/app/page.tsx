@@ -20,6 +20,7 @@ import {
   resolveParentCategory,
   resolveProductImage,
   resolveSubcategory,
+  searchCatalogProducts,
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
@@ -211,19 +212,18 @@ function HomeContent() {
   )
 
   const signatureProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const q = searchQuery.trim()
     if (q) {
-      return allVisibleProducts.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          p.parentCategory.toLowerCase().includes(q) ||
-          p.subcategory.toLowerCase().includes(q),
+      // Shared catalog search keeps English, Tamil and keyword queries aligned
+      // with the navbar and collection page.
+      const matchIds = new Set(
+        searchCatalogProducts(rawCatalog, q, 500).map((r) => r.id),
       )
+      return allVisibleProducts.filter((p) => matchIds.has(p.id))
     }
     const featured = allVisibleProducts.filter((p) => p.showOnHomepage)
     return (featured.length >= 4 ? featured : allVisibleProducts).slice(0, 4)
-  }, [allVisibleProducts, searchQuery])
+  }, [allVisibleProducts, rawCatalog, searchQuery])
 
   const bestSellerProducts = useMemo(() => {
     const sellers = allVisibleProducts.filter((p) => p.isBestSeller)

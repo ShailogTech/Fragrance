@@ -8,6 +8,7 @@ import { createShiprocketOrder, ShiprocketError, type ShippingOrderInput } from 
 import {
   sendOrderConfirmation, sendOwnerNewOrderAlert, type MailOrderView,
 } from '@/lib/mailer'
+import { getOrderCatalog, withLiveCatalog } from '@/lib/order-catalog'
 
 export const dynamic = 'force-dynamic'
 
@@ -87,7 +88,13 @@ export async function GET(req: Request) {
     } else {
       docs = await col.find({ uid: user.uid }, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray()
     }
-    return NextResponse.json({ ok: true, orders: docs })
+    // Overlay current catalog names/images on historical line snapshots.
+    const catalog = await getOrderCatalog(db)
+    const orders = docs.map((doc) => ({
+      ...doc,
+      items: withLiveCatalog(doc.items, catalog),
+    }))
+    return NextResponse.json({ ok: true, orders })
   } catch (e) {
     return serverErrorResponse(e, 'api/orders')
   }

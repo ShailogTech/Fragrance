@@ -4,7 +4,7 @@
 
 export const ADMIN_PRODUCTS_KEY = 'shri:admin:products'
 export const CATALOG_VERSION_KEY = 'shri:admin:catalog_version'
-export const CATALOG_VERSION = 'v4-details-and-search'
+export const CATALOG_VERSION = 'v5-image-name-consistency'
 
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
@@ -24,20 +24,22 @@ export const AGARBATHIS_SUBCATEGORIES: readonly SubcategoryDefinition[] = [
   { label: 'Jumbo' },
 ] as const
 
+// Authoritative product image catalog. Each entry's label mirrors the product
+// name printed on that image, so internal asset pickers stay aligned too.
 export const EXISTING_PRODUCT_IMAGES = [
-  { label: 'BLR Combo (3-Pack)', url: '/assets/aistudio/image_03d49030.png' },
-  { label: 'Kunguliyam Box & Packet', url: '/assets/aistudio/image_969cdce9.png' },
-  { label: 'Divine Gift Hamper', url: '/assets/aistudio/image_236a1368.png' },
-  { label: 'Pooja Sugandha 2-in-1 Combo', url: '/assets/aistudio/image_89db4973.png' },
+  { label: 'BLR COMBO', url: '/assets/aistudio/image_03d49030.png' },
+  { label: 'குங்குலியம்', url: '/assets/aistudio/image_969cdce9.png' },
+  { label: 'DIVINE GIFT HAMPER', url: '/assets/aistudio/image_236a1368.png' },
+  { label: 'SHRI POOJA SUGANDHA', url: '/assets/aistudio/image_89db4973.png' },
   { label: 'Pooja Sugandham 4-in-1 Combo', url: '/assets/aistudio/image_7223406a.png' },
-  { label: 'Shri Divine 6-in-1 Pack', url: '/assets/aistudio/image_b8350062.png' },
-  { label: 'SMB Combo (Mukthi · Bhakthi · Sakthi)', url: '/assets/aistudio/image_5195317e.png' },
-  { label: 'Shri Sambrani Divine Fragrance', url: '/images/drive/sambrani-2.png' },
-  { label: 'Karthigai Deepam Pooja Pack', url: '/images/drive/karthigai-deepam.png' },
-  { label: 'Shri Champa Agarbathi', url: '/images/drive/champa.png' },
-  { label: 'Shri Jasmine Agarbathi', url: '/images/drive/jasmine.png' },
-  { label: 'Shri Lavender Agarbathi', url: '/images/drive/lavender.png' },
-  { label: 'Shri Thalampoo Agarbathi', url: '/images/drive/thalampoo.png' },
+  { label: 'SHRI DIVINE INCENSE STICKS', url: '/assets/aistudio/image_b8350062.png' },
+  { label: 'SMB COMBO', url: '/assets/aistudio/image_5195317e.png' },
+  { label: 'SAMBARANI Divine Fragrance', url: '/images/drive/sambrani-2.png' },
+  { label: 'Karthigai Deepam Wishes (image label unreadable)', url: '/images/drive/karthigai-deepam.png' },
+  { label: 'CHAMPA Divine Fragrance', url: '/images/drive/champa.png' },
+  { label: 'JASMINE Divine Fragrance', url: '/images/drive/jasmine.png' },
+  { label: 'LAVENDER Divine Fragrance', url: '/images/drive/lavender.png' },
+  { label: 'THALAMPOO Divine Fragrance', url: '/images/drive/thalampoo.png' },
 ] as const
 
 export interface AdminProduct {
@@ -69,7 +71,7 @@ export interface AdminProduct {
 export const adminProductsSeed: AdminProduct[] = [
   {
     id: 1,
-    name: 'BLR Combo — Sacred Temple Flowers 3-Pack',
+    name: 'BLR COMBO',
     category: 'Combos',
     subcategory: 'Festival Combos',
     price: '₹450',
@@ -78,10 +80,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 264,
     rating: 4.9,
     image: '/assets/aistudio/image_03d49030.png',
-    images: [
-      '/assets/aistudio/image_03d49030.png',
-      '/assets/aistudio/image_5195317e.png',
-    ],
+    images: ['/assets/aistudio/image_03d49030.png'],
     description:
       'A curated 3-pack temple flower agarbathi combo crafted from sacred blossoms to fill your prayer space with calm, lasting devotion.',
     benefits: [
@@ -100,7 +99,9 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 2,
-    name: 'Kunguliyam — Thiruvasagam Divine Agarbathi',
+    // Headline on the product poster is Tamil: குங்குலியம். The incense tubes
+    // inside are labelled திருவாசம், preserved below as search keywords.
+    name: 'குங்குலியம்',
     category: 'Agarbathis',
     subcategory: 'Sambrani',
     price: '₹50',
@@ -109,7 +110,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 340,
     rating: 4.9,
     image: '/assets/aistudio/image_969cdce9.png',
-    images: ['/assets/aistudio/image_969cdce9.png', '/images/drive/sambrani-2.png'],
+    images: ['/assets/aistudio/image_969cdce9.png'],
     description:
       'Traditional South Indian Kunguliyam and Sambrani resin incense sticks inspired by temple sanctums for purifying morning and evening rituals.',
     benefits: [
@@ -120,7 +121,17 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Natural Kunguliyam · Sacred Sambrani · Warm Woods',
     burnTime: '40–45 mins per stick',
     weight: '90g Box & Packet',
-    keywords: ['agarbathi', 'traditional', 'sambrani', 'kunguliyam', 'resin', 'pooja'],
+    keywords: [
+      'agarbathi',
+      'traditional',
+      'sambrani',
+      'kunguliyam',
+      'thiruvasagam',
+      'திருவாசம்',
+      'குங்குலியம்',
+      'resin',
+      'pooja',
+    ],
     visible: true,
     showOnHomepage: true,
     sortOrder: 2,
@@ -128,7 +139,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 3,
-    name: 'Divine Gift Hamper — Festive Basket',
+    name: 'DIVINE GIFT HAMPER',
     category: 'Combos',
     subcategory: 'Gift Hampers',
     price: '₹699',
@@ -137,10 +148,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 195,
     rating: 4.9,
     image: '/assets/aistudio/image_236a1368.png',
-    images: [
-      '/assets/aistudio/image_236a1368.png',
-      '/assets/aistudio/image_b8350062.png',
-    ],
+    images: ['/assets/aistudio/image_236a1368.png'],
     description:
       'An auspicious festive gift basket combining Shri Fragrance signature agarbathis and traditional pooja essentials in an heirloom presentation.',
     benefits: [
@@ -159,7 +167,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 4,
-    name: 'Shri Pooja Sugandha 2-in-1 Customizable Combo',
+    name: 'SHRI POOJA SUGANDHA',
     category: 'Combos',
     subcategory: 'Customizable Combos',
     price: '₹300',
@@ -168,10 +176,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 285,
     rating: 4.8,
     image: '/assets/aistudio/image_89db4973.png',
-    images: [
-      '/assets/aistudio/image_89db4973.png',
-      '/assets/aistudio/image_7223406a.png',
-    ],
+    images: ['/assets/aistudio/image_89db4973.png'],
     description:
       'Dual-fragrance pooja pack pairing uplifting morning floral notes with calming evening temple blends for complete daily worship.',
     benefits: [
@@ -190,7 +195,8 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 5,
-    name: 'Shri Pooja Sugandham 4-in-1 Combo',
+    // Bottle label reads "Pooja Sugandham" with a "4 in 1 Combo" callout.
+    name: 'Pooja Sugandham 4-in-1 Combo',
     category: 'Combos',
     subcategory: 'Customizable Combos',
     price: '₹300',
@@ -199,10 +205,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 210,
     rating: 4.8,
     image: '/assets/aistudio/image_7223406a.png',
-    images: [
-      '/assets/aistudio/image_7223406a.png',
-      '/assets/aistudio/image_89db4973.png',
-    ],
+    images: ['/assets/aistudio/image_7223406a.png'],
     description:
       'Four distinct temple fragrances brought together in one value pack so every day of prayer carries a fresh, serene aroma.',
     benefits: [
@@ -221,7 +224,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 6,
-    name: 'Shri Divine Incense Sticks 6-in-1 Pack',
+    name: 'SHRI DIVINE INCENSE STICKS',
     category: 'Agarbathis',
     subcategory: 'Jumbo',
     price: '₹349',
@@ -230,10 +233,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 312,
     rating: 4.9,
     image: '/assets/aistudio/image_b8350062.png',
-    images: [
-      '/assets/aistudio/image_b8350062.png',
-      '/assets/aistudio/image_03d49030.png',
-    ],
+    images: ['/assets/aistudio/image_b8350062.png'],
     description:
       'Jumbo 6-in-1 Agarbathi collection featuring six classic temple and floral fragrances rolled in long-lasting sticks.',
     benefits: [
@@ -252,7 +252,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 7,
-    name: 'SMB Combo — Mukthi · Bhakthi · Sakthi',
+    name: 'SMB COMBO',
     category: 'Combos',
     subcategory: 'Temple Flower Combos',
     price: '₹399',
@@ -261,10 +261,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 248,
     rating: 4.9,
     image: '/assets/aistudio/image_5195317e.png',
-    images: [
-      '/assets/aistudio/image_5195317e.png',
-      '/assets/aistudio/image_03d49030.png',
-    ],
+    images: ['/assets/aistudio/image_5195317e.png'],
     description:
       'Our iconic SMB trio — Mukthi, Bhakthi, and Sakthi — crafted from sacred temple flowers to bring clarity, devotion, and positive energy.',
     benefits: [
@@ -283,7 +280,9 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 8,
-    name: 'Shri Sambrani Divine Fragrance',
+    // Box label reads SAMBARANI (Tamil: சாம்பிராணி) / DIVINE INCENSE STICKS.
+    // Category/description are intentionally preserved for manual review.
+    name: 'SAMBARANI Divine Fragrance',
     category: 'Sambrani Cups',
     subcategory: 'Sambrani & Resin',
     price: '₹180',
@@ -292,7 +291,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 230,
     rating: 4.9,
     image: '/images/drive/sambrani-2.png',
-    images: ['/images/drive/sambrani-2.png', '/images/drive/karthigai-deepam.png'],
+    images: ['/images/drive/sambrani-2.png'],
     description:
       'Pure South Indian Sambrani Cups filled with natural benzoin resin and temple botanicals to purify the atmosphere with sacred warmth.',
     benefits: [
@@ -303,7 +302,17 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Pure Benzoin Sambrani · Frankincense · Warm Woods',
     burnTime: '20–25 mins per cup',
     weight: '12 Sambrani Cups + Burner Plate',
-    keywords: ['sambrani', 'cups', 'sambrani cups', 'kabsa', 'resin', 'dhoop'],
+    keywords: [
+      'sambrani',
+      'sambarani',
+      'சாம்பிராணி',
+      'cups',
+      'sambrani cups',
+      'kabsa',
+      'resin',
+      'dhoop',
+      'incense sticks',
+    ],
     visible: true,
     showOnHomepage: false,
     sortOrder: 8,
@@ -311,6 +320,9 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 9,
+    // MANUAL VERIFICATION: this is a Karthigai Deepam greeting poster. The
+    // product box on the tray is too small/blurred to read, so its name is
+    // intentionally left unchanged rather than guessed.
     name: 'Karthigai Deepam Pooja Sambrani Pack',
     category: 'Sambrani Cups',
     subcategory: 'Deepam & Pooja',
@@ -320,7 +332,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 142,
     rating: 4.8,
     image: '/images/drive/karthigai-deepam.png',
-    images: ['/images/drive/karthigai-deepam.png', '/images/drive/sambrani-2.png'],
+    images: ['/images/drive/karthigai-deepam.png'],
     description:
       'Special festival Sambrani Cups pack inspired by Karthigai Deepam celebrations, blending natural loban, camphor hints, and sacred herbs.',
     benefits: [
@@ -339,7 +351,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 10,
-    name: 'Shri Champa Divine Agarbathi',
+    name: 'CHAMPA Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹120',
@@ -359,7 +371,7 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Golden Champa Blossom · Halmaddi · Mysore Sandal',
     burnTime: '45 mins per stick',
     weight: '100g Box',
-    keywords: ['agarbathi', 'floral', 'champa', 'nag champa', 'temple', 'meditation'],
+    keywords: ['agarbathi', 'floral', 'champa', 'nag champa', 'சம்பா', 'divine fragrance', 'temple', 'meditation'],
     visible: true,
     showOnHomepage: false,
     sortOrder: 10,
@@ -367,7 +379,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 11,
-    name: 'Shri Jasmine (Malligai) Divine Agarbathi',
+    name: 'JASMINE Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹110',
@@ -387,7 +399,7 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Madurai Jasmine (Malligai) · Soft White Florals',
     burnTime: '45 mins per stick',
     weight: '100g Box',
-    keywords: ['agarbathi', 'floral', 'jasmine', 'malligai', 'flower'],
+    keywords: ['agarbathi', 'floral', 'jasmine', 'malligai', 'மல்லிகை', 'divine fragrance', 'flower'],
     visible: true,
     showOnHomepage: false,
     sortOrder: 11,
@@ -395,7 +407,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 12,
-    name: 'Shri Lavender Divine Agarbathi',
+    name: 'LAVENDER Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹130',
@@ -415,7 +427,7 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Fresh Lavender · Calm Herbal Undertones',
     burnTime: '45 mins per stick',
     weight: '100g Box',
-    keywords: ['agarbathi', 'floral', 'lavender', 'calm', 'meditation'],
+    keywords: ['agarbathi', 'floral', 'lavender', 'லாவெண்டர்', 'divine fragrance', 'calm', 'meditation'],
     visible: true,
     showOnHomepage: false,
     sortOrder: 12,
@@ -423,7 +435,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 13,
-    name: 'Shri Thalampoo Divine Agarbathi',
+    name: 'THALAMPOO Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Fancy',
     price: '₹140',
@@ -443,7 +455,7 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Sacred Thalampoo (Kewda) · Warm Floral Musk',
     burnTime: '50 mins per stick',
     weight: '100g Box',
-    keywords: ['agarbathi', 'fancy', 'thalampoo', 'kewda', 'festive'],
+    keywords: ['agarbathi', 'fancy', 'thalampoo', 'தாழம்பூ', 'kewda', 'divine fragrance', 'festive'],
     visible: true,
     showOnHomepage: false,
     sortOrder: 13,
@@ -455,15 +467,17 @@ const SEED_BY_ID = new Map<number, AdminProduct>(
   adminProductsSeed.map((p) => [p.id, p]),
 )
 
-export function resolveProductImage(p: Partial<AdminProduct>, index = 0): string {
+export function resolveProductImage(p: Partial<AdminProduct>, _index = 0): string {
   if (p.image && p.image.trim().length > 0 && !/^\/images\/product\d+\.png$/i.test(p.image.trim())) {
     return p.image
   }
   if (typeof p.id === 'number' && SEED_BY_ID.has(p.id)) {
-    return SEED_BY_ID.get(p.id)!.image || '/assets/aistudio/image_03d49030.png'
+    return SEED_BY_ID.get(p.id)!.image || BRAND_LOGO_URL
   }
-  const slot = Math.abs(index) % EXISTING_PRODUCT_IMAGES.length
-  return EXISTING_PRODUCT_IMAGES[slot].url
+  // Never borrow another product's photo just because this record has no image.
+  // A neutral brand placeholder keeps the image/name pairing truthful until the
+  // admin uploads the correct product photo.
+  return BRAND_LOGO_URL
 }
 
 export function resolveProductImages(p: Partial<AdminProduct>, index = 0): string[] {

@@ -20,7 +20,6 @@ import {
 } from '@/lib/orders'
 import {
   BRAND_LOGO_URL,
-  EXISTING_PRODUCT_IMAGES,
   MAIN_CATEGORIES,
   adminProductsSeed as productsList,
   type AdminProduct,
@@ -510,7 +509,9 @@ export default function AdminDashboard() {
       stock: '50',
       status: 'Auto',
       description: '',
-      image: EXISTING_PRODUCT_IMAGES[0].url,
+      // No product photo is pre-selected: defaulting to another product's
+      // image would immediately create an image/name mismatch.
+      image: '',
     })
     setProductDialogOpen(true)
   }, [])
@@ -584,21 +585,24 @@ export default function AdminDashboard() {
 
     let nextCatalog: AdminProduct[]
     if (editingProduct) {
-      nextCatalog = products.map((p) =>
-        p.id === editingProduct.id
-          ? {
-              ...p,
-              name,
-              category: productDraft.category.trim() || p.category,
-              subcategory: productDraft.subcategory.trim() || undefined,
-              price: formattedPrice,
-              stock,
-              status: computedStatus,
-              description: productDraft.description.trim() || p.description,
-              image: productDraft.image || p.image,
-            }
-          : p,
-      )
+      nextCatalog = products.map((p) => {
+        if (p.id !== editingProduct.id) return p
+        const nextImage = productDraft.image || p.image
+        return {
+          ...p,
+          name,
+          category: productDraft.category.trim() || p.category,
+          subcategory: productDraft.subcategory.trim() || undefined,
+          price: formattedPrice,
+          stock,
+          status: computedStatus,
+          description: productDraft.description.trim() || p.description,
+          image: nextImage,
+          // Keep the gallery tied to this product only. The admin editor
+          // manages a single image, so stale secondary slides are removed.
+          images: nextImage ? [nextImage] : [],
+        }
+      })
     } else {
       const nextId = products.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1
       const newProduct: AdminProduct = {
@@ -612,7 +616,9 @@ export default function AdminDashboard() {
         sales: 0,
         rating: 4.8,
         description: productDraft.description.trim() || undefined,
-        image: productDraft.image || EXISTING_PRODUCT_IMAGES[0].url,
+        ...(productDraft.image
+          ? { image: productDraft.image, images: [productDraft.image] }
+          : {}),
         visible: true,
       }
       nextCatalog = [newProduct, ...products]
