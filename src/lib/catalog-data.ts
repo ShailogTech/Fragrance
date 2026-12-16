@@ -4,7 +4,7 @@
 
 export const ADMIN_PRODUCTS_KEY = 'shri:admin:products'
 export const CATALOG_VERSION_KEY = 'shri:admin:catalog_version'
-export const CATALOG_VERSION = 'v4-details-and-search'
+export const CATALOG_VERSION = 'v6-tamil-image-sync'
 
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
@@ -32,8 +32,8 @@ export const EXISTING_PRODUCT_IMAGES = [
   { label: 'Pooja Sugandham 4-in-1 Combo', url: '/assets/aistudio/image_7223406a.png' },
   { label: 'Shri Divine 6-in-1 Pack', url: '/assets/aistudio/image_b8350062.png' },
   { label: 'SMB Combo (Mukthi · Bhakthi · Sakthi)', url: '/assets/aistudio/image_5195317e.png' },
-  { label: 'Shri Sambrani Divine Fragrance', url: '/images/drive/sambrani-2.png' },
-  { label: 'Karthigai Deepam Pooja Pack', url: '/images/drive/karthigai-deepam.png' },
+  { label: 'Shri Sambrani Divine Agarbathi', url: '/images/drive/sambrani-2.png' },
+  { label: 'Karthigai Deepam Festive Banner', url: '/images/drive/karthigai-deepam.png' },
   { label: 'Shri Champa Agarbathi', url: '/images/drive/champa.png' },
   { label: 'Shri Jasmine Agarbathi', url: '/images/drive/jasmine.png' },
   { label: 'Shri Lavender Agarbathi', url: '/images/drive/lavender.png' },
@@ -78,10 +78,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 264,
     rating: 4.9,
     image: '/assets/aistudio/image_03d49030.png',
-    images: [
-      '/assets/aistudio/image_03d49030.png',
-      '/assets/aistudio/image_5195317e.png',
-    ],
+    images: ['/assets/aistudio/image_03d49030.png'],
     description:
       'A curated 3-pack temple flower agarbathi combo crafted from sacred blossoms to fill your prayer space with calm, lasting devotion.',
     benefits: [
@@ -100,7 +97,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 2,
-    name: 'Kunguliyam — Thiruvasagam Divine Agarbathi',
+    name: 'Kunguliyam (குங்குலியம்) — Thiruvasagam (திருவாசகம்) Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Sambrani',
     price: '₹50',
@@ -109,7 +106,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 340,
     rating: 4.9,
     image: '/assets/aistudio/image_969cdce9.png',
-    images: ['/assets/aistudio/image_969cdce9.png', '/images/drive/sambrani-2.png'],
+    images: ['/assets/aistudio/image_969cdce9.png'],
     description:
       'Traditional South Indian Kunguliyam and Sambrani resin incense sticks inspired by temple sanctums for purifying morning and evening rituals.',
     benefits: [
@@ -137,10 +134,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 195,
     rating: 4.9,
     image: '/assets/aistudio/image_236a1368.png',
-    images: [
-      '/assets/aistudio/image_236a1368.png',
-      '/assets/aistudio/image_b8350062.png',
-    ],
+    images: ['/assets/aistudio/image_236a1368.png'],
     description:
       'An auspicious festive gift basket combining Shri Fragrance signature agarbathis and traditional pooja essentials in an heirloom presentation.',
     benefits: [
@@ -168,10 +162,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 285,
     rating: 4.8,
     image: '/assets/aistudio/image_89db4973.png',
-    images: [
-      '/assets/aistudio/image_89db4973.png',
-      '/assets/aistudio/image_7223406a.png',
-    ],
+    images: ['/assets/aistudio/image_89db4973.png'],
     description:
       'Dual-fragrance pooja pack pairing uplifting morning floral notes with calming evening temple blends for complete daily worship.',
     benefits: [
@@ -199,18 +190,15 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 210,
     rating: 4.8,
     image: '/assets/aistudio/image_7223406a.png',
-    images: [
-      '/assets/aistudio/image_7223406a.png',
-      '/assets/aistudio/image_89db4973.png',
-    ],
+    images: ['/assets/aistudio/image_7223406a.png'],
     description:
-      'Four distinct temple fragrances brought together in one value pack so every day of prayer carries a fresh, serene aroma.',
+      'Four distinct temple fragrances — Sugandha Swarna, Pavalamalli, Vibhuthi, and Sandal — brought together in one value pack so every day of prayer carries a fresh, serene aroma.',
     benefits: [
       'Four assorted traditional and floral incense packs',
       'Charcoal-free slow burn for gentle, non-overpowering fragrance',
       'Great everyday family value pack',
     ],
-    fragranceNotes: 'Sandal · Jasmine · Champa · Rose',
+    fragranceNotes: 'Sugandha Swarna · Pavalamalli · Vibhuthi · Sandal',
     burnTime: '45 mins per stick',
     weight: '4-in-1 Value Pack',
     keywords: ['combo', 'sugandham', '4-in-1', 'sandal', 'floral', 'pooja'],
@@ -230,10 +218,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 312,
     rating: 4.9,
     image: '/assets/aistudio/image_b8350062.png',
-    images: [
-      '/assets/aistudio/image_b8350062.png',
-      '/assets/aistudio/image_03d49030.png',
-    ],
+    images: ['/assets/aistudio/image_b8350062.png'],
     description:
       'Jumbo 6-in-1 Agarbathi collection featuring six classic temple and floral fragrances rolled in long-lasting sticks.',
     benefits: [
@@ -261,10 +246,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 248,
     rating: 4.9,
     image: '/assets/aistudio/image_5195317e.png',
-    images: [
-      '/assets/aistudio/image_5195317e.png',
-      '/assets/aistudio/image_03d49030.png',
-    ],
+    images: ['/assets/aistudio/image_5195317e.png'],
     description:
       'Our iconic SMB trio — Mukthi, Bhakthi, and Sakthi — crafted from sacred temple flowers to bring clarity, devotion, and positive energy.',
     benefits: [
@@ -283,27 +265,27 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 8,
-    name: 'Shri Sambrani Divine Fragrance',
-    category: 'Sambrani Cups',
-    subcategory: 'Sambrani & Resin',
+    name: 'Shri Sambrani (சாம்பிராணி) Divine Agarbathi',
+    category: 'Agarbathis',
+    subcategory: 'Sambrani',
     price: '₹180',
     stock: 175,
     status: 'Active',
     sales: 230,
     rating: 4.9,
     image: '/images/drive/sambrani-2.png',
-    images: ['/images/drive/sambrani-2.png', '/images/drive/karthigai-deepam.png'],
+    images: ['/images/drive/sambrani-2.png'],
     description:
-      'Pure South Indian Sambrani Cups filled with natural benzoin resin and temple botanicals to purify the atmosphere with sacred warmth.',
+      'Traditional South Indian Sambrani incense sticks crafted from natural benzoin resin and sacred temple flowers to purify the atmosphere with warm devotion.',
     benefits: [
-      'Ready-to-light natural Sambrani cups with rich benzoin resin',
+      'Hand-rolled Sambrani agarbathis infused with pure benzoin resin',
       'Purifies air and creates an authentic temple ambiance at home',
-      'Charcoal-free formulation with clean ash retention',
+      'Charcoal-free, slow-burning formulation suitable for daily pooja',
     ],
     fragranceNotes: 'Pure Benzoin Sambrani · Frankincense · Warm Woods',
-    burnTime: '20–25 mins per cup',
-    weight: '12 Sambrani Cups + Burner Plate',
-    keywords: ['sambrani', 'cups', 'sambrani cups', 'kabsa', 'resin', 'dhoop'],
+    burnTime: '45 mins per stick',
+    weight: '100g Box',
+    keywords: ['agarbathi', 'traditional', 'sambrani', 'incense', 'resin', 'pooja'],
     visible: true,
     showOnHomepage: false,
     sortOrder: 8,
@@ -320,7 +302,7 @@ export const adminProductsSeed: AdminProduct[] = [
     sales: 142,
     rating: 4.8,
     image: '/images/drive/karthigai-deepam.png',
-    images: ['/images/drive/karthigai-deepam.png', '/images/drive/sambrani-2.png'],
+    images: ['/images/drive/karthigai-deepam.png'],
     description:
       'Special festival Sambrani Cups pack inspired by Karthigai Deepam celebrations, blending natural loban, camphor hints, and sacred herbs.',
     benefits: [
@@ -339,7 +321,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 10,
-    name: 'Shri Champa Divine Agarbathi',
+    name: 'Shri Champa (சம்பா) Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹120',
@@ -367,7 +349,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 11,
-    name: 'Shri Jasmine (Malligai) Divine Agarbathi',
+    name: 'Shri Jasmine (மல்லிகை · Malligai) Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹110',
@@ -395,7 +377,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 12,
-    name: 'Shri Lavender Divine Agarbathi',
+    name: 'Shri Lavender (லாவெண்டர்) Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹130',
@@ -423,7 +405,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 13,
-    name: 'Shri Thalampoo Divine Agarbathi',
+    name: 'Shri Thalampoo (தாழம்பூ) Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Fancy',
     price: '₹140',

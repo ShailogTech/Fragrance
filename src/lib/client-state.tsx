@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useRef, useCallback, useMemo, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import { loadCart, saveCart, fetchCart, normalizeCart, addLine, type CartLine } from '@/lib/cart'
@@ -20,7 +20,7 @@ import {
   type Session,
 } from '@/lib/auth'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
-import { adminProductsSeed, buildCategoryTree, type AdminProduct, type CategoryTreeNode } from '@/lib/catalog-data'
+import { adminProductsSeed, buildCategoryTree, resolveProductDetails, type AdminProduct, type CategoryTreeNode } from '@/lib/catalog-data'
 
 interface CartItem {
   id: number
@@ -340,9 +340,25 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
     [toast, wishlistItems],
   )
 
+  const hydratedCart = useMemo(() => {
+    const byId = new Map(
+      catalogProducts.map((p, idx) => [p.id, resolveProductDetails(p, idx)]),
+    )
+    return cart.map((item) => {
+      const live = byId.get(item.id)
+      if (!live) return item
+      return {
+        ...item,
+        name: live.name,
+        image: live.image,
+        price: live.price > 0 ? live.price : item.price,
+      }
+    })
+  }, [cart, catalogProducts])
+
   const value: ClientStateContextValue = {
     session,
-    cart,
+    cart: hydratedCart,
     cartCount,
     wishlist,
     wishlistItems,

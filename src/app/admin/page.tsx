@@ -584,23 +584,26 @@ export default function AdminDashboard() {
 
     let nextCatalog: AdminProduct[]
     if (editingProduct) {
-      nextCatalog = products.map((p) =>
-        p.id === editingProduct.id
-          ? {
-              ...p,
-              name,
-              category: productDraft.category.trim() || p.category,
-              subcategory: productDraft.subcategory.trim() || undefined,
-              price: formattedPrice,
-              stock,
-              status: computedStatus,
-              description: productDraft.description.trim() || p.description,
-              image: productDraft.image || p.image,
-            }
-          : p,
-      )
+      nextCatalog = products.map((p) => {
+        if (p.id !== editingProduct.id) return p
+        const nextPrimaryImage = productDraft.image || p.image
+        const imageChanged = Boolean(productDraft.image && productDraft.image !== p.image)
+        return {
+          ...p,
+          name,
+          category: productDraft.category.trim() || p.category,
+          subcategory: productDraft.subcategory.trim() || undefined,
+          price: formattedPrice,
+          stock,
+          status: computedStatus,
+          description: productDraft.description.trim() || p.description,
+          image: nextPrimaryImage,
+          images: imageChanged && nextPrimaryImage ? [nextPrimaryImage] : p.images,
+        }
+      })
     } else {
       const nextId = products.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1
+      const initialImage = productDraft.image || EXISTING_PRODUCT_IMAGES[0].url
       const newProduct: AdminProduct = {
         id: nextId,
         name,
@@ -612,7 +615,8 @@ export default function AdminDashboard() {
         sales: 0,
         rating: 4.8,
         description: productDraft.description.trim() || undefined,
-        image: productDraft.image || EXISTING_PRODUCT_IMAGES[0].url,
+        image: initialImage,
+        images: [initialImage],
         visible: true,
       }
       nextCatalog = [newProduct, ...products]
