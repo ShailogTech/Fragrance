@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Mail, Phone, ChevronsRight, Sparkles } from 'lucide-react'
+import { Mail, Phone, ChevronsRight, Sparkles, MapPin } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { BRAND_LOGO_URL } from '@/lib/catalog-data'
 
@@ -76,7 +76,7 @@ export function Footer() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
             {/* Brand Identity & Support Contact */}
-            <div className="sm:col-span-2 lg:col-span-5 space-y-4">
+            <div className="sm:col-span-2 lg:col-span-3 space-y-4">
               <Link href="/" className="inline-flex items-center gap-3.5 group">
                 <div className="w-12 h-12 rounded-xl bg-[#FAF6EE] border border-[#D4A853]/50 p-1.5 flex items-center justify-center shrink-0">
                   <Image
@@ -170,7 +170,7 @@ export function Footer() {
             </div>
 
             {/* Customer Care (Public & Authenticated User Routes Only) */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-4">
                 Customer Care
               </h3>
@@ -192,6 +192,25 @@ export function Footer() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            {/* Corporate Office */}
+            <div className="sm:col-span-2 lg:col-span-3">
+              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-4">
+                Corporate Office
+              </h3>
+              <div className="flex items-start gap-2.5 text-sm text-[#FAF6EE]/85 leading-relaxed">
+                <MapPin className="w-4 h-4 text-[#D4A853] shrink-0 mt-1" />
+                <address className="not-italic">
+                  2nd Floor, Sona Incubation Foundation,
+                  <br />
+                  Valliappa University Block,
+                  <br />
+                  Sona College of Technology Campus,
+                  <br />
+                  Salem – 636 005, Tamil Nadu, India.
+                </address>
+              </div>
             </div>
           </div>
         </div>

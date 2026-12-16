@@ -4,7 +4,7 @@
 
 export const ADMIN_PRODUCTS_KEY = 'shri:admin:products'
 export const CATALOG_VERSION_KEY = 'shri:admin:catalog_version'
-export const CATALOG_VERSION = 'v5-image-name-consistency'
+export const CATALOG_VERSION = 'v7-english-names'
 
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
@@ -99,9 +99,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 2,
-    // Headline on the product poster is Tamil: குங்குலியம். The incense tubes
-    // inside are labelled திருவாசம், preserved below as search keywords.
-    name: 'குங்குலியம்',
+    name: 'Kumkumiyam — Thiruvasagam Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Sambrani',
     price: '₹50',
@@ -121,17 +119,7 @@ export const adminProductsSeed: AdminProduct[] = [
     fragranceNotes: 'Natural Kunguliyam · Sacred Sambrani · Warm Woods',
     burnTime: '40–45 mins per stick',
     weight: '90g Box & Packet',
-    keywords: [
-      'agarbathi',
-      'traditional',
-      'sambrani',
-      'kunguliyam',
-      'thiruvasagam',
-      'திருவாசம்',
-      'குங்குலியம்',
-      'resin',
-      'pooja',
-    ],
+    keywords: ['agarbathi', 'traditional', 'sambrani', 'kumkumiyam', 'kunguliyam', 'thiruvasagam', 'resin', 'pooja'],
     visible: true,
     showOnHomepage: true,
     sortOrder: 2,
@@ -280,11 +268,9 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 8,
-    // Box label reads SAMBARANI (Tamil: சாம்பிராணி) / DIVINE INCENSE STICKS.
-    // Category/description are intentionally preserved for manual review.
-    name: 'SAMBARANI Divine Fragrance',
-    category: 'Sambrani Cups',
-    subcategory: 'Sambrani & Resin',
+    name: 'Shri Sambrani Divine Agarbathi',
+    category: 'Agarbathis',
+    subcategory: 'Sambrani',
     price: '₹180',
     stock: 175,
     status: 'Active',
@@ -351,7 +337,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 10,
-    name: 'CHAMPA Divine Fragrance',
+    name: 'Shri Champa Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹120',
@@ -379,7 +365,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 11,
-    name: 'JASMINE Divine Fragrance',
+    name: 'Shri Jasmine (Malligai) Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹110',
@@ -407,7 +393,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 12,
-    name: 'LAVENDER Divine Fragrance',
+    name: 'Shri Lavender Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Floral',
     price: '₹130',
@@ -435,7 +421,7 @@ export const adminProductsSeed: AdminProduct[] = [
   },
   {
     id: 13,
-    name: 'THALAMPOO Divine Fragrance',
+    name: 'Shri Thalampoo Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Fancy',
     price: '₹140',

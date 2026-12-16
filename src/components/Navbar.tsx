@@ -55,6 +55,7 @@ export function Navbar() {
   const displayWishlistCount = safeHydrated ? wishlistCount : 0
 
   const [shopMenuOpen, setShopMenuOpen] = useState(false)
+  const [agarbathiesMenuOpen, setAgarbathiesMenuOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([])
@@ -69,7 +70,11 @@ export function Navbar() {
   const overlayHistoryPushedRef = useRef(false)
 
   // Track topmost overlay for mobile/browser Back button closing
-  const hasActiveOverlay = mobileMenuOpen || shopMenuOpen || (suggestionsOpen && searchQuery.trim().length > 0)
+  const hasActiveOverlay =
+    mobileMenuOpen ||
+    shopMenuOpen ||
+    agarbathiesMenuOpen ||
+    (suggestionsOpen && searchQuery.trim().length > 0)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -92,6 +97,11 @@ export function Navbar() {
         setShopMenuOpen(false)
         return
       }
+      if (agarbathiesMenuOpen) {
+        overlayHistoryPushedRef.current = false
+        setAgarbathiesMenuOpen(false)
+        return
+      }
       if (suggestionsOpen) {
         overlayHistoryPushedRef.current = false
         setSuggestionsOpen(false)
@@ -100,7 +110,7 @@ export function Navbar() {
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [mobileMenuOpen, shopMenuOpen, suggestionsOpen])
+  }, [mobileMenuOpen, shopMenuOpen, agarbathiesMenuOpen, suggestionsOpen])
 
   const closeOverlayWithoutNav = useCallback((closer: () => void) => {
     closer()
@@ -120,6 +130,7 @@ export function Navbar() {
     overlayHistoryPushedRef.current = false
     setMobileMenuOpen(false)
     setShopMenuOpen(false)
+    setAgarbathiesMenuOpen(false)
     setSuggestionsOpen(false)
     setShowSearch(false)
     setHighlightedIndex(-1)
@@ -389,9 +400,9 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#FBF7F0]/95 backdrop-blur-md border-b border-[#E6DAC4]">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-4 xl:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 xl:gap-3">
           {/* Left: Mobile Menu + Brand Mark */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -403,7 +414,7 @@ export function Navbar() {
               <span>Menu</span>
             </button>
 
-            <Link href="/" className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+            <Link href="/" className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
               <Image
                 src={BRAND_LOGO_URL}
                 alt="Shri Fragrance"
@@ -411,23 +422,23 @@ export function Navbar() {
                 height={32}
                 className="h-7 sm:h-9 w-auto object-contain shrink-0"
               />
-              <span className="text-[13px] sm:text-[16px] font-semibold tracking-[0.04em] text-[#5E121B] whitespace-nowrap">
+              <span className="text-[13px] sm:text-[14px] xl:text-[15px] font-semibold tracking-[0.04em] text-[#5E121B] whitespace-nowrap">
                 SHRI FRAGRANCE
               </span>
             </Link>
           </div>
 
-          {/* Center: Desktop Primary Navigation */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-5">
+          {/* Center: Desktop Primary Navigation (Home, Shop, Agarbathies, Sambrani Cups, Combos, Our Story, Contact) */}
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-2.5 xl:gap-4">
             <Link
               href="/"
-              className={`inline-flex items-center gap-1.5 text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 text-[12px] xl:text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
                 pathname === '/'
                   ? 'text-[#5E121B] border-[#B88A3B]'
                   : 'text-[#3D1D17] border-transparent hover:text-[#5E121B] hover:border-[#B88A3B]'
               }`}
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
               <span>Home</span>
             </Link>
 
@@ -440,18 +451,18 @@ export function Navbar() {
                 type="button"
                 onClick={() => setShopMenuOpen((v) => !v)}
                 aria-expanded={shopMenuOpen}
-                className={`inline-flex items-center gap-1 text-[13px] font-medium py-2 border-b transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 text-[12px] xl:text-[13px] font-medium py-2 border-b transition-colors cursor-pointer whitespace-nowrap ${
                   pathname === '/collection'
                     ? 'text-[#5E121B] border-[#B88A3B]'
                     : 'text-[#3D1D17] border-transparent hover:text-[#5E121B]'
                 }`}
               >
                 <span>Shop</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />
               </button>
 
               {shopMenuOpen && (
-                <div className="absolute left-0 top-full pt-1 w-64 z-50">
+                <div className="absolute left-0 top-full pt-1 w-60 z-50">
                   <div className="rounded-xl bg-[#FBF7F0] border border-[#E6DAC4] shadow-lg py-2">
                     <Link
                       href="/collection"
@@ -470,56 +481,24 @@ export function Navbar() {
 
                     <div className="my-1.5 border-t border-[#E6DAC4]" />
 
-                    <div>
-                      <Link
-                        href="/collection?category=Agarbathis"
-                        onClick={closeOverlayForNav}
-                        className="block px-4 py-1.5 text-xs font-semibold text-[#5E121B] hover:bg-[#5E121B]/5 transition-colors"
-                      >
-                        Agarbathis
-                      </Link>
-                      <div className="pl-4 pr-2 space-y-0.5 pb-1">
-                        {AGARBATHIS_SUBCATEGORIES.map((sub) => (
-                          <div key={sub.label}>
-                            <Link
-                              href={`/collection?category=Agarbathis&sub=${encodeURIComponent(sub.label)}`}
-                              onClick={closeOverlayForNav}
-                              className="block px-3 py-1.5 text-xs font-medium text-[#3D1D17] rounded-md hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
-                            >
-                              {sub.label}
-                            </Link>
-                            {sub.children && (
-                              <div className="pl-3 space-y-0.5 border-l border-[#E6DAC4] ml-3">
-                                {sub.children.map((nested) => (
-                                  <Link
-                                    key={nested}
-                                    href={`/collection?category=Agarbathis&sub=${encodeURIComponent(nested)}`}
-                                    onClick={closeOverlayForNav}
-                                    className="block px-2.5 py-1 text-[11px] font-medium text-[#6B4A35] rounded-md hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
-                                  >
-                                    {nested}
-                                  </Link>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="my-1.5 border-t border-[#E6DAC4]" />
-
+                    <Link
+                      href="/collection?category=Agarbathis"
+                      onClick={closeOverlayForNav}
+                      className="block px-4 py-1.5 text-xs font-semibold text-[#5E121B] hover:bg-[#5E121B]/5 transition-colors"
+                    >
+                      Agarbathis
+                    </Link>
                     <Link
                       href="/collection?category=Sambrani+Cups"
                       onClick={closeOverlayForNav}
-                      className="block px-4 py-2 text-xs font-medium text-[#3D1D17] hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
+                      className="block px-4 py-1.5 text-xs font-medium text-[#3D1D17] hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
                     >
                       Sambrani Cups
                     </Link>
                     <Link
                       href="/collection?category=Combos"
                       onClick={closeOverlayForNav}
-                      className="block px-4 py-2 text-xs font-medium text-[#3D1D17] hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
+                      className="block px-4 py-1.5 text-xs font-medium text-[#3D1D17] hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
                     >
                       Combos
                     </Link>
@@ -528,9 +507,90 @@ export function Navbar() {
               )}
             </div>
 
+            <div
+              className="relative"
+              onMouseEnter={() => setAgarbathiesMenuOpen(true)}
+              onMouseLeave={() => setAgarbathiesMenuOpen(false)}
+            >
+              <div className="inline-flex items-center">
+                <Link
+                  href="/collection?category=Agarbathis"
+                  onClick={closeOverlayForNav}
+                  className="text-[12px] xl:text-[13px] font-medium py-2 border-b border-transparent text-[#3D1D17] hover:text-[#5E121B] hover:border-[#B88A3B] transition-colors whitespace-nowrap"
+                >
+                  Agarbathies
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setAgarbathiesMenuOpen((v) => !v)}
+                  aria-label="Toggle Agarbathies subcategories"
+                  aria-expanded={agarbathiesMenuOpen}
+                  className="p-1 text-[#3D1D17] hover:text-[#5E121B] cursor-pointer"
+                >
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </button>
+              </div>
+
+              {agarbathiesMenuOpen && (
+                <div className="absolute left-0 top-full pt-1 w-60 z-50">
+                  <div className="rounded-xl bg-[#FBF7F0] border border-[#E6DAC4] shadow-lg py-2">
+                    <Link
+                      href="/collection?category=Agarbathis"
+                      onClick={closeOverlayForNav}
+                      className="block px-4 py-1.5 text-xs font-semibold text-[#5E121B] hover:bg-[#5E121B]/5 transition-colors"
+                    >
+                      All Agarbathis
+                    </Link>
+                    <div className="my-1 border-t border-[#E6DAC4]" />
+                    <div className="px-2 space-y-0.5">
+                      {AGARBATHIS_SUBCATEGORIES.map((sub) => (
+                        <div key={sub.label}>
+                          <Link
+                            href={`/collection?category=Agarbathis&sub=${encodeURIComponent(sub.label)}`}
+                            onClick={closeOverlayForNav}
+                            className="block px-3 py-1.5 text-xs font-medium text-[#3D1D17] rounded-md hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
+                          >
+                            {sub.label}
+                          </Link>
+                          {sub.children && (
+                            <div className="pl-3 space-y-0.5 border-l border-[#E6DAC4] ml-3">
+                              {sub.children.map((nested) => (
+                                <Link
+                                  key={nested}
+                                  href={`/collection?category=Agarbathis&sub=${encodeURIComponent(nested)}`}
+                                  onClick={closeOverlayForNav}
+                                  className="block px-2.5 py-1 text-[11px] font-medium text-[#6B4A35] rounded-md hover:bg-[#5E121B]/5 hover:text-[#5E121B] transition-colors"
+                                >
+                                  {nested}
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/collection?category=Sambrani+Cups"
+              className="text-[12px] xl:text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
+            >
+              Sambrani Cups
+            </Link>
+
+            <Link
+              href="/collection?category=Combos"
+              className="text-[12px] xl:text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
+            >
+              Combos
+            </Link>
+
             <Link
               href="/our-story"
-              className={`text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
+              className={`text-[12px] xl:text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
                 pathname === '/our-story'
                   ? 'text-[#5E121B] border-[#B88A3B]'
                   : 'text-[#3D1D17] border-transparent hover:text-[#5E121B] hover:border-[#B88A3B]'
@@ -540,7 +600,7 @@ export function Navbar() {
             </Link>
             <Link
               href="/#contact"
-              className="text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
+              className="text-[12px] xl:text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
             >
               Contact
             </Link>
@@ -581,7 +641,7 @@ export function Navbar() {
                   aria-label="Search fragrances and categories"
                   aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
                   aria-autocomplete="list"
-                  className="h-9 w-40 xl:w-52 text-sm bg-white border-[#B88A3B]/40 focus:border-[#5E121B] pr-24"
+                  className="h-9 w-36 xl:w-44 text-sm bg-white border-[#B88A3B]/40 focus:border-[#5E121B] pr-24"
                 />
                 {searchQuery && (
                   <button

@@ -16,10 +16,54 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Shri Fragrance - Sacred South Indian Agarbathi & Pooja Essentials",
-  description: "Premium handcrafted agarbathi and traditional pooja essentials inspired by South Indian Hindu temples. Sandalwood, jasmine, nag champa and more.",
-  keywords: ["agarbathi", "incense", "pooja", "South Indian", "temple", "sandalwood", "nag champa", "shri fragrance"],
+  metadataBase: new URL("https://shrifragrance.in"),
+  title: {
+    default: "Shri Fragrance - Sacred South Indian Agarbathi & Pooja Essentials",
+    template: "%s | Shri Fragrance",
+  },
+  description:
+    "Premium handcrafted agarbathi, sambrani cups, and traditional pooja essentials inspired by South Indian temples. Sandalwood, jasmine, nag champa and more.",
+  keywords: [
+    "Shri Fragrance",
+    "agarbathi",
+    "incense",
+    "sambrani",
+    "pooja",
+    "South Indian",
+    "temple",
+    "sandalwood",
+    "nag champa",
+  ],
   authors: [{ name: "Shri Fragrance" }],
+  alternates: {
+    canonical: "https://shrifragrance.in/",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    url: "https://shrifragrance.in/",
+    siteName: "Shri Fragrance",
+    title: "Shri Fragrance - Sacred South Indian Agarbathi & Pooja Essentials",
+    description:
+      "Premium handcrafted agarbathi, sambrani cups, and traditional pooja essentials inspired by South Indian temples.",
+    images: [
+      {
+        url: "/icon-512x512.png",
+        width: 512,
+        height: 512,
+        alt: "Shri Fragrance Official Logo",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({
