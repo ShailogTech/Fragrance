@@ -57,6 +57,8 @@
 
 :root {
   --radius: 0.625rem;
+  /* Exact rendered height of the sticky global header (mobile + desktop). */
+  --shri-nav-h: 180px;
   --background: #FFF8E7;
   --foreground: #3D1C00;
   --card: #FFFDF5;
@@ -136,6 +138,34 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
     font-weight: 600;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --shri-nav-h: 134px;
+  }
+}
+
+/* ====== PROMO HERO (NIRMALAYA-INSPIRED) ====== */
+@keyframes promoHeroFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.promo-hero-enter {
+  animation: promoHeroFade 0.55s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo-hero-enter {
+    animation: none;
   }
 }
 

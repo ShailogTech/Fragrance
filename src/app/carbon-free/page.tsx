@@ -1,10 +1,28 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowLeft, Flower2, Flame, Sparkles, HeartHandshake } from 'lucide-react'
+import { Flower2, Flame, Sparkles, HeartHandshake } from 'lucide-react'
 import { Navbar } from '@/components/Navbar'
+import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import { Footer } from '@/components/Footer'
 import { ClientStateProvider } from '@/lib/client-state'
+
+const CARBON_FREE_HERO_SLIDES: PromoHeroSlide[] = [
+  {
+    badge: 'Charcoal-Free & Carbon-Free',
+    headline: 'Pure fragrance, gentler on your home',
+    subtext: 'Handcrafted without harsh charcoal accelerants since 1948',
+    highlights: ['Low-Smoke Burn', 'Temple-Blessed Flowers', 'CSIR-Inspired Purity'],
+    ctaLabel: 'Explore Collection',
+    ctaHref: '/collection',
+    images: [
+      { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine Divine Fragrance pack' },
+      { src: '/images/products/sandal-02-photoshoot.jpg', alt: 'Sandal Divine Fragrance pack' },
+      { src: '/images/products/lavender-02-photoshoot.jpg', alt: 'Lavender Divine Fragrance pack' },
+      { src: '/images/products/rose-02-photoshoot.jpg', alt: 'Rose Divine Fragrance pack' },
+    ],
+  },
+]
 
 export default function CarbonFreePage() {
   return (
@@ -13,32 +31,11 @@ export default function CarbonFreePage() {
         <Navbar />
 
         <main className="flex-1">
-          <section className="bg-[#5E121B] text-[#FAF6EE] border-b border-[#D4A853]/35">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-4">
-              <Link
-                href="/collection"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5C16C] hover:text-[#FAF6EE] transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Collection</span>
-              </Link>
-
-              <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#E5C16C]">
-                <Sparkles className="w-4 h-4 text-[#D4A853]" />
-                <span>Clean Devotional Craftsmanship Since 1948</span>
-              </p>
-
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
-                Charcoal-Free &amp; Carbon-Free Crafting
-              </h1>
-
-              <p className="text-sm sm:text-base text-[#FAF6EE]/85 max-w-3xl leading-relaxed">
-                At Shri Fragrance, every prayer deserves a fragrance that feels pure, calming, and
-                gentle on your home environment. Our incense blends are formulated without harsh
-                charcoal accelerants, honoring South Indian temple traditions since 1948.
-              </p>
-            </div>
-          </section>
+          <PromoHero
+            slides={CARBON_FREE_HERO_SLIDES}
+            backLink={{ href: '/collection', label: 'Back to Collection' }}
+            ariaLabel="Carbon-free craftsmanship hero"
+          />
 
           <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { X, ChevronDown, ChevronRight, ShoppingCart, User, LogIn, ArrowRight, Home, Heart, Gift } from 'lucide-react'
+import { X, ChevronDown, ChevronUp, ChevronRight, ShoppingCart, User, LogIn, UserPlus, LogOut, ArrowRight, Home, Heart, Gift } from 'lucide-react'
 import { BRAND_LOGO_URL, type CategoryTreeNode } from '@/lib/catalog-data'
 import type { Session } from '@/lib/auth'
 
@@ -16,6 +16,7 @@ interface MobileCategoryNavProps {
   cartCount: number
   wishlistCount?: number
   session: Session | null
+  onSignOut?: () => void
 }
 
 export function MobileCategoryNav({
@@ -26,14 +27,20 @@ export function MobileCategoryNav({
   cartCount,
   wishlistCount = 0,
   session,
+  onSignOut,
 }: MobileCategoryNavProps) {
   const router = useRouter()
   const [expandedKey, setExpandedKey] = useState<string | null>('Agarbathis')
+  const [accountOpen, setAccountOpen] = useState(false)
   const [isHydrated, setIsHydrated] = useState(false)
 
   useEffect(() => {
     queueMicrotask(() => setIsHydrated(true))
   }, [])
+
+  useEffect(() => {
+    if (!open) queueMicrotask(() => setAccountOpen(false))
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -345,61 +352,146 @@ export function MobileCategoryNav({
           })}
         </nav>
 
-        {/* Bottom One-Handed Quick Bar (icon above label) */}
-        <div className="border-t border-[#B88A3B]/20 bg-white/90 px-4 py-2.5 grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => handleNavigate('/wishlist')}
-            className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] text-[#5E121B] text-[11px] font-semibold hover:bg-[#F3EAD8] transition-colors"
-          >
-            <span className="relative inline-flex items-center justify-center">
-              <Heart className="w-4 h-4 shrink-0" />
-              {wishlistCount > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#B88A3B] text-white text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
-                  {wishlistCount}
-                </span>
+        {/* Bottom One-Handed Quick Bar (Account holds Wishlist & Sign Out) */}
+        <div className="border-t border-[#B88A3B]/20 bg-white/90">
+          {accountOpen && (
+            <div className="border-b border-[#B88A3B]/20 bg-[#FBF7F0] px-4 py-3">
+              {session ? (
+                <>
+                  <div className="mb-2.5 px-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A6B2E]">
+                      Signed in
+                    </p>
+                    <p className="truncate text-sm font-semibold text-[#5E121B]">{session.name}</p>
+                    <p className="truncate text-[11px] text-[#7A5C38]">{session.email}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate(session.role === 'admin' ? '/admin' : '/dashboard')}
+                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
+                    >
+                      <User className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{session.role === 'admin' ? 'Admin' : 'My Account'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('/wishlist')}
+                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
+                    >
+                      <Heart
+                        className={`h-4 w-4 shrink-0 ${
+                          wishlistCount > 0 ? 'fill-current text-[#8A2430]' : ''
+                        }`}
+                      />
+                      <span className="truncate">Wishlist</span>
+                      {wishlistCount > 0 && (
+                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B88A3B]/15 px-1.5 text-[11px] font-bold tabular-nums text-[#5E121B]">
+                          {wishlistCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onSignOut) onSignOut()
+                      else onClose()
+                    }}
+                    className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#8A2430]/25 bg-white text-[13px] font-semibold text-[#8A2430] transition-colors hover:bg-[#8A2430]/5"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" />
+                    <span>Sign Out</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('/login')}
+                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
+                    >
+                      <LogIn className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Sign In</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('/signup')}
+                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
+                    >
+                      <UserPlus className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Create Account</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('/wishlist')}
+                    className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-white text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
+                  >
+                    <Heart
+                      className={`h-4 w-4 shrink-0 ${
+                        wishlistCount > 0 ? 'fill-current text-[#8A2430]' : ''
+                      }`}
+                    />
+                    <span>Wishlist</span>
+                    {wishlistCount > 0 && (
+                      <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B88A3B]/15 px-1.5 text-[11px] font-bold tabular-nums text-[#5E121B]">
+                        {wishlistCount}
+                      </span>
+                    )}
+                  </button>
+                </>
               )}
-            </span>
-            <span className="leading-none whitespace-nowrap">Wishlist</span>
-          </button>
+            </div>
+          )}
 
-          <button
-            type="button"
-            onClick={() => handleNavigate('/cart')}
-            className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] text-[#5E121B] text-[11px] font-semibold hover:bg-[#F3EAD8] transition-colors"
-          >
-            <span className="relative inline-flex items-center justify-center">
-              <ShoppingCart className="w-4 h-4 shrink-0" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
-                  {cartCount}
-                </span>
-              )}
-            </span>
-            <span className="leading-none whitespace-nowrap">Cart</span>
-          </button>
-
-          {session ? (
+          <div className="grid grid-cols-2 gap-2 px-4 py-2.5">
             <button
               type="button"
-              onClick={() => handleNavigate(session.role === 'admin' ? '/admin' : '/dashboard')}
-              className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg bg-[#5E121B] text-[#FAF6EE] text-[11px] font-semibold hover:bg-[#450B12] transition-colors px-1"
+              onClick={() => handleNavigate('/cart')}
+              className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] text-[#5E121B] text-[11px] font-semibold hover:bg-[#F3EAD8] transition-colors"
             >
-              <User className="w-4 h-4 shrink-0" />
-              <span className="leading-none truncate max-w-full">
-                {session.role === 'admin' ? 'Admin' : 'My Account'}
+              <span className="relative inline-flex items-center justify-center">
+                <ShoppingCart className="w-4 h-4 shrink-0" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
+                    {cartCount}
+                  </span>
+                )}
+              </span>
+              <span className="leading-none whitespace-nowrap">Cart</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAccountOpen((v) => !v)}
+              aria-expanded={accountOpen}
+              aria-label="Account options"
+              className={`flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg border text-[11px] font-semibold transition-colors ${
+                accountOpen
+                  ? 'border-[#5E121B] bg-[#5E121B] text-[#FAF6EE]'
+                  : 'border-[#B88A3B]/35 bg-[#FAF6EE] text-[#5E121B] hover:bg-[#F3EAD8]'
+              }`}
+            >
+              <span className="relative inline-flex items-center justify-center">
+                <User className="w-4 h-4 shrink-0" />
+                {session && wishlistCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#B88A3B] text-white text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
+                    {wishlistCount}
+                  </span>
+                )}
+              </span>
+              <span className="flex items-center gap-1 leading-none whitespace-nowrap">
+                Account
+                <ChevronUp
+                  className={`h-3 w-3 transition-transform duration-200 ${
+                    accountOpen ? '' : 'rotate-180'
+                  }`}
+                />
               </span>
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleNavigate('/login')}
-              className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg bg-[#5E121B] text-[#FAF6EE] text-[11px] font-semibold hover:bg-[#450B12] transition-colors"
-            >
-              <LogIn className="w-4 h-4 shrink-0" />
-              <span className="leading-none whitespace-nowrap">Sign In</span>
-            </button>
-          )}
+          </div>
         </div>
       </aside>
     </div>

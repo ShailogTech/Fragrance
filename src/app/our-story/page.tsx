@@ -3,7 +3,25 @@ import Image from 'next/image'
 import { ArrowLeft, ChevronsRight } from 'lucide-react'
 import { ClientStateProvider } from '@/lib/client-state'
 import { Navbar } from '@/components/Navbar'
+import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import { Footer } from '@/components/Footer'
+
+const STORY_HERO_SLIDES: PromoHeroSlide[] = [
+  {
+    badge: 'Shri Fragrance · Est. 1948',
+    headline: 'A legacy of divine fragrance',
+    subtext: 'Born of temples, reborn in your home · Handcrafted since 1948',
+    highlights: ['Temple-Blessed Flowers', 'Charcoal-Free', 'Made in South India'],
+    ctaLabel: 'Read Our Journey',
+    ctaHref: '#story',
+    images: [
+      { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance pack' },
+      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chadhana Raajaa agarbathi pack' },
+      { src: '/images/products/chandan-02-photoshoot.jpg', alt: 'Chandanmala pack' },
+      { src: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', alt: 'Divine Fragrance Collections box' },
+    ],
+  },
+]
 
 export default function OurStoryPage() {
   return (
@@ -12,50 +30,15 @@ export default function OurStoryPage() {
         <Navbar />
 
         <main className="flex-1">
-          {/* Editorial Hero Header */}
-          <section className="relative overflow-hidden bg-[#4E0D15] text-[#FAF6EE] border-b border-[#D4A853]/35">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-              <div className="mb-6">
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#E5C16C] hover:text-white transition-colors"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Back to Home</span>
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                <div className="lg:col-span-7 space-y-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E5C16C]">
-                    Shri Fragrance · Est. 1948
-                  </p>
-                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight text-white">
-                    Our Brand Story
-                  </h1>
-                  <p className="text-lg sm:text-xl font-medium text-[#EFE2CE]">
-                    A Legacy of Divine Fragrance Since 1948
-                  </p>
-                </div>
-
-                <div className="lg:col-span-5">
-                  <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-[#D4A853]/40 bg-[#2D0A0E]">
-                    <Image
-                      src="/images/temple-panorama.png"
-                      alt="Sacred South Indian temple heritage"
-                      width={800}
-                      height={500}
-                      priority
-                      placeholder="blur" blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z" className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+          {/* Nirmalaya-Inspired Editorial Hero */}
+          <PromoHero
+            slides={STORY_HERO_SLIDES}
+            backLink={{ href: '/', label: 'Back to Home' }}
+            ariaLabel="Our story hero"
+          />
 
           {/* Story Content */}
-          <article className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
+          <article id="story" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
             {/* Section 1: Legacy Since 1948 */}
             <section className="rounded-2xl bg-white border border-[#E6DAC4] p-6 sm:p-10 shadow-xs space-y-5">
               <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">

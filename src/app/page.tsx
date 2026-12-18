@@ -29,7 +29,7 @@ import {
 import Image from 'next/image'
 import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
 import { ProductImage } from '@/components/ProductImage'
-import { HeroBloomingTitle } from '@/components/HeroBloomingTitle'
+import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
@@ -74,6 +74,65 @@ function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
       }
     })
 }
+
+const HOME_HERO_SLIDES: PromoHeroSlide[] = [
+  {
+    badge: 'Sacred Agarbathis · Since 1948',
+    headline: 'Divine fragrance for every moment',
+    subtext: 'Handcrafted from temple-blessed flowers · Charcoal-free',
+    highlights: ['CHAMPA', 'JASMINE', 'LAVENDER', 'ROSE'],
+    ctaLabel: 'Shop Sacred Agarbathis',
+    ctaHref: '/collection?category=Agarbathis',
+    images: [
+      { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance agarbathi pack' },
+      { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine Divine Fragrance agarbathi pack' },
+      { src: '/images/products/lavender-02-photoshoot.jpg', alt: 'Lavender Divine Fragrance agarbathi pack' },
+      { src: '/images/products/rose-02-photoshoot.jpg', alt: 'Rose Divine Fragrance agarbathi pack' },
+    ],
+  },
+  {
+    badge: 'Temple Combos',
+    headline: 'Buy any 4 packs at just ₹300',
+    subtext: 'Offer auto applied at checkout · Sacred gifting packs',
+    highlights: ['Agarbathis', 'Sambrani Cups', 'Pooja Combos'],
+    ctaLabel: 'Shop Combos',
+    ctaHref: '/collection?category=Combos',
+    images: [
+      { src: '/assets/aistudio/image_03d49030.png', alt: 'BLR Combo pack' },
+      { src: '/assets/aistudio/image_5195317e.png', alt: 'SMB Combo pack' },
+      { src: '/assets/aistudio/image_7223406a.png', alt: 'Pooja Sugandham 4-in-1 Combo pack' },
+      { src: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', alt: 'Divine Fragrance Collections gift box' },
+    ],
+  },
+  {
+    badge: 'Sambrani Cups',
+    headline: 'Pure temple sambrani ritual',
+    subtext: '100% natural resins · Charcoal-free sacred aroma',
+    highlights: ['Chandan', 'Turmeric', 'Sambrani'],
+    ctaLabel: 'Explore Sambrani Cups',
+    ctaHref: '/collection?category=Sambrani+Cups',
+    images: [
+      { src: '/images/products/chandan-02-photoshoot.jpg', alt: 'Chandanmala sambrani cup' },
+      { src: '/images/products/turmeric-cup.jpg', alt: 'Turmeric sambrani cup' },
+      { src: '/images/products/chandanmala-cup.jpg', alt: 'Chandanmala cup' },
+      { src: '/images/products/sambarani-02-photoshoot.jpg', alt: 'Sambarani Divine Fragrance pack' },
+    ],
+  },
+  {
+    badge: 'Temple Collection',
+    headline: 'Mukthi · Bhakthi · Sakthi',
+    subtext: 'Sacred temple fragrances crafted since 1948',
+    highlights: ['Mukthi', 'Bhakthi', 'Sakthi'],
+    ctaLabel: 'View Best Sellers',
+    ctaHref: '/collection?category=Best+Sellers',
+    images: [
+      { src: '/images/products/mukthi-02-photoshoot.jpg', alt: 'Mukthi agarbathi pack' },
+      { src: '/images/products/sakthi-02-photoshoot.jpg', alt: 'Sakthi agarbathi pack' },
+      { src: '/images/products/bhakthi.jpg', alt: 'Bhakthi agarbathi pack' },
+      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chadhana Raajaa agarbathi pack' },
+    ],
+  },
+]
 
 function ProductShowcaseCard({
   product,
@@ -279,50 +338,8 @@ function HomeContent() {
       <Navbar />
 
       <main className="flex-1">
-        {/* ====== 3. STATIC EDITORIAL HERO SECTION ====== */}
-        <section
-          id="home"
-          className="relative overflow-hidden bg-[#1A0704] border-b border-[#D4A853]/30 min-h-[380px] sm:min-h-[460px] lg:min-h-[540px] lg:h-[min(calc(100svh-76px),680px)] flex items-end lg:items-center"
-        >
-          {/* Full-Bleed Static South Indian Heritage Image */}
-          <Image
-            src="/images/about-bg.png"
-            alt="Sacred South Indian temple with marigold garlands and brass oil lamps"
-            fill
-            priority
-            sizes="100vw"
-            placeholder="blur" blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z" className="object-cover object-center select-none"
-          />
-
-          {/* Subtle Gradient Scrim for Crisp Text Contrast */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#1A0704]/90 via-[#1A0704]/50 to-[#1A0704]/25 lg:bg-gradient-to-r lg:from-[#1A0704]/88 lg:via-[#1A0704]/50 lg:to-transparent"
-          />
-
-          {/* Editorial Headline & CTA */}
-          <div className="relative z-10 w-full">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-16">
-              <div className="max-w-md lg:max-w-[480px] mx-auto lg:mx-0 text-center lg:text-left">
-                <HeroBloomingTitle />
-
-                <p className="mt-3 sm:mt-4 text-sm sm:text-base text-[#EFE2CE] leading-relaxed">
-                  Elevate your prayers, fill your home with positivity.
-                </p>
-
-                <div className="mt-5 sm:mt-6 flex justify-center lg:justify-start">
-                  <Link
-                    href="#products"
-                    className="inline-flex items-center gap-2.5 px-7 py-3 sm:py-3.5 rounded-full bg-[#FAF6EE] hover:bg-[#F0E3CC] text-[#5E121B] text-xs sm:text-sm font-medium tracking-wide shadow-lg shadow-black/25 transition-all hover:-translate-y-0.5"
-                  >
-                    <span>Explore Collections</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* ====== NIRMALAYA-INSPIRED PROMOTIONAL HERO ====== */}
+        <PromoHero id="home" slides={HOME_HERO_SLIDES} ariaLabel="Featured collection hero" />
 
         {/* ====== DISCOVER BY RITUAL CATEGORY SECTION (BURGUNDY) ====== */}
         <section className="py-10 sm:py-12 bg-gradient-to-b from-[#4E0D15] via-[#5E121B] to-[#3B0A10] text-[#FAF6EE] border-b border-[#D4A853]/30">

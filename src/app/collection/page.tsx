@@ -30,7 +30,7 @@ import {
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
-import { HeroBanner, type HeroSlide } from '@/components/HeroBanner'
+import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import { ProductImage } from '@/components/ProductImage'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
@@ -82,16 +82,22 @@ type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'rating'
 
 const COLLECTION_TABS = ['All', 'Best Sellers', 'Combos', 'Agarbathis', 'Sambrani Cups', 'Others'] as const
 
-function getCollectionHeroSlide(activeCategory: string, activeSub: string): HeroSlide {
+function getCollectionHeroSlide(activeCategory: string, activeSub: string): PromoHeroSlide {
   const cat = activeCategory.toLowerCase()
   if (cat === 'combos') {
     return {
       badge: activeSub ? `COMBOS · ${activeSub.toUpperCase()}` : 'SACRED COMBOS',
       headline: 'Customizable Pooja Combos',
       subtext: '2-in-1, 4-in-1, 6-in-1, BLR & SMB Combo Packs',
+      highlights: ['BLR Combo', 'SMB Combo', 'Pooja Sugandham'],
       ctaLabel: 'Browse Combos',
       ctaHref: '#collection-grid',
-      image: '/images/hero-banner-sticks.jpg',
+      images: [
+        { src: '/assets/aistudio/image_03d49030.png', alt: 'BLR Combo pack' },
+        { src: '/assets/aistudio/image_5195317e.png', alt: 'SMB Combo pack' },
+        { src: '/assets/aistudio/image_7223406a.png', alt: 'Pooja Sugandham 4-in-1 Combo pack' },
+        { src: '/assets/aistudio/image_89db4973.png', alt: 'Shri Pooja Sugandha pack' },
+      ],
     }
   }
   if (cat === 'sambrani cups') {
@@ -99,9 +105,15 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Hero
       badge: activeSub ? `SAMBRANI CUPS · ${activeSub.toUpperCase()}` : 'SAMBRANI CUPS',
       headline: 'Pure Temple Sambrani',
       subtext: '100% Natural Resin · Charcoal-Free Sacred Aroma',
+      highlights: ['Chandan', 'Turmeric', 'Sambrani'],
       ctaLabel: 'Browse Sambrani Cups',
       ctaHref: '#collection-grid',
-      image: '/images/hero-banner-sticks.jpg',
+      images: [
+        { src: '/images/products/chandan-02-photoshoot.jpg', alt: 'Chandanmala sambrani cup' },
+        { src: '/images/products/turmeric-cup.jpg', alt: 'Turmeric sambrani cup' },
+        { src: '/images/products/chandanmala-cup.jpg', alt: 'Chandanmala cup' },
+        { src: '/images/products/sambarani-02-photoshoot.jpg', alt: 'Sambarani Divine Fragrance pack' },
+      ],
     }
   }
   if (cat === 'agarbathis') {
@@ -109,9 +121,15 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Hero
       badge: activeSub ? `AGARBATHIS · ${activeSub.toUpperCase()}` : 'AGARBATHIS',
       headline: 'Handcrafted Agarbathis',
       subtext: 'Made from Sacred Temple Flowers · Charcoal Free',
+      highlights: ['Floral', 'Traditional', 'Fancy', 'Jumbo'],
       ctaLabel: 'Browse Agarbathis',
       ctaHref: '#collection-grid',
-      image: '/images/hero-banner-sticks.jpg',
+      images: [
+        { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance agarbathi pack' },
+        { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chadhana Raajaa agarbathi pack' },
+        { src: '/images/products/divya-gandha-02-photoshoot.jpg', alt: 'Sugandha Divya agarbathi pack' },
+        { src: '/images/products/raja-parimala-champa-02-photoshoot.jpg', alt: 'Raja Parimala Champa agarbathi pack' },
+      ],
     }
   }
   if (cat === 'best sellers') {
@@ -119,18 +137,46 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Hero
       badge: 'BEST SELLERS',
       headline: 'Most Loved Fragrances',
       subtext: 'Trusted by 500K+ Families Since 1948',
+      highlights: ['Mukthi', 'Sakthi', 'Bhakthi'],
       ctaLabel: 'Shop Best Sellers',
       ctaHref: '#collection-grid',
-      image: '/images/hero-banner-sticks.jpg',
+      images: [
+        { src: '/images/products/mukthi-02-photoshoot.jpg', alt: 'Mukthi agarbathi pack' },
+        { src: '/images/products/sakthi-02-photoshoot.jpg', alt: 'Sakthi agarbathi pack' },
+        { src: '/images/products/bhakthi.jpg', alt: 'Bhakthi agarbathi pack' },
+        { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chadhana Raajaa agarbathi pack' },
+      ],
+    }
+  }
+  if (cat === 'others') {
+    return {
+      badge: 'POOJA ESSENTIALS',
+      headline: 'Sacred Ritual Essentials',
+      subtext: 'Gift boxes, loban, long sticks & pooja favourites',
+      highlights: ['Gift Box', 'White Loban', 'Big Sticks'],
+      ctaLabel: 'Explore Essentials',
+      ctaHref: '#collection-grid',
+      images: [
+        { src: '/images/products/gift-box.jpg', alt: 'Shri Fragrance gift box' },
+        { src: '/images/products/white-loban.jpg', alt: 'White Loban pack' },
+        { src: '/images/products/big-stick-5-feet.jpg', alt: 'Big Stick 5 feet pack' },
+        { src: '/images/products/tikki.jpg', alt: 'Tikki pack' },
+      ],
     }
   }
   return {
     badge: 'SACRED COLLECTION',
     headline: 'Sacred Temple Origins',
     subtext: 'Handcrafted Agarbathis, Sambrani Cups & Pooja Packs',
+    highlights: ['Agarbathis', 'Sambrani Cups', 'Combos'],
     ctaLabel: 'Explore Catalog',
     ctaHref: '#collection-grid',
-    image: '/images/hero-banner-sticks.jpg',
+    images: [
+      { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance pack' },
+      { src: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', alt: 'Divine Fragrance Collections box' },
+      { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine Divine Fragrance pack' },
+      { src: '/images/products/sandal-02-photoshoot.jpg', alt: 'Sandal Divine Fragrance pack' },
+    ],
   }
 }
 
@@ -304,10 +350,10 @@ function CollectionInner({
       <Navbar />
 
       {/* ===== Collection Hero Banner ===== */}
-      <HeroBanner slides={heroSlides} compact />
+      <PromoHero slides={heroSlides} ariaLabel="Collection hero" />
 
       {/* ===== Filter & Category Bar (Search lives only in Navbar) ===== */}
-      <section className="sticky top-14 sm:top-16 z-30 bg-[#FAF6EE]/95 backdrop-blur-md border-b border-[#B88A3B]/20">
+      <section className="sticky top-[var(--shri-nav-h)] z-30 bg-[#FAF6EE]/95 backdrop-blur-md border-b border-[#B88A3B]/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-2.5">
           {/* Breadcrumbs + Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3">

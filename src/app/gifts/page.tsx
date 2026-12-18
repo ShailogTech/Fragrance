@@ -3,16 +3,15 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ProductImage } from '@/components/ProductImage'
+import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import {
   Gift,
   Check,
   Minus,
   Plus,
-  Sparkles,
   MessageCircle,
   ExternalLink,
   AlertCircle,
-  ArrowLeft,
 } from 'lucide-react'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
@@ -34,6 +33,23 @@ import {
 } from '@/lib/whatsapp'
 
 const GIFT_HAMPER_SHOWCASE_IMAGE = '/assets/aistudio/image_236a1368.png'
+
+const GIFT_HERO_SLIDES: PromoHeroSlide[] = [
+  {
+    badge: 'Bespoke Festive & Temple Gifting',
+    headline: 'Gift the aroma of devotion',
+    subtext: 'Customizable sacred fragrance hampers with a personal note',
+    highlights: ['Tailored to Every Occasion', 'Handcrafted Since 1948', 'Pan-India Delivery'],
+    ctaLabel: 'Build Your Gift Hamper',
+    ctaHref: '#gift-builder',
+    images: [
+      { src: GIFT_HAMPER_SHOWCASE_IMAGE, alt: 'Shri Fragrance Divine Gift Hamper' },
+      { src: '/images/products/gift-box.jpg', alt: 'Shri Fragrance gift box' },
+      { src: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', alt: 'Divine Fragrance Collections gift box' },
+      { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance pack' },
+    ],
+  },
+]
 
 interface FormErrors {
   recipientName?: string
@@ -158,61 +174,15 @@ function GiftsPageInner() {
       <Navbar />
 
       <main className="flex-1">
-        {/* Top Heritage Banner */}
-        <section className="bg-gradient-to-b from-[#4B0F1A] to-[#5E121B] text-[#FAF6EE] border-b border-[#D4A853]/35">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5C16C] hover:text-[#FAF6EE] transition-colors mb-5"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Home</span>
-            </Link>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 space-y-4">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#E5C16C]">
-                  <Sparkles className="w-4 h-4 text-[#D4A853]" />
-                  <span>Bespoke Festive &amp; Temple Gifting</span>
-                </p>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#FAF6EE]">
-                  Customize Your Divine Gift Hamper
-                </h1>
-                <p className="text-sm sm:text-base text-[#FAF6EE]/85 max-w-2xl leading-relaxed">
-                  Curate a thoughtful South Indian fragrance hamper with your choice of handcrafted
-                  agarbathis, sambrani cups, and sacred pooja combos, accompanied by a personal note
-                  for your loved ones.
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#E5C16C]">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2E0810]/70 border border-[#D4A853]/35">
-                    <Gift className="w-3.5 h-3.5" />
-                    <span>Tailored to Every Occasion</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2E0810]/70 border border-[#D4A853]/35">
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Direct WhatsApp Ordering ({activeDisplayNumber})</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-5">
-                <div className="rounded-2xl bg-[#FAF6EE] border border-[#D4A853]/50 shadow-xl max-w-md mx-auto lg:ml-auto overflow-hidden">
-                  <div className="relative aspect-square w-full overflow-hidden bg-[#2E0810]">
-                    <ProductImage
-                      src={GIFT_HAMPER_SHOWCASE_IMAGE}
-                      alt="Sri Fragrance Divine Gift Hamper"
-                      sizes="(max-width: 1024px) 100vw, 448px"
-                      priority
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* Nirmalaya-Inspired Gifting Hero */}
+        <PromoHero
+          slides={GIFT_HERO_SLIDES}
+          backLink={{ href: '/', label: 'Back to Home' }}
+          ariaLabel="Gifting hero"
+        />
 
         {/* Customization Form & Summary */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <section id="gift-builder" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Form */}
             <div className="lg:col-span-7 space-y-6">
@@ -442,7 +412,7 @@ function GiftsPageInner() {
             </div>
 
             {/* Right: Customization Summary & Place Your Order */}
-            <div className="lg:col-span-5 lg:sticky lg:top-24">
+            <div className="lg:col-span-5 lg:sticky lg:top-[calc(var(--shri-nav-h)+20px)]">
               <div className="rounded-2xl bg-white border border-[#D4A853]/60 shadow-md overflow-hidden">
                 <div className="bg-[#5E121B] text-[#FAF6EE] px-5 py-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">

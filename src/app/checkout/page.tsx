@@ -331,7 +331,7 @@ function CheckoutContent() {
             </section>
 
             {/* RIGHT: Summary */}
-            <aside className="lg:sticky lg:top-24 h-fit">
+            <aside className="lg:sticky lg:top-[calc(var(--shri-nav-h)+20px)] h-fit">
               <div className="bg-white rounded-2xl border border-[#E6DAC4] shadow-sm p-5">
                 <h2 className="text-base font-bold text-[#5E121B] mb-4 flex items-center gap-2">
                   <Flame className="w-4 h-4 text-[#D4A853]" /> Order Summary
