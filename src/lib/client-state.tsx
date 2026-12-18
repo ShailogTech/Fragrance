@@ -52,7 +52,7 @@ interface ClientStateContextValue {
     silent?: boolean,
     quantity?: number,
   ) => boolean
-  updateCartQuantity: (id: number, delta: number) => void
+  updateCartQuantity: (id: number, delta: number, stockLimit?: number) => void
   removeFromCart: (id: number) => void
   clearCart: () => void
   handleToggleWishlist: (
@@ -259,13 +259,16 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
   const wishlistCount = wishlistItems.length
 
   const updateCartQuantity = useCallback(
-    (id: number, delta: number) => {
+    (id: number, delta: number, stockLimit?: number) => {
       const step = Math.trunc(delta)
       if (!step) return
+      const upperLimit = Number.isFinite(stockLimit)
+        ? Math.max(1, Math.min(99, Math.trunc(stockLimit as number)))
+        : 99
       commitCart((prev) =>
         prev.map((item) =>
           item.id === id
-            ? { ...item, quantity: Math.min(99, Math.max(1, item.quantity + step)) }
+            ? { ...item, quantity: Math.min(upperLimit, Math.max(1, item.quantity + step)) }
             : item,
         ),
       )

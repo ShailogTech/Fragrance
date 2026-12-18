@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -59,6 +59,7 @@ export function PromoHero({
   const count = slides.length
   const [activeIndex, setActiveIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  const touchStartX = useRef<number | null>(null)
 
   const safeIndex = count > 0 ? activeIndex % count : 0
   const current = slides[safeIndex] ?? slides[0]
@@ -79,6 +80,15 @@ export function PromoHero({
     return () => clearInterval(timer)
   }, [count, paused])
 
+  useEffect(() => {
+    slides.forEach((slide) => {
+      slide.images.slice(0, 4).forEach((image) => {
+        const preload = new window.Image()
+        preload.src = image.src
+      })
+    })
+  }, [slides])
+
   if (!current) return null
 
   const images = current.images.slice(0, 4)
@@ -90,6 +100,23 @@ export function PromoHero({
       aria-label={ariaLabel}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={(event) => {
+        touchStartX.current = event.touches[0]?.clientX ?? null
+        setPaused(true)
+      }}
+      onTouchEnd={(event) => {
+        if (touchStartX.current === null) return
+        const endX = event.changedTouches[0]?.clientX
+        if (typeof endX === 'number') {
+          const distance = endX - touchStartX.current
+          if (Math.abs(distance) >= 50) {
+            if (distance > 0) goPrev()
+            else goNext()
+          }
+        }
+        touchStartX.current = null
+        setPaused(false)
+      }}
       className="relative isolate w-full overflow-hidden border-b border-black/10 bg-[#F3E7D3]"
     >
       {/* Full-bleed active product image */}
@@ -99,7 +126,9 @@ export function PromoHero({
           alt=""
           fill
           sizes="100vw"
-          priority
+          priority={safeIndex === 0}
+          loading={safeIndex === 0 ? 'eager' : 'eager'}
+          quality={85}
           className="object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/25 to-transparent" />
@@ -112,7 +141,7 @@ export function PromoHero({
           {/* Editorial copy */}
           <div
             key={`promo-copy-${safeIndex}`}
-            className="promo-hero-enter relative z-10 flex w-full max-w-[680px] flex-col items-center justify-center px-5 py-12 text-center sm:px-10 sm:py-14 lg:ml-10 lg:items-start lg:px-6 lg:py-16 lg:text-left xl:ml-14 xl:px-8"
+            className="promo-hero-enter relative z-10 flex w-full max-w-[620px] flex-col items-start justify-center px-5 py-12 text-left sm:px-10 sm:py-14 lg:ml-10 lg:px-6 lg:py-16 xl:ml-14 xl:px-8"
           >
             {backLink && (
               <Link
@@ -124,25 +153,19 @@ export function PromoHero({
               </Link>
             )}
 
-            <div className="inline-flex items-center rounded-full border border-[#E5C16C]/55 bg-black/45 px-4 py-2 text-[#FFF8EC] backdrop-blur-md sm:px-5">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] sm:text-[11px] sm:tracking-[0.22em]">
-                {current.badge}
-              </span>
-            </div>
-
             <h1
-              className="mt-5 max-w-[620px] text-balance text-[34px] font-semibold leading-[1.12] tracking-[-0.025em] text-[#FFF8EC] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:mt-6 sm:text-[46px] sm:leading-[1.08] lg:text-[50px] xl:text-[56px]"
+              className="mt-0 max-w-[560px] text-balance text-[32px] font-semibold leading-[1.12] text-[#FFF8EC] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:text-[40px] sm:leading-[1.08] lg:text-[44px] xl:text-[48px]"
               style={{ fontFamily: 'var(--font-playfair), Georgia, "Times New Roman", serif' }}
             >
               {current.headline}
             </h1>
 
-            <p className="mt-5 max-w-[520px] border-t border-[#E5C16C]/45 pt-4 text-pretty text-[14px] font-medium leading-[1.65] text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)] sm:text-[16px] lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+            <p className="mt-4 max-w-[500px] border-l border-[#E5C16C]/45 pl-4 text-pretty text-[14px] font-medium leading-[1.55] text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)] sm:text-[15px]">
               {current.subtext}
             </p>
 
             {current.highlights && current.highlights.length > 0 && (
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#F3D58A] sm:justify-start sm:text-xs">
+              <div className="mt-4 flex flex-wrap items-center justify-start gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#F3D58A] sm:text-xs">
                 {current.highlights.map((item) => (
                   <span
                     key={item}

@@ -1,11 +1,11 @@
 'use client'
 
-import { Suspense, useState, useEffect, useMemo, useCallback } from 'react'
+import { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ShoppingCart, Heart, ChevronRight,
-  SlidersHorizontal, Package, X, Check, Flame, Leaf,
+  SlidersHorizontal, Package, X, Check, Leaf,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
@@ -207,10 +207,29 @@ function CollectionInner({
   const [activeSub, setActiveSub] = useState<string>(initialSub)
   const [sort, setSort] = useState<SortKey>('featured')
   const [justAdded, setJustAdded] = useState<number | null>(null)
+  const [filtersVisible, setFiltersVisible] = useState(true)
+  const lastScrollY = useRef(0)
 
   useEffect(() => {
     setSearchQuery(initialQuery)
   }, [initialQuery, setSearchQuery])
+
+  useEffect(() => {
+    const onScroll = () => {
+      const currentY = window.scrollY
+      const delta = currentY - lastScrollY.current
+      if (currentY < 180) {
+        setFiltersVisible(true)
+      } else if (delta > 12) {
+        setFiltersVisible(false)
+      } else if (delta < -8) {
+        setFiltersVisible(true)
+      }
+      lastScrollY.current = Math.max(0, currentY)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -289,6 +308,10 @@ function CollectionInner({
         toast({ title: 'Price unavailable', description: 'This product has no price set.' })
         return false
       }
+      if (!p.status || p.status === 'Out of Stock' || (p.stock ?? 1) <= 0) {
+        toast({ title: 'Out of stock', description: `${p.name} is currently unavailable.` })
+        return false
+      }
       const ok = addToCart(
         { id: p.id, name: p.name, price: p.price, image: p.image || '/assets/aistudio/image_03d49030.png' },
         silent,
@@ -361,11 +384,11 @@ function CollectionInner({
       <PromoHero slides={heroSlides} ariaLabel="Collection hero" />
 
       {/* ===== Filter & Category Bar (Search lives only in Navbar) ===== */}
-      <section className="sticky top-[var(--shri-nav-h)] z-30 bg-[#FAF6EE]/95 backdrop-blur-md border-b border-[#B88A3B]/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-2.5">
+      <section className={`sticky top-[var(--shri-nav-h)] z-30 border-b border-[#B88A3B]/20 bg-[#FAF6EE]/95 backdrop-blur-md transition-transform duration-300 ${filtersVisible ? 'translate-y-0' : '-translate-y-[calc(100%+var(--shri-nav-h))]'}`}>
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3">
           {/* Breadcrumbs + Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#7A5C38]">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-[#7A5C38]">
               <Link href="/" className="hover:text-[#5E121B] font-medium transition-colors">
                 Home
               </Link>
@@ -400,7 +423,7 @@ function CollectionInner({
             </nav>
 
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-              <SelectTrigger className="w-48 h-9 border-[#B88A3B]/30 bg-white text-[#2D0F13] text-xs">
+              <SelectTrigger className="h-9 w-[132px] shrink-0 border-[#B88A3B]/30 bg-white text-xs text-[#2D0F13] sm:w-48">
                 <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5 text-[#7A5C38]" />
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
@@ -413,7 +436,7 @@ function CollectionInner({
             </Select>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div className="flex items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {COLLECTION_TABS.map((cat) => {
               const active = activeCategory.toLowerCase() === cat.toLowerCase()
               return (
@@ -569,7 +592,16 @@ function CollectionInner({
               return (
                 <Card
                   key={p.id}
-                  className="group relative overflow-hidden border-[#E6DAC4] bg-[#F9F4EB] transition-all duration-200 hover:shadow-lg hover:shadow-[#5E121B]/10 hover:-translate-y-0.5 flex flex-col p-0 gap-0"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(`/products/${p.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      router.push(`/products/${p.id}`)
+                    }
+                  }}
+                  className="group relative cursor-pointer flex-col gap-0 overflow-hidden border-[#E6DAC4] bg-[#F9F4EB] p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#5E121B]/10"
                 >
                   <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
                     <Link
@@ -639,7 +671,7 @@ function CollectionInner({
                     </Link>
                   </CardContent>
 
-                  <CardFooter className="p-3 sm:p-4 pt-0 flex gap-1.5 sm:gap-2">
+                  <CardFooter className="grid grid-cols-1 gap-1.5 p-3 pt-0 min-[360px]:grid-cols-[minmax(0,1fr)_58px] sm:flex sm:p-4 sm:pt-0 sm:gap-2">
                     <Button
                       onClick={(e) => {
                         e.stopPropagation()
@@ -647,10 +679,10 @@ function CollectionInner({
                           router.push(session ? '/checkout' : '/login?next=/checkout')
                         }
                       }}
-                      className="flex-1 min-w-0 px-2 sm:px-4 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/35 font-semibold text-[11px] sm:text-xs whitespace-nowrap min-h-[40px]"
+                      className="min-h-[40px] min-w-0 px-1.5 border border-[#B88A3B]/35 bg-[#5E121B] text-[11px] font-semibold whitespace-nowrap text-[#FAF6EE] hover:bg-[#450B12] sm:flex-1 sm:px-4 sm:text-xs"
                       size="sm"
                     >
-                      <Flame className="w-3.5 h-3.5 mr-1 sm:mr-1.5 shrink-0" /> Buy Now
+                      <span>Buy Now</span>
                     </Button>
                     <Button
                       variant="outline"
@@ -660,7 +692,7 @@ function CollectionInner({
                       }}
                       title={justAdded === p.id ? 'Added to cart' : `Add ${p.name} to cart`}
                       aria-label={`Add ${p.name} to cart`}
-                      className="border-[#B88A3B]/40 bg-white text-[#5E121B] hover:bg-[#5E121B]/5 min-h-[40px] px-2 sm:px-3 gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0"
+                      className="h-[40px] w-[58px] shrink-0 gap-1 border-[#B88A3B]/40 bg-white px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#5E121B] hover:bg-[#5E121B]/5 sm:px-3 sm:text-xs"
                       size="sm"
                     >
                       {justAdded === p.id ? (

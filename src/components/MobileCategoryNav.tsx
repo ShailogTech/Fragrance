@@ -353,7 +353,7 @@ export function MobileCategoryNav({
         </nav>
 
         {/* Bottom One-Handed Quick Bar (Account holds Wishlist & Sign Out) */}
-        <div className="border-t border-[#B88A3B]/20 bg-white/90">
+        <div className="hidden">
           {accountOpen && (
             <div className="border-b border-[#B88A3B]/20 bg-[#FBF7F0] px-4 py-3">
               {session ? (
@@ -446,52 +446,6 @@ export function MobileCategoryNav({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 px-4 py-2.5">
-            <button
-              type="button"
-              onClick={() => handleNavigate('/cart')}
-              className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] text-[#5E121B] text-[11px] font-semibold hover:bg-[#F3EAD8] transition-colors"
-            >
-              <span className="relative inline-flex items-center justify-center">
-                <ShoppingCart className="w-4 h-4 shrink-0" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
-                    {cartCount}
-                  </span>
-                )}
-              </span>
-              <span className="leading-none whitespace-nowrap">Cart</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAccountOpen((v) => !v)}
-              aria-expanded={accountOpen}
-              aria-label="Account options"
-              className={`flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-lg border text-[11px] font-semibold transition-colors ${
-                accountOpen
-                  ? 'border-[#5E121B] bg-[#5E121B] text-[#FAF6EE]'
-                  : 'border-[#B88A3B]/35 bg-[#FAF6EE] text-[#5E121B] hover:bg-[#F3EAD8]'
-              }`}
-            >
-              <span className="relative inline-flex items-center justify-center">
-                <User className="w-4 h-4 shrink-0" />
-                {session && wishlistCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#B88A3B] text-white text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
-                    {wishlistCount}
-                  </span>
-                )}
-              </span>
-              <span className="flex items-center gap-1 leading-none whitespace-nowrap">
-                Account
-                <ChevronUp
-                  className={`h-3 w-3 transition-transform duration-200 ${
-                    accountOpen ? '' : 'rotate-180'
-                  }`}
-                />
-              </span>
-            </button>
-          </div>
         </div>
       </aside>
     </div>

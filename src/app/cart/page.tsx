@@ -53,6 +53,7 @@ function CartContent() {
         name: item.name,
         price: item.price,
         originalPrice: resolveProductOriginalPrice({ price: String(item.price) }, item.price),
+        stock: undefined,
       }
       const resolved = live
         ? {
@@ -60,6 +61,7 @@ function CartContent() {
             name: live.name || item.name,
             price: live.price || item.price,
             originalPrice: live.originalPrice,
+            stock: live.stock,
           }
         : fallback
       return { ...item, ...resolved }
@@ -67,7 +69,7 @@ function CartContent() {
   }, [cart, catalogProducts])
 
   const updateQty = useCallback(
-    (id: number, delta: number) => updateCartQuantity(id, delta),
+    (id: number, delta: number, stockLimit?: number) => updateCartQuantity(id, delta, stockLimit),
     [updateCartQuantity],
   )
 
@@ -211,7 +213,7 @@ function CartContent() {
                             <div className="inline-flex items-center rounded-full border border-[#E6DAC4] bg-white overflow-hidden">
                               <button
                                 type="button"
-                                onClick={() => updateQty(item.id, -1)}
+                                onClick={() => updateQty(item.id, -1, item.stock)}
                                 className="w-9 h-9 flex items-center justify-center text-[#5E121B] hover:bg-[#E6DAC4] transition-colors disabled:opacity-40 cursor-pointer"
                                 disabled={item.quantity <= 1}
                                 title="Decrease quantity"
@@ -222,8 +224,9 @@ function CartContent() {
                               <span className="w-10 text-center text-sm font-semibold text-[#5E121B] tabular-nums">{item.quantity}</span>
                               <button
                                 type="button"
-                                onClick={() => updateQty(item.id, 1)}
+                                onClick={() => updateQty(item.id, 1, item.stock)}
                                 className="w-9 h-9 flex items-center justify-center text-[#5E121B] hover:bg-[#E6DAC4] transition-colors cursor-pointer"
+                                disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
                                 title="Increase quantity"
                                 aria-label="Increase quantity"
                               >

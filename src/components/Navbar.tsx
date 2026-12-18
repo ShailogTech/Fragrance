@@ -64,6 +64,7 @@ export function Navbar() {
   const [searchLoading, setSearchLoading] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
 
+  const headerRef = useRef<HTMLElement>(null)
   const desktopSearchContainerRef = useRef<HTMLDivElement>(null)
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null)
   const desktopSearchRef = useRef<HTMLInputElement>(null)
@@ -81,6 +82,24 @@ export function Navbar() {
     accountMenuOpen ||
     mobileAccountOpen ||
     (suggestionsOpen && searchQuery.trim().length > 0)
+
+  useEffect(() => {
+    const header = headerRef.current
+    if (!header) return
+
+    const updateNavHeight = () => {
+      document.documentElement.style.setProperty('--shri-nav-h', `${header.getBoundingClientRect().height}px`)
+    }
+
+    updateNavHeight()
+    const observer = new ResizeObserver(updateNavHeight)
+    observer.observe(header)
+    window.addEventListener('resize', updateNavHeight)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', updateNavHeight)
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -156,7 +175,7 @@ export function Navbar() {
 
   // Close account menus on navigation or outside click / Escape
   useEffect(() => {
-    closeAccountMenus()
+    queueMicrotask(closeAccountMenus)
   }, [pathname, closeAccountMenus])
 
   useEffect(() => {
@@ -349,7 +368,7 @@ export function Navbar() {
       <div
         role="listbox"
         aria-label="Product search suggestions"
-        className="absolute left-0 right-0 top-full mt-2 w-full max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#FBF7F0] border border-[#D4A853]/45 shadow-2xl z-50 overflow-hidden"
+        className="absolute left-0 right-0 top-full z-[60] mt-2 max-h-[55vh] w-full overflow-hidden rounded-2xl border border-[#D4A853]/45 bg-[#FBF7F0] shadow-2xl"
       >
         <div className="px-3.5 py-2 border-b border-[#E6DAC4] flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7A5C38] bg-white/80">
           <span>
@@ -547,7 +566,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#E6DAC4] bg-[#FBF7F0]/95 shadow-[0_1px_0_rgba(184,138,59,0.08)] backdrop-blur-md">
+      <header ref={headerRef} className="sticky inset-x-0 top-0 z-40 w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 shadow-[0_1px_0_rgba(184,138,59,0.08)] backdrop-blur-md">
         {/* ================= DESKTOP HEADER (two spacious rows, Nirmalaya-inspired) ================= */}
         <div className="hidden lg:block">
           {/* Row 1: Brand, large search bar, Account menu + Cart */}
@@ -948,8 +967,8 @@ export function Navbar() {
 
         {/* ================= MOBILE & TABLET HEADER ================= */}
         <div className="lg:hidden">
-          {/* Row 1: Menu, Brand, Account + Cart */}
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+          {/* Row 1: Compact menu and brand */}
+          <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
@@ -991,29 +1010,22 @@ export function Navbar() {
               <div className="relative" data-account-menu>
                 <button
                   type="button"
-                  onClick={() => setMobileAccountOpen((v) => !v)}
+                  onClick={() => setMobileAccountOpen((value) => !value)}
                   aria-label="Account menu"
                   aria-haspopup="menu"
                   aria-expanded={mobileAccountOpen}
-                  className={`relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
-                    mobileAccountOpen
-                      ? 'border-[#B88A3B]/70 bg-white text-[#5E121B]'
-                      : 'border-[#E6DAC4] bg-white/70 text-[#3D1D17] hover:bg-white'
-                  }`}
+                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E6DAC4] bg-white text-[#5E121B]"
                 >
                   <User className="h-5 w-5" />
                   {displayWishlistCount > 0 && (
-                    <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#B88A3B] px-1 text-[9px] font-bold leading-none text-white tabular-nums">
+                    <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B88A3B] px-1 text-[9px] font-bold text-white">
                       {displayWishlistCount}
                     </span>
                   )}
                 </button>
-
                 {mobileAccountOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-[#E6DAC4] bg-[#FBF7F0] shadow-2xl">
-                    <div role="menu" aria-label="Account options">
-                      {renderAccountMenuItems(true)}
-                    </div>
+                  <div className="absolute right-0 top-full z-[70] mt-2 w-64 overflow-hidden rounded-xl border border-[#E6DAC4] bg-[#FBF7F0] shadow-2xl">
+                    <div role="menu" aria-label="Account options">{renderAccountMenuItems(true)}</div>
                   </div>
                 )}
               </div>
@@ -1022,91 +1034,26 @@ export function Navbar() {
                 href="/cart"
                 onClick={closeOverlayForNav}
                 aria-label="Shopping Cart"
-                className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E6DAC4] bg-white/70 text-[#3D1D17] transition-colors hover:bg-white"
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E6DAC4] bg-white text-[#5E121B]"
               >
                 <ShoppingBag className="h-5 w-5" />
-                <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#5E121B] px-1 text-[9px] font-bold leading-none text-[#FAF6EE] tabular-nums">
-                  {displayCartCount}
-                </span>
+                {displayCartCount > 0 && (
+                  <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5E121B] px-1 text-[9px] font-bold text-[#FAF6EE]">
+                    {displayCartCount}
+                  </span>
+                )}
               </Link>
             </div>
           </div>
 
-          {/* Compact Quick Navigation Strip: Home, Search, Account, Cart */}
-          <nav
-            aria-label="Quick Navigation"
-            className="grid h-11 grid-cols-4 border-t border-[#E6DAC4] bg-[#FAF6EE]/95"
-          >
-            <Link
-              href="/"
-              onClick={closeOverlayForNav}
-              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                pathname === '/' ? 'font-semibold text-[#5E121B]' : 'text-[#3D1D17]'
-              }`}
-            >
-              <Home className="h-[18px] w-[18px] shrink-0" />
-              <span className="whitespace-nowrap leading-none">Home</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => mobileSearchRef.current?.focus()}
-              aria-label="Focus product search"
-              className={`flex cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                searchQuery.trim() ? 'font-semibold text-[#5E121B]' : 'text-[#3D1D17]'
-              }`}
-            >
-              <Search className="h-[18px] w-[18px] shrink-0" />
-              <span className="whitespace-nowrap leading-none">Search</span>
-            </button>
-
-            <button
-              type="button"
-              data-account-menu
-              onClick={() => setMobileAccountOpen((v) => !v)}
-              aria-label="Open account options"
-              aria-haspopup="menu"
-              aria-expanded={mobileAccountOpen}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                mobileAccountOpen ||
-                pathname === '/dashboard' ||
-                pathname === '/admin' ||
-                pathname === '/login'
-                  ? 'font-semibold text-[#5E121B]'
-                  : 'text-[#3D1D17]'
-              }`}
-            >
-              <User className="h-[18px] w-[18px] shrink-0" />
-              <span className="whitespace-nowrap leading-none">Account</span>
-            </button>
-
-            <Link
-              href="/cart"
-              onClick={closeOverlayForNav}
-              className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                pathname === '/cart' ? 'font-semibold text-[#5E121B]' : 'text-[#3D1D17]'
-              }`}
-            >
-              <span className="relative inline-flex items-center justify-center">
-                <ShoppingBag className="h-[18px] w-[18px] shrink-0" />
-                {displayCartCount > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 inline-flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-[#5E121B] px-0.5 text-[9px] font-bold leading-none text-[#FAF6EE] tabular-nums">
-                    {displayCartCount}
-                  </span>
-                )}
-              </span>
-              <span className="whitespace-nowrap leading-none">Cart</span>
-            </Link>
-          </nav>
-
-          {/* Mobile Live Search Bar (larger) */}
+          {/* Mobile Live Search Bar */}
           <div
             ref={mobileSearchContainerRef}
-            className="relative border-t border-[#E6DAC4] bg-[#FBF7F0] px-3 pb-3 pt-2.5 sm:px-5"
+            className="relative z-50 border-t border-[#E6DAC4] bg-[#FBF7F0] px-3 pb-3 pt-2.5 sm:px-5"
           >
             <form
               onSubmit={handleSearchSubmit}
-              className="relative flex items-center"
+              className="relative min-w-0 flex-1"
               role="search"
             >
               <Search
@@ -1116,7 +1063,7 @@ export function Navbar() {
               <Input
                 ref={mobileSearchRef}
                 type="text"
-                placeholder="Search products & categories..."
+                placeholder="Search products & categories"
                 value={searchQuery}
                 onFocus={() => {
                   if (searchQuery.trim()) setSuggestionsOpen(true)

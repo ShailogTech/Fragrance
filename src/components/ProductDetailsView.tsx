@@ -49,6 +49,8 @@ export function ProductDetailsView({ productId }: { productId: number }) {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [justAdded, setJustAdded] = useState(false)
+  const [zoomed, setZoomed] = useState(false)
+  const [recentlyViewed, setRecentlyViewed] = useState<AdminProduct[]>([])
 
   useEffect(() => {
     let active = true
@@ -94,6 +96,21 @@ export function ProductDetailsView({ productId }: { productId: number }) {
     const pool = sameCategory.length >= 4 ? sameCategory : visible
     return pool.slice(0, 4).map((p, idx) => resolveProductDetails(p, idx))
   }, [rawCatalog, product])
+
+  useEffect(() => {
+    if (!product) return
+    try {
+      const stored = JSON.parse(localStorage.getItem('shri:recently-viewed') || '[]') as number[]
+      const next = [product.id, ...stored.filter((id) => id !== product.id)].slice(0, 8)
+      localStorage.setItem('shri:recently-viewed', JSON.stringify(next))
+      const viewed = next
+        .map((id) => rawCatalog.find((item) => item.id === id))
+        .filter((item): item is AdminProduct => Boolean(item) && item!.id !== product.id && isProductVisible(item!))
+      queueMicrotask(() => setRecentlyViewed(viewed))
+    } catch {
+      queueMicrotask(() => setRecentlyViewed([]))
+    }
+  }, [product, rawCatalog])
 
   const isWished = product ? wishlist.includes(product.id) : false
   const images = product?.images ?? []
@@ -190,17 +207,46 @@ export function ProductDetailsView({ productId }: { productId: number }) {
             </Link>
           </div>
 
+          {/* Amazon-style mobile product heading */}
+          <div className="mb-4 lg:hidden">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E6822]">
+              {product.parentCategory} · {product.subcategory}
+            </p>
+            <h1 className="mt-1 text-[23px] font-bold leading-tight text-[#3D0D14]">
+              {product.name}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Star key={i} className={`h-4 w-4 ${i < Math.floor(product.rating) ? 'fill-[#B88A3B] text-[#B88A3B]' : 'text-[#B88A3B]/25'}`} />
+                ))}
+                <span className="ml-1 text-xs font-semibold text-[#5E121B]">{product.rating.toFixed(1)}</span>
+              </div>
+              {product.reviews > 0 && (
+                <span className="text-xs text-[#7A5C38]">({product.reviews} orders)</span>
+              )}
+            </div>
+          </div>
+
           {/* Main 2-Column Product Detail Stage */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             {/* LEFT: Large Dominant Product Image Gallery */}
             <div className="lg:col-span-6 space-y-3">
               <div className="relative w-full aspect-square rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] overflow-hidden">
-                <ProductImage
-                  src={activeImage}
-                  alt={product.name}
-                  sizes="(max-width: 1024px) 100vw, 560px"
-                  priority
+                <button
+                  type="button"
+                  onClick={() => setZoomed((value) => !value)}
+                  aria-label={zoomed ? 'Reset image zoom' : 'Zoom product image'}
+                  className="absolute inset-0 z-[1] cursor-zoom-in"
                 />
+                <div className={`absolute inset-0 z-0 transition-transform duration-300 ${zoomed ? 'scale-[1.18] cursor-zoom-out' : ''}`}>
+                  <ProductImage
+                    src={activeImage}
+                    alt={product.name}
+                    sizes="(max-width: 1024px) 100vw, 560px"
+                    priority
+                  />
+                </div>
 
                 {images.length > 1 && (
                   <>
@@ -211,7 +257,7 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                       }
                       title="Previous image"
                       aria-label="Previous image"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
+                      className="absolute left-3 top-1/2 z-[3] -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4 shrink-0" />
                       <span className="hidden sm:inline">Prev</span>
@@ -223,7 +269,7 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                       }
                       title="Next image"
                       aria-label="Next image"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
+                      className="absolute right-3 top-1/2 z-[3] -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
                     >
                       <span className="hidden sm:inline">Next</span>
                       <ChevronRight className="w-4 h-4 shrink-0" />
@@ -268,7 +314,7 @@ export function ProductDetailsView({ productId }: { productId: number }) {
 
             {/* RIGHT: Product Info, Offers, Quantity, Actions & Benefits */}
             <div className="lg:col-span-6 space-y-5">
-              <div>
+              <div className="hidden lg:block">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#9E6822]">
                   <span>{product.parentCategory}</span>
                   <span>·</span>
@@ -514,6 +560,30 @@ export function ProductDetailsView({ productId }: { productId: number }) {
               </div>
             </div>
           </div>
+
+          {recentlyViewed.length > 0 && (
+            <section className="mt-10 pt-8 border-t border-[#E6DAC4]">
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="text-xl font-bold text-[#5E121B] sm:text-2xl">Recently Viewed</h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-5">
+                {recentlyViewed.slice(0, 5).map((item) => {
+                  const details = resolveProductDetails(item, rawCatalog.indexOf(item))
+                  return (
+                    <Link key={item.id} href={`/products/${item.id}`} className="group overflow-hidden rounded-xl border border-[#E6DAC4] bg-white">
+                      <div className="relative aspect-square bg-[#FAF6EE]">
+                        <ProductImage src={details.image} alt={details.name} sizes="(max-width: 1024px) 50vw, 20vw" />
+                      </div>
+                      <div className="p-3">
+                        <p className="line-clamp-2 text-sm font-semibold text-[#2D1410]">{details.name}</p>
+                        <p className="mt-1 text-sm font-bold text-[#5E121B]">₹{details.price}</p>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Related Products */}
           {relatedProducts.length > 0 && (
