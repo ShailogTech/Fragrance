@@ -12,13 +12,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import Image from 'next/image'
-import { motion } from 'framer-motion'
-import { Swiper, SwiperSlide } from 'swiper/react'
-import { EffectCoverflow, Pagination } from 'swiper/modules'
-import type { Swiper as SwiperType } from 'swiper'
-import 'swiper/css'
-import 'swiper/css/effect-coverflow'
-import 'swiper/css/pagination'
+import { motion, type PanInfo } from 'framer-motion'
 
 export interface CarouselProduct {
   id: number
@@ -43,50 +37,7 @@ interface BestsellerCarousel3DProps<T extends CarouselProduct> {
   onAddToCart: (product: T) => void
 }
 
-const CAROUSEL_CSS = `
-  .bestseller-swiper {
-    width: 100%;
-    padding: 18px 0 48px;
-    overflow: hidden;
-  }
-  .bestseller-swiper .swiper-wrapper {
-    align-items: center;
-    touch-action: pan-y;
-  }
-  .bestseller-swiper .swiper-slide {
-    width: min(82vw, 290px);
-    height: auto;
-  }
-  @media (min-width: 640px) {
-    .bestseller-swiper .swiper-slide { width: 320px; }
-  }
-  @media (min-width: 1024px) {
-    .bestseller-swiper .swiper-slide { width: 340px; }
-  }
-  .bestseller-swiper .swiper-slide-shadow-left,
-  .bestseller-swiper .swiper-slide-shadow-right {
-    border-radius: 24px;
-  }
-  .bestseller-swiper .swiper-pagination {
-    bottom: 4px !important;
-  }
-  .bestseller-swiper .swiper-pagination-bullet {
-    width: 7px;
-    height: 7px;
-    background: #E5C16C;
-    opacity: 0.35;
-    transition: width 0.3s ease, opacity 0.3s ease;
-  }
-  .bestseller-swiper .swiper-pagination-bullet-active {
-    width: 22px;
-    border-radius: 9999px;
-    opacity: 1;
-    background: #E5C16C;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .bestseller-swiper .swiper-pagination-bullet { transition: none; }
-  }
-`
+const CARD_GAP = 20
 
 export function BestsellerCarousel3D<T extends CarouselProduct>({
   products,
@@ -95,176 +46,185 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
   onToggleWishlist,
   onAddToCart,
 }: BestsellerCarousel3DProps<T>) {
-  const [activeIndex, setActiveIndex] = useState(0)
-  const swiperRef = useRef<SwiperType | null>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [viewportWidth, setViewportWidth] = useState(0)
+  const [offsetIndex, setOffsetIndex] = useState(0)
 
-  const total = products.length
-  const safeIndex = total > 0 ? activeIndex % total : 0
-  const activeProduct = products[safeIndex]
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el) return
 
-  const nextSlide = useCallback(() => {
-    swiperRef.current?.slideNext()
+    const update = () => {
+      setViewportWidth(el.clientWidth)
+    }
+    update()
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(update)
+      observer.observe(el)
+      return () => observer.disconnect()
+    }
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
   }, [])
 
-  const prevSlide = useCallback(() => {
-    swiperRef.current?.slidePrev()
+  const visibleCount =
+    viewportWidth >= 1280 ? 4 : viewportWidth >= 900 ? 3 : viewportWidth >= 600 ? 2 : 1
+  const cardWidth =
+    viewportWidth > 0
+      ? Math.max(220, (viewportWidth - CARD_GAP * (visibleCount - 1)) / visibleCount)
+      : 270
+  const stepSize = cardWidth + CARD_GAP
+  const maxIndex = Math.max(0, products.length - visibleCount)
+  const safeIndex = Math.min(offsetIndex, maxIndex)
+  const translateX = -(safeIndex * stepSize)
+
+  const canShiftLeft = safeIndex > 0
+  const canShiftRight = safeIndex < maxIndex
+
+  const shiftLeft = useCallback(() => {
+    setOffsetIndex((prev) => Math.max(0, prev - 1))
   }, [])
 
-  // Keyboard navigation when not typing inside inputs
+  const shiftRight = useCallback(() => {
+    setOffsetIndex((prev) => Math.min(maxIndex, prev + 1))
+  }, [maxIndex])
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
-      if (e.key === 'ArrowRight') nextSlide()
-      else if (e.key === 'ArrowLeft') prevSlide()
+      if (e.key === 'ArrowRight') shiftRight()
+      else if (e.key === 'ArrowLeft') shiftLeft()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [nextSlide, prevSlide])
+  }, [shiftLeft, shiftRight])
 
-  if (total === 0 || !activeProduct) return null
-
-  const handleSlideClick = (idx: number, e: React.MouseEvent) => {
-    if (idx === safeIndex) return
-    const target = e.target as HTMLElement
-    if (target.closest('button') || target.closest('a')) return
-    swiperRef.current?.slideToLoop(idx, 550)
+  const handleDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo,
+  ) => {
+    if (info.offset.x < -50 && canShiftRight) {
+      shiftRight()
+    } else if (info.offset.x > 50 && canShiftLeft) {
+      shiftLeft()
+    }
   }
 
-  const activeShortLabel = activeProduct.name.split('—')[0].trim()
+  if (products.length === 0) return null
 
   return (
     <section
       id="best-sellers"
-      aria-label="Best Sellers 3D Carousel"
-      className="relative py-12 sm:py-16 overflow-hidden bg-[#762C38] text-[#FAF6EE] border-y-2 border-[#D4A853]/45"
+      aria-label="Best Sellers Carousel"
+      className="relative py-8 sm:py-10 overflow-hidden bg-[#5E121B] text-[#FAF6EE] border-y-2 border-[#D4A853]/45"
     >
-      {/* Dynamic Radial Aura & Mandala Backdrop */}
+      {/* Subtle Golden Aura */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-50 transition-all duration-700"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-45"
           style={{
             background:
-              'radial-gradient(circle, rgba(212, 168, 83, 0.35) 0%, rgba(184, 138, 59, 0.18) 48%, rgba(118, 44, 56, 0) 72%)',
+              'radial-gradient(circle, rgba(212, 168, 83, 0.30) 0%, rgba(184, 138, 59, 0.14) 48%, rgba(94, 18, 27, 0) 72%)',
           }}
         />
+      </div>
 
-        <svg
-          viewBox="0 0 400 400"
-          className="animate-mandala absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] sm:w-[660px] h-[500px] sm:h-[660px] opacity-[0.14] text-[#B88A3B]"
-          fill="none"
-        >
-          <circle cx="200" cy="200" r="190" stroke="currentColor" strokeWidth="1.2" strokeDasharray="6 6" />
-          <circle cx="200" cy="200" r="150" stroke="currentColor" strokeWidth="1" />
-          <polygon
-            points="200,15 245,155 385,200 245,245 200,385 155,245 15,200 155,155"
-            stroke="currentColor"
-            strokeWidth="1"
-          />
-          <polygon
-            points="69,69 200,136 331,69 264,200 331,331 200,264 69,331 136,200"
-            stroke="currentColor"
-            strokeWidth="1"
-          />
-        </svg>
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Hover.dev Blog-Post-Carousel Style Header + Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+          <div className="text-center sm:text-left">
+            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#FAF6EE]/10 border border-[#D4A853]/35 text-[10px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2 shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D4A853] animate-pulse" />
+              <span>Trusted by 500+ South Indian Temples</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#FAF6EE]">
+              Best <span className="text-[#E5C16C]">Sellers</span>
+            </h2>
+          </div>
 
-        {/* Kinetic Background Watermark */}
-        <div className="absolute inset-x-0 top-[24%] flex flex-col items-center justify-center select-none overflow-hidden">
-          <span className="text-xl sm:text-2xl font-semibold tracking-[0.26em] uppercase text-[#E5C16C]/30 transition-all duration-500">
-            {activeProduct.parentCategory}
-          </span>
-          <span
-            className="text-[48px] sm:text-[108px] lg:text-[148px] font-bold uppercase tracking-[-0.03em] leading-none whitespace-nowrap transition-all duration-500"
-            style={{
-              color: 'rgba(229, 193, 108, 0.08)',
-            }}
+          <div className="flex items-center justify-center sm:justify-end gap-2">
+            <button
+              id="carousel-prev-btn"
+              type="button"
+              onClick={shiftLeft}
+              disabled={!canShiftLeft}
+              title="Previous Bestseller"
+              aria-label="Previous Bestseller"
+              className={`h-10 w-10 rounded-full border border-[#D4A853]/60 flex items-center justify-center transition-all ${
+                canShiftLeft
+                  ? 'bg-[#450B12] hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#3D0D14] cursor-pointer shadow-md'
+                  : 'bg-[#450B12]/40 text-[#FAF6EE]/35 border-[#D4A853]/20 cursor-not-allowed'
+              }`}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              id="carousel-next-btn"
+              type="button"
+              onClick={shiftRight}
+              disabled={!canShiftRight}
+              title="Next Bestseller"
+              aria-label="Next Bestseller"
+              className={`h-10 w-10 rounded-full border border-[#D4A853]/60 flex items-center justify-center transition-all ${
+                canShiftRight
+                  ? 'bg-[#450B12] hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#3D0D14] cursor-pointer shadow-md'
+                  : 'bg-[#450B12]/40 text-[#FAF6EE]/35 border-[#D4A853]/20 cursor-not-allowed'
+              }`}
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Sliding Card Track */}
+        <div ref={viewportRef} className="overflow-hidden">
+          <motion.div
+            id="bestseller-carousel-stage"
+            className="flex cursor-grab active:cursor-grabbing"
+            style={{ gap: `${CARD_GAP}px` }}
+            animate={{ x: translateX }}
+            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            drag="x"
+            dragConstraints={{ left: -(maxIndex * stepSize), right: 0 }}
+            dragElastic={0.12}
+            onDragEnd={handleDragEnd}
           >
-            {activeShortLabel}
-          </span>
-        </div>
-      </div>
+            {products.map((p) => {
+              const isWished = wishlist.includes(p.id)
+              const isAdded = justAdded === p.id
+              const isOutOfStock = p.status === 'Out of Stock' || p.stock === 0
 
-      {/* Section Header */}
-      <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-4 sm:mb-6">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FAF6EE]/10 border border-[#D4A853]/30 text-[11px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2.5 shadow-sm">
-          <span className="w-2 h-2 rounded-full bg-[#D4A853] animate-pulse" />
-          <span>Trusted by 500+ South Indian Temples</span>
-        </div>
-        <h2 className="text-3xl sm:text-4xl font-bold text-[#FAF6EE]">
-          Best <span className="text-[#E5C16C]">Sellers</span>
-        </h2>
-      </div>
-
-      {/* 3D Coverflow Carousel Stage — Skiper49 animation */}
-      <style>{CAROUSEL_CSS}</style>
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.55, ease: 'easeOut' }}
-        className="relative z-20 w-full my-2 sm:my-4"
-      >
-        <Swiper
-          id="bestseller-carousel-stage"
-          onSwiper={(swiper) => {
-            swiperRef.current = swiper
-          }}
-          onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
-          effect="coverflow"
-          grabCursor
-          centeredSlides
-          loop
-          slidesPerView="auto"
-          spaceBetween={22}
-          speed={550}
-          coverflowEffect={{
-            rotate: 40,
-            stretch: 0,
-            depth: 110,
-            modifier: 1,
-            slideShadows: true,
-          }}
-          pagination={{ clickable: true }}
-          modules={[EffectCoverflow, Pagination]}
-          className="bestseller-swiper cursor-grab active:cursor-grabbing"
-          aria-label="3D Bestsellers Product Carousel"
-        >
-          {products.map((p, idx) => {
-            const isWished = wishlist.includes(p.id)
-            const isAdded = justAdded === p.id
-            const isOutOfStock = p.status === 'Out of Stock' || p.stock === 0
-
-            return (
-              <SwiperSlide key={`bestseller-${p.id}`} className="bestseller-slide">
-                <div
-                  onClick={(e) => handleSlideClick(idx, e)}
-                  className="h-full"
+              return (
+                <article
+                  key={`bestseller-${p.id}`}
+                  style={{ width: `${cardWidth}px`, minWidth: `${cardWidth}px` }}
+                  className="shrink-0 rounded-2xl bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.35)] overflow-hidden transition-transform duration-300 hover:-translate-y-1"
                 >
-                <div className="relative rounded-[22px] bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_24px_60px_-15px_rgba(94,18,27,0.25)] overflow-hidden">
                   {/* Top Category & Rating Strip */}
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#FAF6EE] border-b border-[#E6DAC4]">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#8B1A1A] text-[#FAF6EE] text-[10px] font-bold uppercase tracking-wider">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#FAF6EE] border-b border-[#E6DAC4]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold uppercase tracking-wider truncate">
                       {p.parentCategory} · Best Seller
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5E121B] tabular-nums">
-                      <Star className="w-3.5 h-3.5 fill-[#D4A853] text-[#D4A853]" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5E121B] tabular-nums shrink-0">
+                      <Star className="w-3 h-3 fill-[#D4A853] text-[#D4A853]" />
                       {p.rating}
                     </span>
                   </div>
 
-                  {/* Dominant Product Image Box (no excess whitespace) */}
-                  <div className="relative aspect-[4/5] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                  {/* Compact Product Image Container */}
+                  <div className="relative aspect-[5/4] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
                     <Link
                       href={`/products/${p.id}`}
-                      className="relative z-10 w-full h-full flex items-center justify-center"
+                      className="relative z-10 w-full h-full flex items-center justify-center p-2"
                     >
                       <Image
                         src={p.image}
                         alt={p.name}
-                        width={480}
-                        height={600}
-                        priority
-                        className="w-full h-full object-contain object-center"
+                        width={360}
+                        height={288}
+                        className="w-full h-full object-contain object-center transition-transform duration-300 hover:scale-[1.03]"
                       />
                     </Link>
 
@@ -277,116 +237,102 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                       }}
                       title={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
                       aria-label={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
-                      className="absolute top-2.5 right-2.5 z-20 h-7 px-2.5 rounded-full bg-white/95 border border-[#B88A3B]/30 flex items-center justify-center gap-1 text-[11px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs cursor-pointer"
+                      className="absolute top-2 right-2 z-20 h-6 px-2 rounded-full bg-white/95 border border-[#B88A3B]/30 flex items-center justify-center gap-1 text-[10px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs cursor-pointer"
                     >
                       <Heart
-                        className={`w-3.5 h-3.5 shrink-0 ${
+                        className={`w-3 h-3 shrink-0 ${
                           isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''
                         }`}
                       />
                       <span>{isWished ? 'Saved' : 'Wishlist'}</span>
                     </button>
 
-                    {/* Stock Pill */}
-                    <span className="absolute bottom-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full bg-[#360606]/90 text-[#E5C16C] text-[10px] font-semibold">
+                    {/* Subcategory Pill */}
+                    <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-full bg-[#450B12]/90 text-[#E5C16C] text-[9px] font-semibold">
                       {isOutOfStock ? 'Sold Out' : p.subcategory}
                     </span>
                   </div>
 
-                  {/* Product Title & Stock Row */}
-                  <div className="p-3.5 sm:p-4">
-                  <div className="text-left mb-3">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-semibold text-[#7A5C38] truncate">
-                        {p.subcategory}
-                      </span>
-                      <span className="font-semibold text-emerald-700 shrink-0">
-                        {isOutOfStock ? '● Out of Stock' : '● In Stock'}
-                      </span>
-                    </div>
-                    <Link href={`/products/${p.id}`} className="block">
-                      <h3 className="text-base sm:text-lg font-semibold text-[#3D0D14] leading-tight line-clamp-1 mt-0.5 hover:text-[#5E121B]">
-                        {p.name}
-                      </h3>
-                    </Link>
-                  </div>
-
-                  {/* Price & Quick Action Row */}
-                  <div
-                    className="pt-2.5 border-t border-[#B88A3B]/25 flex items-center justify-between gap-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <span className="text-xl sm:text-2xl font-bold text-[#5E121B] tabular-nums">
-                      ₹{p.price}
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      <Link
-                        href={`/products/${p.id}`}
-                        className="px-3 py-2 rounded-full border border-[#B88A3B]/45 bg-[#F5EFE4] hover:bg-[#5E121B] hover:text-[#FAF6EE] text-[11px] font-semibold text-[#5E121B] transition-colors"
-                      >
-                        Details
+                  {/* Compact Card Body */}
+                  <div className="p-3">
+                    <div className="text-left mb-2">
+                      <div className="flex items-center justify-between gap-2 text-[10px]">
+                        <span className="font-semibold text-[#7A5C38] truncate">
+                          {p.subcategory}
+                        </span>
+                        <span className="font-semibold text-emerald-700 shrink-0">
+                          {isOutOfStock ? '● Out of Stock' : '● In Stock'}
+                        </span>
+                      </div>
+                      <Link href={`/products/${p.id}`} className="block">
+                        <h3 className="text-sm sm:text-[15px] font-semibold text-[#3D0D14] leading-tight line-clamp-1 mt-0.5 hover:text-[#5E121B]">
+                          {p.name}
+                        </h3>
                       </Link>
-                      <button
-                        type="button"
-                        disabled={isOutOfStock}
-                        onClick={() => onAddToCart(p)}
-                        className="carousel-shimmer-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#5E121B] hover:bg-[#7A1925] disabled:opacity-50 text-[#FAF6EE] text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
-                      >
-                        {isAdded ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-[#E5C16C]" />
-                            <span>Added</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShoppingBag className="w-3.5 h-3.5" />
-                            <span>Add to Bag</span>
-                          </>
-                        )}
-                      </button>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#B88A3B]/25 flex items-center justify-between gap-1.5">
+                      <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums">
+                        ₹{p.price}
+                      </span>
+
+                      <div className="flex items-center gap-1">
+                        <Link
+                          href={`/products/${p.id}`}
+                          className="px-2.5 py-1.5 rounded-full border border-[#B88A3B]/45 bg-[#F5EFE4] hover:bg-[#5E121B] hover:text-[#FAF6EE] text-[10px] font-semibold text-[#5E121B] transition-colors"
+                        >
+                          Details
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={isOutOfStock}
+                          onClick={() => onAddToCart(p)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-50 text-[#FAF6EE] text-[11px] font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
+                        >
+                          {isAdded ? (
+                            <>
+                              <Check className="w-3 h-3 text-[#E5C16C]" />
+                              <span>Added</span>
+                            </>
+                          ) : (
+                            <>
+                              <ShoppingBag className="w-3 h-3" />
+                              <span>Add</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
-                  </div>
-                </div>
-                </div>
-              </SwiperSlide>
-            )
-          })}
-        </Swiper>
+                </article>
+              )
+            })}
+          </motion.div>
+        </div>
 
-        {/* Left & Right Floating Arrows */}
-        <button
-          id="carousel-prev-btn"
-          type="button"
-          onClick={prevSlide}
-          title="Previous Bestseller"
-          aria-label="Previous Bestseller"
-          className="absolute left-2 sm:left-6 lg:left-12 top-1/2 -translate-y-1/2 z-30 h-10 sm:h-11 px-3 sm:px-3.5 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center gap-1 text-xs font-semibold transition-all cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4 shrink-0" />
-          <span className="hidden sm:inline">Prev</span>
-        </button>
+        {/* Dot Indicators & View All Link */}
+        <div className="mt-6 flex flex-col items-center gap-4">
+          {maxIndex > 0 && (
+            <div className="flex items-center gap-1.5" aria-label="Carousel pages">
+              {Array.from({ length: maxIndex + 1 }).map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setOffsetIndex(idx)}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === safeIndex
+                      ? 'w-6 bg-[#E5C16C]'
+                      : 'w-2 bg-[#E5C16C]/35 hover:bg-[#E5C16C]/65'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
 
-        <button
-          id="carousel-next-btn"
-          type="button"
-          onClick={nextSlide}
-          title="Next Bestseller"
-          aria-label="Next Bestseller"
-          className="absolute right-2 sm:right-6 lg:right-12 top-1/2 -translate-y-1/2 z-30 h-10 sm:h-11 px-3 sm:px-3.5 rounded-full bg-[#5E121B]/95 hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#360606] border-2 border-[#D4A853]/80 shadow-xl flex items-center justify-center gap-1 text-xs font-semibold transition-all cursor-pointer"
-        >
-          <span className="hidden sm:inline">Next</span>
-          <ChevronRight className="w-4 h-4 shrink-0" />
-        </button>
-      </motion.div>
-
-      {/* Bottom Carousel Dock: Simplified View All Link */}
-      <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
-        <div className="flex justify-center pt-2">
           <Link
             href="/collection?category=Best+Sellers"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs sm:text-sm font-semibold tracking-wide shadow-lg shadow-[#5E121B]/25 transition-all hover:-translate-y-0.5 border border-[#B88A3B]/50"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#450B12] hover:bg-[#2E0810] text-[#FAF6EE] text-xs sm:text-sm font-semibold tracking-wide shadow-lg transition-all hover:-translate-y-0.5 border border-[#D4A853]/55"
           >
             <span>View All Best Sellers</span>
             <ArrowRight className="w-4 h-4" />

@@ -63,6 +63,7 @@ export interface UserDoc {
   _id?: unknown
   email: string
   name: string
+  username?: string
   phone?: string
   passwordHash: string
   role: 'admin' | 'customer'

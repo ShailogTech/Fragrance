@@ -177,8 +177,18 @@ export function updateSession(patch: Partial<Session>): Session | null {
 export async function signup(input: {
   email: string
   name: string
+  username?: string
   password: string
   phone?: string
+  address?: {
+    houseFlat: string
+    streetArea: string
+    landmark?: string
+    city: string
+    state: string
+    pincode: string
+    country: string
+  }
   role?: Role
 }): Promise<AuthResult> {
   const email = input.email.trim().toLowerCase()
@@ -193,7 +203,14 @@ export async function signup(input: {
     const res = await fetch('/api/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name, password: input.password, phone: input.phone }),
+      body: JSON.stringify({
+        email,
+        name,
+        username: input.username?.trim() || undefined,
+        password: input.password,
+        phone: input.phone,
+        address: input.address,
+      }),
     })
     const data = (await res.json()) as { ok: boolean; error?: string; token?: string; session?: Session }
     if (!res.ok || !data.ok || !data.session) {

@@ -1,242 +1,44 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
 import { usePathname } from 'next/navigation'
-import Link from 'next/link'
-import { MessageCircle, X, CheckCircle2, AlertCircle, ExternalLink, Loader2 } from 'lucide-react'
 import {
   buildGreetingCtaWhatsAppMessage,
   buildWhatsAppClickToChatUrl,
-  normalizeIndianWhatsAppNumber,
 } from '@/lib/whatsapp'
 
-const DISMISS_KEY = 'shri:wa_engagement_dismissed'
-const SUPPRESSED_PREFIXES = ['/admin', '/checkout', '/cart', '/login', '/signup', '/dashboard', '/invoice']
+const SUPPRESSED_PREFIXES = ['/admin', '/checkout', '/login', '/signup', '/invoice']
+
+function WhatsAppLogoIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M16.01 3.2c-7.06 0-12.8 5.73-12.8 12.8 0 2.26.59 4.46 1.71 6.4L3.1 29l6.77-1.78a12.74 12.74 0 0 0 6.14 1.56h.01c7.06 0 12.8-5.73 12.8-12.8 0-3.42-1.33-6.64-3.75-9.05A12.7 12.7 0 0 0 16.01 3.2Zm0 23.42h-.01a10.6 10.6 0 0 1-5.4-1.48l-.39-.23-4.02 1.05 1.07-3.92-.25-.4a10.6 10.6 0 0 1-1.63-5.64c0-5.86 4.77-10.63 10.63-10.63 2.84 0 5.51 1.11 7.51 3.12a10.56 10.56 0 0 1 3.11 7.51c0 5.86-4.77 10.62-10.62 10.62Zm5.83-7.96c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.51-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.74-.99-2.38-.26-.63-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.1-1.12 2.67s1.15 3.1 1.31 3.31c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.46.21 2.01.13.61-.09 1.89-.77 2.15-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37Z" />
+    </svg>
+  )
+}
 
 export function WhatsAppEngagement() {
   const pathname = usePathname()
-  const [visible, setVisible] = useState(false)
-  const [phone, setPhone] = useState('')
-  const [consent, setConsent] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [apiUnavailable, setApiUnavailable] = useState(false)
-  const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
   const isSuppressedRoute = SUPPRESSED_PREFIXES.some((prefix) => pathname?.startsWith(prefix))
+  if (isSuppressedRoute) return null
 
-  useEffect(() => {
-    if (isSuppressedRoute) return
-    try {
-      if (localStorage.getItem(DISMISS_KEY) === '1') {
-        return
-      }
-    } catch {
-      // Ignore storage access issues
-    }
-
-    const timer = window.setTimeout(() => {
-      setVisible(true)
-    }, 8000)
-
-    return () => window.clearTimeout(timer)
-  }, [isSuppressedRoute])
-
-  const handleDismiss = () => {
-    setVisible(false)
-    try {
-      localStorage.setItem(DISMISS_KEY, '1')
-    } catch {
-      // Ignore storage access issues
-    }
-  }
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setSuccessMsg(null)
-    setApiUnavailable(false)
-
-    const normalized = normalizeIndianWhatsAppNumber(phone)
-    if (!normalized.valid) {
-      setError(normalized.error || 'Please enter a valid 10-digit Indian mobile number.')
-      return
-    }
-    if (!consent) {
-      setError('Please tick the consent checkbox to receive WhatsApp updates.')
-      return
-    }
-
-    setSubmitting(true)
-    try {
-      const res = await fetch('/api/whatsapp/opt-in', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: normalized.e164, consent }),
-      })
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean
-        configured?: boolean
-        message?: string
-        error?: string
-      }
-
-      if (!res.ok || !data.ok) {
-        if (data.configured === false) {
-          setApiUnavailable(true)
-        }
-        setError(data.error || 'Unable to send WhatsApp greeting right now.')
-        return
-      }
-
-      setSuccessMsg(
-        data.message || 'WhatsApp greeting sent! Reply STOP anytime to unsubscribe.',
-      )
-      setPhone('')
-    } catch {
-      setError('Network error while submitting your WhatsApp request.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  if (!visible || isSuppressedRoute) return null
-
-  const directChatUrl = buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())
+  const whatsappUrl = buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())
 
   return (
-    <aside
-      aria-label="Sri Fragrance WhatsApp Updates"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[370px] z-40 rounded-2xl bg-[#FAF6EE] border border-[#D4A853] shadow-2xl overflow-hidden text-[#2D1410]"
+    <a
+      href={whatsappUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Chat with Sri Fragrance on WhatsApp"
+      title="Chat with Sri Fragrance on WhatsApp"
+      className="fixed bottom-5 right-5 z-40 w-13 h-13 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-xl border-2 border-[#FAF6EE] flex items-center justify-center transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
     >
-      <div className="bg-[#5E121B] text-[#FAF6EE] px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <MessageCircle className="w-4 h-4 text-[#E5C16C] shrink-0" />
-          <p className="text-sm font-bold truncate">Welcome to Sri Fragrance!</p>
-        </div>
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label="Close WhatsApp greeting prompt"
-          title="Close"
-          className="w-7 h-7 rounded-md flex items-center justify-center text-[#FAF6EE]/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="p-4 space-y-3 text-xs">
-        <p className="text-[#4B2E1E] leading-relaxed">
-          Discover our beautiful fragrance collections and personalized gift hampers. Would you like
-          to receive exclusive updates and shopping links on WhatsApp?
-        </p>
-
-        {successMsg ? (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2 text-emerald-900">
-            <div className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
-              <p className="font-medium">{successMsg}</p>
-            </div>
-            <a
-              href={directChatUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-bold text-[#5E121B] underline underline-offset-4"
-            >
-              <span>EXPLORE GIFT HAMPERS / PLACE YOUR ORDER</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-2.5" noValidate>
-            <div>
-              <label htmlFor="wa-optin-phone" className="sr-only">
-                WhatsApp Mobile Number
-              </label>
-              <div className="flex items-center rounded-lg border border-[#C9B391] bg-white overflow-hidden focus-within:border-[#5E121B]">
-                <span className="px-2.5 py-2 bg-[#F4EBDC] text-[#5E121B] font-bold border-r border-[#C9B391] select-none">
-                  +91
-                </span>
-                <input
-                  id="wa-optin-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
-                    setError(null)
-                  }}
-                  placeholder="10-digit WhatsApp number"
-                  className="flex-1 min-w-0 h-9 px-2.5 text-xs sm:text-sm text-[#2D1410] placeholder:text-[#7A5C38]/60 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <label className="flex items-start gap-2 cursor-pointer select-none text-[11px] text-[#4B2E1E] leading-snug">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => {
-                  setConsent(e.target.checked)
-                  setError(null)
-                }}
-                className="mt-0.5 h-3.5 w-3.5 rounded border-[#C9B391] accent-[#5E121B] shrink-0"
-              />
-              <span>
-                I agree to receive WhatsApp greetings, shopping updates, and promotional messages
-                from Sri Fragrance. I understand that I can unsubscribe at any time.
-              </span>
-            </label>
-
-            {error && (
-              <div className="rounded-lg bg-red-50 border border-red-200 p-2.5 space-y-1.5 text-[11px] text-red-800">
-                <div className="flex items-start gap-1.5">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-                {apiUnavailable && (
-                  <a
-                    href={directChatUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-[#5E121B] underline underline-offset-2"
-                  >
-                    <span>Chat on WhatsApp Instead</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-9 rounded-lg bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-60 text-[#FAF6EE] font-bold text-xs tracking-wide uppercase flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Submitting...</span>
-                </>
-              ) : (
-                <span>GET WHATSAPP UPDATES</span>
-              )}
-            </button>
-          </form>
-        )}
-
-        <div className="pt-1 border-t border-[#E6DAC4] flex items-center justify-between gap-2 text-[10px] text-[#7A5C38]">
-          <span>Reply STOP anytime to unsubscribe.</span>
-          <Link
-            href="/gifts"
-            onClick={handleDismiss}
-            className="font-semibold text-[#5E121B] hover:underline shrink-0"
-          >
-            Gift Hampers →
-          </Link>
-        </div>
-      </div>
-    </aside>
+      <WhatsAppLogoIcon className="w-7 h-7" />
+    </a>
   )
 }

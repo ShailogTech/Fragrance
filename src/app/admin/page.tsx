@@ -289,6 +289,7 @@ export default function AdminDashboard() {
     subcategory: '',
     price: '',
     stock: '0',
+    numberOfSticks: '',
     status: 'Auto',
     description: '',
     image: '',
@@ -507,6 +508,7 @@ export default function AdminDashboard() {
       subcategory: 'Floral',
       price: '',
       stock: '50',
+      numberOfSticks: '',
       status: 'Auto',
       description: '',
       // No product photo is pre-selected: defaulting to another product's
@@ -524,6 +526,7 @@ export default function AdminDashboard() {
       subcategory: p.subcategory || '',
       price: String(p.price),
       stock: String(p.stock),
+      numberOfSticks: p.numberOfSticks ? String(p.numberOfSticks) : '',
       status: p.status || 'Auto',
       description: p.description || '',
       image: p.image || '',
@@ -574,6 +577,9 @@ export default function AdminDashboard() {
       return
     }
     const formattedPrice = `₹${numPrice}`
+    const parsedSticks = Number.parseInt(productDraft.numberOfSticks, 10)
+    const numberOfSticks =
+      Number.isFinite(parsedSticks) && parsedSticks > 0 ? parsedSticks : undefined
     const computedStatus =
       productDraft.status && productDraft.status !== 'Auto'
         ? productDraft.status
@@ -595,6 +601,7 @@ export default function AdminDashboard() {
           subcategory: productDraft.subcategory.trim() || undefined,
           price: formattedPrice,
           stock,
+          numberOfSticks,
           status: computedStatus,
           description: productDraft.description.trim() || p.description,
           image: nextImage,
@@ -612,6 +619,7 @@ export default function AdminDashboard() {
         subcategory: productDraft.subcategory.trim() || undefined,
         price: formattedPrice,
         stock,
+        ...(numberOfSticks ? { numberOfSticks } : {}),
         status: computedStatus,
         sales: 0,
         rating: 4.8,
@@ -2819,6 +2827,21 @@ export default function AdminDashboard() {
                   min={0}
                   value={productDraft.stock}
                   onChange={(e) => setProductDraft((d) => ({ ...d, stock: e.target.value }))}
+                  className="h-9 text-sm border-[#E6DAC4]"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                  Number of Sticks (optional)
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  placeholder="e.g., 100"
+                  value={productDraft.numberOfSticks}
+                  onChange={(e) =>
+                    setProductDraft((d) => ({ ...d, numberOfSticks: e.target.value }))
+                  }
                   className="h-9 text-sm border-[#E6DAC4]"
                 />
               </div>

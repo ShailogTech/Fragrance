@@ -458,7 +458,25 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                     {product.weight}
                   </p>
                 </div>
+                {typeof product.numberOfSticks === 'number' && product.numberOfSticks > 0 && (
+                  <div className="rounded-xl bg-white border border-[#E6DAC4] p-3.5">
+                    <p className="text-[11px] uppercase tracking-wider text-[#7A5C38] font-semibold">
+                      Number of Sticks
+                    </p>
+                    <p className="text-xs sm:text-sm font-semibold text-[#3D0D14] mt-1 tabular-nums">
+                      Sticks: {product.numberOfSticks}
+                    </p>
+                  </div>
+                )}
               </div>
+
+              <Link
+                href="/carbon-free"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F4EBDC] border border-[#D9C7A8] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#5E121B] hover:bg-[#EBDEC7] transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-[#B88A3B] shrink-0" />
+                <span>Learn about our Charcoal-Free &amp; Carbon-Free Crafting →</span>
+              </Link>
 
               <div className="rounded-xl bg-white border border-[#E6DAC4] p-4 sm:p-5 space-y-2.5">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-[#5E121B]">

@@ -3,13 +3,27 @@
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Mail, Phone, ChevronsRight, Sparkles, MapPin } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { Mail, Phone, ChevronsRight, Sparkles, MapPin, MessageCircle, ExternalLink, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { BRAND_LOGO_URL } from '@/lib/catalog-data'
+import {
+  buildGreetingCtaWhatsAppMessage,
+  buildWhatsAppClickToChatUrl,
+  normalizeIndianWhatsAppNumber,
+} from '@/lib/whatsapp'
 
 export function Footer() {
+  const pathname = usePathname()
+  const isHome = pathname === '/'
   const { toast } = useToast()
   const [newsletterEmail, setNewsletterEmail] = useState('')
+  const [waPhone, setWaPhone] = useState('')
+  const [waConsent, setWaConsent] = useState(false)
+  const [waSubmitting, setWaSubmitting] = useState(false)
+  const [waError, setWaError] = useState<string | null>(null)
+  const [waApiUnavailable, setWaApiUnavailable] = useState(false)
+  const [waSuccess, setWaSuccess] = useState<string | null>(null)
 
   const handleNewsletterSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -20,6 +34,49 @@ export function Footer() {
       description: 'Thank you for subscribing to Shri Fragrance updates.',
     })
     setNewsletterEmail('')
+  }
+
+  const handleWhatsAppSubscribe = async (e: FormEvent) => {
+    e.preventDefault()
+    setWaError(null)
+    setWaSuccess(null)
+    setWaApiUnavailable(false)
+
+    const normalized = normalizeIndianWhatsAppNumber(waPhone)
+    if (!normalized.valid) {
+      setWaError(normalized.error || 'Please enter a valid 10-digit Indian mobile number.')
+      return
+    }
+    if (!waConsent) {
+      setWaError('Please tick the consent checkbox to receive WhatsApp updates.')
+      return
+    }
+
+    setWaSubmitting(true)
+    try {
+      const res = await fetch('/api/whatsapp/opt-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: normalized.e164, consent: waConsent }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        configured?: boolean
+        message?: string
+        error?: string
+      }
+      if (!res.ok || !data.ok) {
+        if (data.configured === false) setWaApiUnavailable(true)
+        setWaError(data.error || 'Unable to send WhatsApp greeting right now.')
+        return
+      }
+      setWaSuccess(data.message || 'WhatsApp greeting sent! Reply STOP anytime to unsubscribe.')
+      setWaPhone('')
+    } catch {
+      setWaError('Network error while submitting your WhatsApp request.')
+    } finally {
+      setWaSubmitting(false)
+    }
   }
 
   return (
@@ -43,29 +100,106 @@ export function Footer() {
             </div>
 
             <div className="lg:col-span-5">
-              <form
-                onSubmit={handleNewsletterSubmit}
-                className="flex items-stretch gap-2 max-w-md lg:ml-auto"
-              >
-                <input
-                  type="email"
-                  required
-                  value={newsletterEmail}
-                  onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  aria-label="Enter your email address"
-                  className="flex-1 min-w-0 h-10 sm:h-11 rounded-lg border border-[#C9B391] bg-white px-3.5 text-sm text-[#3D0D14] placeholder:text-[#7A5C38]/70 focus:outline-none focus:border-[#5E121B]"
-                />
-                <button
-                  type="submit"
-                  title="Subscribe to newsletter"
-                  aria-label="Subscribe to newsletter"
-                  className="h-10 sm:h-11 px-4 rounded-lg bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold shrink-0 transition-colors cursor-pointer"
+              {isHome ? (
+                <form
+                  onSubmit={handleWhatsAppSubscribe}
+                  className="space-y-2.5 max-w-md lg:ml-auto"
+                  noValidate
                 >
-                  <span>Subscribe</span>
-                  <ChevronsRight className="w-4 h-4 shrink-0" />
-                </button>
-              </form>
+                  <div className="flex items-stretch gap-2">
+                    <div className="flex-1 min-w-0 flex items-center rounded-lg border border-[#C9B391] bg-white overflow-hidden focus-within:border-[#5E121B]">
+                      <span className="px-2.5 h-10 sm:h-11 inline-flex items-center bg-[#FAF6EE] text-[#5E121B] text-xs font-bold border-r border-[#C9B391] select-none">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={waPhone}
+                        onChange={(e) => {
+                          setWaPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+                          setWaError(null)
+                        }}
+                        placeholder="WhatsApp mobile number"
+                        aria-label="WhatsApp mobile number"
+                        className="flex-1 min-w-0 h-10 sm:h-11 px-3 text-sm text-[#3D0D14] placeholder:text-[#7A5C38]/70 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={waSubmitting}
+                      className="h-10 sm:h-11 px-4 rounded-lg bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-60 text-[#FAF6EE] flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {waSubmitting ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          <MessageCircle className="w-4 h-4 shrink-0" />
+                          <span>GET WHATSAPP UPDATES</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <label className="flex items-start gap-2 text-[11px] text-[#5A3A1E] cursor-pointer select-none leading-snug">
+                    <input
+                      type="checkbox"
+                      checked={waConsent}
+                      onChange={(e) => {
+                        setWaConsent(e.target.checked)
+                        setWaError(null)
+                      }}
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-[#C9B391] accent-[#5E121B] shrink-0"
+                    />
+                    <span>
+                      I agree to receive WhatsApp greetings, shopping updates, and promotional
+                      messages from Sri Fragrance. Reply STOP anytime to unsubscribe.
+                    </span>
+                  </label>
+                  {waError && (
+                    <p className="text-[11px] text-red-700 font-medium">
+                      {waError}{' '}
+                      {waApiUnavailable && (
+                        <a
+                          href={buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 underline font-bold text-[#5E121B] ml-1"
+                        >
+                          <span>Chat on WhatsApp Instead</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </p>
+                  )}
+                  {waSuccess && (
+                    <p className="text-[11px] text-emerald-800 font-medium">{waSuccess}</p>
+                  )}
+                </form>
+              ) : (
+                <form
+                  onSubmit={handleNewsletterSubmit}
+                  className="flex items-stretch gap-2 max-w-md lg:ml-auto"
+                >
+                  <input
+                    type="email"
+                    required
+                    value={newsletterEmail}
+                    onChange={(e) => setNewsletterEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    aria-label="Enter your email address"
+                    className="flex-1 min-w-0 h-10 sm:h-11 rounded-lg border border-[#C9B391] bg-white px-3.5 text-sm text-[#3D0D14] placeholder:text-[#7A5C38]/70 focus:outline-none focus:border-[#5E121B]"
+                  />
+                  <button
+                    type="submit"
+                    title="Subscribe to newsletter"
+                    aria-label="Subscribe to newsletter"
+                    className="h-10 sm:h-11 px-4 rounded-lg bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold shrink-0 transition-colors cursor-pointer"
+                  >
+                    <span>Subscribe</span>
+                    <ChevronsRight className="w-4 h-4 shrink-0" />
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </div>

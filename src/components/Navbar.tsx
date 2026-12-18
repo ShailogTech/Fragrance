@@ -310,7 +310,7 @@ export function Navbar() {
       <div
         role="listbox"
         aria-label="Product search suggestions"
-        className="absolute left-0 right-0 md:left-auto md:right-0 top-full mt-1.5 w-full md:w-[390px] max-w-[calc(100vw-1.5rem)] rounded-xl bg-[#FBF7F0] border border-[#D4A853]/45 shadow-2xl z-50 overflow-hidden"
+        className="absolute left-0 right-0 md:left-auto md:right-0 top-full mt-2 w-full md:w-[440px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#FBF7F0] border border-[#D4A853]/45 shadow-2xl z-50 overflow-hidden"
       >
         <div className="px-3.5 py-2 border-b border-[#E6DAC4] flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7A5C38] bg-white/80">
           <span>
@@ -400,7 +400,7 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#FBF7F0]/95 backdrop-blur-md border-b border-[#E6DAC4]">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-4 xl:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 xl:gap-3">
+        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-4 xl:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 xl:gap-3">
           {/* Left: Mobile Menu + Brand Mark */}
           <div className="flex items-center gap-2 min-w-0 shrink-0">
             <button
@@ -428,8 +428,8 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* Center: Desktop Primary Navigation (Home, Shop, Agarbathies, Sambrani Cups, Combos, Our Story, Contact) */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-2.5 xl:gap-4">
+          {/* Center: Desktop Primary Navigation */}
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-1.5 xl:gap-2.5 shrink-0">
             <Link
               href="/"
               className={`inline-flex items-center gap-1 text-[12px] xl:text-[13px] font-medium py-1 border-b transition-colors whitespace-nowrap ${
@@ -518,7 +518,7 @@ export function Navbar() {
                   onClick={closeOverlayForNav}
                   className="text-[12px] xl:text-[13px] font-medium py-2 border-b border-transparent text-[#3D1D17] hover:text-[#5E121B] hover:border-[#B88A3B] transition-colors whitespace-nowrap"
                 >
-                  Agarbathies
+                  Agarbathis
                 </Link>
                 <button
                   type="button"
@@ -611,6 +611,12 @@ export function Navbar() {
             </Link>
             <Link
               href="/#contact"
+              onClick={(e) => {
+                if (pathname === '/') {
+                  e.preventDefault()
+                  document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
+                }
+              }}
               className="text-[12px] xl:text-[13px] font-medium text-[#3D1D17] hover:text-[#5E121B] border-b border-transparent hover:border-[#B88A3B] py-1 transition-colors whitespace-nowrap"
             >
               Contact
@@ -630,7 +636,7 @@ export function Navbar() {
                 <Input
                   ref={desktopSearchRef}
                   type="text"
-                  placeholder="Search fragrances..."
+                  placeholder="Search for products or categories..."
                   value={searchQuery}
                   onFocus={() => {
                     if (searchQuery.trim()) setSuggestionsOpen(true)
@@ -652,7 +658,7 @@ export function Navbar() {
                   aria-label="Search fragrances and categories"
                   aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
                   aria-autocomplete="list"
-                  className="h-9 w-36 xl:w-44 text-sm bg-white border-[#B88A3B]/40 focus:border-[#5E121B] pr-24"
+                  className="h-11 w-52 xl:w-72 2xl:w-[360px] rounded-full pl-4 pr-16 text-sm bg-white border-[#D4A853]/45 focus:border-[#5E121B] shadow-xs placeholder:text-[#7A5C38]/70"
                 />
                 {searchQuery && (
                   <button
@@ -660,19 +666,18 @@ export function Navbar() {
                     onClick={handleClearSearch}
                     aria-label="Clear search"
                     title="Clear search"
-                    className="absolute right-[78px] flex items-center justify-center w-6 h-6 rounded-full text-[#7A5C38] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors cursor-pointer"
+                    className="absolute right-10 flex items-center justify-center w-7 h-7 rounded-full text-[#7A5C38] hover:text-[#5E121B] hover:bg-[#B88A3B]/10 transition-colors cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 )}
                 <button
                   type="submit"
                   aria-label="Search"
                   title="Search products"
-                  className="absolute right-1 inline-flex items-center justify-center gap-1 px-2 h-7 rounded-md bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-[11px] font-medium transition-colors cursor-pointer"
+                  className="absolute right-1.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] transition-colors cursor-pointer"
                 >
-                  <Search className="w-3 h-3" />
-                  <span>Search</span>
+                  <Search className="w-4 h-4" />
                 </button>
               </form>
               {renderSuggestionsDropdown()}
@@ -827,7 +832,7 @@ export function Navbar() {
           >
             <form onSubmit={handleSearchSubmit} className="relative flex items-center" role="search">
               <Input
-                placeholder="Search agarbathis, sambrani cups, combos..."
+                placeholder="Search for products or categories..."
                 value={searchQuery}
                 onFocus={() => {
                   if (searchQuery.trim()) setSuggestionsOpen(true)
@@ -839,7 +844,7 @@ export function Navbar() {
                 }}
                 onKeyDown={handleSearchKeyDown}
                 aria-label="Search products"
-                className="pl-3 pr-28 h-10 text-sm bg-white border-[#B88A3B]/35"
+                className="pl-4 pr-20 h-11 rounded-full text-sm bg-white border-[#D4A853]/45 focus:border-[#5E121B] shadow-xs placeholder:text-[#7A5C38]/70"
                 autoFocus
               />
               {searchQuery && (
@@ -848,7 +853,7 @@ export function Navbar() {
                   onClick={handleClearSearch}
                   aria-label="Clear search"
                   title="Clear search"
-                  className="absolute right-[84px] flex items-center justify-center w-7 h-7 text-[#7A5C38] hover:text-[#5E121B]"
+                  className="absolute right-11 flex items-center justify-center w-7 h-7 rounded-full text-[#7A5C38] hover:text-[#5E121B] hover:bg-[#B88A3B]/10"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -856,10 +861,9 @@ export function Navbar() {
               <button
                 type="submit"
                 aria-label="Search"
-                className="absolute right-1.5 inline-flex items-center justify-center gap-1 px-2.5 h-8 rounded-md bg-[#5E121B] text-[#FAF6EE] text-xs font-medium"
+                className="absolute right-1.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] transition-colors"
               >
-                <Search className="w-3.5 h-3.5" />
-                <span>Search</span>
+                <Search className="w-4 h-4" />
               </button>
             </form>
             {renderSuggestionsDropdown()}

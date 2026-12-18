@@ -78,7 +78,7 @@ function mapCatalogToCollection(raw: AdminProduct[]): CollectionProduct[] {
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'rating'
 
-const COLLECTION_TABS = ['All', 'Best Sellers', 'Combos', 'Agarbathis', 'Sambrani Cups'] as const
+const COLLECTION_TABS = ['All', 'Best Sellers', 'Combos', 'Agarbathis', 'Sambrani Cups', 'Others'] as const
 
 function getCollectionHeroSlide(activeCategory: string, activeSub: string): HeroSlide {
   const cat = activeCategory.toLowerCase()

@@ -9,7 +9,7 @@ export const CATALOG_VERSION = 'v8-gifts-whatsapp'
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
 
-export const MAIN_CATEGORIES = ['Agarbathis', 'Sambrani Cups', 'Combos'] as const
+export const MAIN_CATEGORIES = ['Agarbathis', 'Sambrani Cups', 'Combos', 'Others'] as const
 export type MainCategory = (typeof MAIN_CATEGORIES)[number]
 
 export interface SubcategoryDefinition {
@@ -59,6 +59,7 @@ export interface AdminProduct {
   fragranceNotes?: string
   burnTime?: string
   weight?: string
+  numberOfSticks?: number
   keywords?: string[]
   // Storefront display controls managed from the existing Admin Dashboard.
   // Optional so legacy database records remain 100% compatible.
@@ -498,6 +499,7 @@ export interface ProductDetailsView {
   fragranceNotes: string
   burnTime: string
   weight: string
+  numberOfSticks?: number
   offers: string[]
 }
 
@@ -543,6 +545,10 @@ export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetail
     fragranceNotes: p.fragranceNotes || seed?.fragranceNotes || `${subcategory} · Sacred Temple Blend`,
     burnTime: p.burnTime || seed?.burnTime || (parentCategory === 'Sambrani Cups' ? '20–25 mins per cup' : '45 mins per stick'),
     weight: p.weight || seed?.weight || 'Standard Pack',
+    numberOfSticks:
+      typeof p.numberOfSticks === 'number' && p.numberOfSticks > 0
+        ? p.numberOfSticks
+        : seed?.numberOfSticks,
     offers: [
       'Minimum order value ₹500 across the store',
       'Orders ship within 24–48 business hours with tracking',
@@ -585,9 +591,15 @@ export function normalizeCategoryParam(value: string): string {
     lower === 'bathis' ||
     lower === 'baththis' ||
     lower === 'agarbathi' ||
-    lower === 'agarbathis'
+    lower === 'agarbathis' ||
+    lower === 'agarbatti' ||
+    lower === 'agarbattis' ||
+    lower === 'agarbathies'
   ) {
     return 'Agarbathis'
+  }
+  if (lower === 'others' || lower === 'other') {
+    return 'Others'
   }
   if (
     lower === 'cups' ||
@@ -633,6 +645,9 @@ export function resolveParentCategory(p: AdminProduct): MainCategory {
   ) {
     return 'Sambrani Cups'
   }
+  if (cat === 'others' || cat === 'other') {
+    return 'Others'
+  }
   return 'Agarbathis'
 }
 
@@ -653,6 +668,7 @@ export function resolveSubcategory(p: AdminProduct): string {
     'Agarbathis',
     'Sambrani Cups',
     'Combos',
+    'Others',
     'Bathis',
     'Baththis',
     'Cups',
@@ -855,7 +871,7 @@ export interface CategoryTreeChild {
 }
 
 export interface CategoryTreeNode {
-  key: 'Best Sellers' | 'Combos' | 'Agarbathis' | 'Sambrani Cups' | 'View All Products'
+  key: 'Best Sellers' | 'Combos' | 'Agarbathis' | 'Sambrani Cups' | 'Others' | 'View All Products'
   label: string
   href: string
   image: string
@@ -870,6 +886,7 @@ export function buildCategoryTree(rawProducts: AdminProduct[]): CategoryTreeNode
   const combos = visible.filter((p) => resolveParentCategory(p) === 'Combos')
   const agarbathis = visible.filter((p) => resolveParentCategory(p) === 'Agarbathis')
   const sambraniCups = visible.filter((p) => resolveParentCategory(p) === 'Sambrani Cups')
+  const others = visible.filter((p) => resolveParentCategory(p) === 'Others')
 
   const groupSubcategories = (
     items: AdminProduct[],
@@ -966,6 +983,18 @@ export function buildCategoryTree(rawProducts: AdminProduct[]): CategoryTreeNode
       count: sambraniCups.length,
       children: groupSubcategories(sambraniCups, 'Sambrani Cups'),
     },
+    ...(others.length > 0
+      ? [
+          {
+            key: 'Others' as const,
+            label: 'Others',
+            href: '/collection?category=Others',
+            image: resolveProductImage(others[0], 0),
+            count: others.length,
+            children: groupSubcategories(others, 'Others'),
+          },
+        ]
+      : []),
     {
       key: 'View All Products',
       label: 'View All Products',

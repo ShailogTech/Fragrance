@@ -31,14 +31,29 @@ function record(address: string): void {
   else rec.count += 1
 }
 
-// POST /api/auth/signup  body = { email, name, password, phone? }
+// POST /api/auth/signup  body = { email, name, username?, password, phone, address? }
 export async function POST(req: Request) {
   if (!isMongoConfigured) {
     return NextResponse.json({ ok: false, error: 'Sign-up is temporarily unavailable.' }, { status: 503 })
   }
   const address = clientAddress(req)
   try {
-    let body: { email?: string; name?: string; password?: string; phone?: string }
+    let body: {
+      email?: string
+      name?: string
+      username?: string
+      password?: string
+      phone?: string
+      address?: {
+        houseFlat?: string
+        streetArea?: string
+        landmark?: string
+        city?: string
+        state?: string
+        pincode?: string
+        country?: string
+      }
+    }
     try {
       body = (await req.json()) as typeof body
     } catch {
@@ -46,14 +61,54 @@ export async function POST(req: Request) {
     }
     const email = String(body.email || '').trim().toLowerCase().slice(0, 200)
     const name = String(body.name || '').trim().slice(0, 100)
+    const username = body.username ? String(body.username).trim().slice(0, 60) || undefined : undefined
     const password = String(body.password || '')
     const phone = body.phone ? String(body.phone).trim().slice(0, 20) || undefined : undefined
 
     if (!email || !name || !password) {
-      return NextResponse.json({ ok: false, error: 'All fields are required.' }, { status: 400 })
+      return NextResponse.json({ ok: false, error: 'All required account fields must be filled.' }, { status: 400 })
     }
     if (!/^\S+@\S+\.\S+$/.test(email)) {
       return NextResponse.json({ ok: false, error: 'Enter a valid email.' }, { status: 400 })
+    }
+    if (phone && phone.replace(/[^\d]/g, '').length < 10) {
+      return NextResponse.json({ ok: false, error: 'Enter a valid 10-digit mobile number.' }, { status: 400 })
+    }
+
+    let initialAddresses: UserDoc['addresses']
+    if (body.address) {
+      const houseFlat = String(body.address.houseFlat || '').trim().slice(0, 80)
+      const streetArea = String(body.address.streetArea || '').trim().slice(0, 120)
+      const landmark = String(body.address.landmark || '').trim().slice(0, 80)
+      const city = String(body.address.city || '').trim().slice(0, 60)
+      const state = String(body.address.state || '').trim().slice(0, 60)
+      const pincode = String(body.address.pincode || '').trim()
+      const country = String(body.address.country || '').trim().slice(0, 60)
+
+      if (!houseFlat || !streetArea || !city || !state || !pincode || !country || !phone) {
+        return NextResponse.json(
+          { ok: false, error: 'Please complete all required address and mobile number fields.' },
+          { status: 400 },
+        )
+      }
+      if (!/^\d{6}$/.test(pincode)) {
+        return NextResponse.json(
+          { ok: false, error: 'Please enter a valid 6-digit PIN code.' },
+          { status: 400 },
+        )
+      }
+      initialAddresses = [
+        {
+          id: Date.now(),
+          label: 'Home',
+          name,
+          line1: [houseFlat, streetArea, landmark].filter(Boolean).join(', ').slice(0, 200),
+          line2: [city, state, country].filter(Boolean).join(', ').slice(0, 200),
+          pincode,
+          phone,
+          isDefault: true,
+        },
+      ]
     }
     if (limited(address)) {
       return NextResponse.json(
@@ -81,10 +136,12 @@ export async function POST(req: Request) {
       ;({ insertedId } = await users.insertOne({
         email,
         name,
+        ...(username ? { username } : {}),
         phone,
         passwordHash: await hashPassword(password),
         role,
         tokenVersion,
+        ...(initialAddresses ? { addresses: initialAddresses } : {}),
         createdAt: new Date(),
       }))
     } catch (e) {
