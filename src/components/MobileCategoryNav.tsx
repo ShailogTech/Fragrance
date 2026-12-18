@@ -4,19 +4,15 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { X, ChevronDown, ChevronUp, ChevronRight, ShoppingCart, User, LogIn, UserPlus, LogOut, ArrowRight, Home, Heart, Gift } from 'lucide-react'
+import { X, ChevronDown, ChevronRight, ArrowRight, Home, Gift } from 'lucide-react'
+import { ProductImage } from '@/components/ProductImage'
 import { BRAND_LOGO_URL, type CategoryTreeNode } from '@/lib/catalog-data'
-import type { Session } from '@/lib/auth'
 
 interface MobileCategoryNavProps {
   open: boolean
   onClose: () => void
   onNavigateCleanup?: () => void
   categoryTree: CategoryTreeNode[]
-  cartCount: number
-  wishlistCount?: number
-  session: Session | null
-  onSignOut?: () => void
 }
 
 export function MobileCategoryNav({
@@ -24,23 +20,14 @@ export function MobileCategoryNav({
   onClose,
   onNavigateCleanup,
   categoryTree,
-  cartCount,
-  wishlistCount = 0,
-  session,
-  onSignOut,
 }: MobileCategoryNavProps) {
   const router = useRouter()
   const [expandedKey, setExpandedKey] = useState<string | null>('Agarbathis')
-  const [accountOpen, setAccountOpen] = useState(false)
   const [isHydrated, setIsHydrated] = useState(false)
 
   useEffect(() => {
     queueMicrotask(() => setIsHydrated(true))
   }, [])
-
-  useEffect(() => {
-    if (!open) queueMicrotask(() => setAccountOpen(false))
-  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -80,7 +67,7 @@ export function MobileCategoryNav({
     return (
       <div
         className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ${
-          open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+          open ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
         }`}
         aria-hidden={!open}
         suppressHydrationWarning
@@ -102,7 +89,7 @@ export function MobileCategoryNav({
   return (
     <div
       className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ${
-        open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        open ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
       }`}
       aria-hidden={!open}
     >
@@ -133,6 +120,7 @@ export function MobileCategoryNav({
               alt="Shri Fragrance"
               width={44}
               height={34}
+              sizes="44px"
               className="h-9 w-auto object-contain shrink-0"
             />
             <span className="text-lg font-bold tracking-[0.06em] text-[#5E121B] truncate">
@@ -199,13 +187,11 @@ export function MobileCategoryNav({
                     className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#5E121B] text-[#FAF6EE] border border-[#B88A3B]/50 hover:bg-[#450B12] transition-colors shadow-sm min-h-[56px]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
-                        <Image
+                      <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
+                        <ProductImage
                           src={node.image}
                           alt={node.label}
-                          width={40}
-                          height={40}
-                          className="w-full h-full object-cover object-center"
+                          sizes="48px"
                         />
                       </div>
                       <div className="text-left min-w-0">
@@ -235,13 +221,11 @@ export function MobileCategoryNav({
                     onClick={() => handleNavigate(node.href)}
                     className="flex-1 flex items-center gap-3.5 px-3.5 py-2.5 text-left hover:bg-[#FAF6EE]/80 transition-colors min-w-0"
                   >
-                    <div className="w-11 h-11 rounded-lg bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
-                      <Image
+                    <div className="relative w-11 h-11 rounded-lg bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                      <ProductImage
                         src={node.image}
                         alt={node.label}
-                        width={44}
-                        height={44}
-                        className="w-full h-full object-cover object-center"
+                        sizes="48px"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -289,10 +273,19 @@ export function MobileCategoryNav({
                       <button
                         type="button"
                         onClick={() => handleNavigate(node.href)}
-                        className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-lg text-xs font-semibold text-[#5E121B] hover:bg-white transition-colors min-h-[42px]"
+                        className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[#5E121B] hover:bg-white transition-colors min-h-[48px]"
                       >
-                        <span>All {node.label}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#B88A3B]" />
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                            <ProductImage
+                              src={node.image}
+                              alt={`All ${node.label}`}
+                              sizes="40px"
+                            />
+                          </span>
+                          <span className="truncate">All {node.label}</span>
+                        </span>
+                        <ChevronRight className="w-3.5 h-3.5 text-[#B88A3B] shrink-0" />
                       </button>
 
                       {node.children.map((child) => (
@@ -300,16 +293,14 @@ export function MobileCategoryNav({
                           <button
                             type="button"
                             onClick={() => handleNavigate(child.href)}
-                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white transition-colors min-h-[44px]"
+                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white transition-colors min-h-[48px]"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-md bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
-                                <Image
+                              <div className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                                <ProductImage
                                   src={child.image}
                                   alt={child.label}
-                                  width={32}
-                                  height={32}
-                                  className="w-full h-full object-cover object-center"
+                                  sizes="40px"
                                 />
                               </div>
                               <span className="text-sm font-medium text-[#2D0F13] truncate">
@@ -324,17 +315,26 @@ export function MobileCategoryNav({
                           </button>
 
                           {child.children && child.children.length > 0 && (
-                            <div className="pl-7 space-y-1">
+                            <div className="pl-2 space-y-1">
                               {child.children.map((grandchild) => (
                                 <button
                                   key={grandchild.label}
                                   type="button"
                                   onClick={() => handleNavigate(grandchild.href)}
-                                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium text-[#5A3A1E] hover:bg-white transition-colors"
+                                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-[#5A3A1E] hover:bg-white transition-colors min-h-[44px]"
                                 >
-                                  <span>• {grandchild.label}</span>
+                                  <span className="flex items-center gap-2.5 min-w-0">
+                                    <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                                      <ProductImage
+                                        src={grandchild.image}
+                                        alt={grandchild.label}
+                                        sizes="40px"
+                                      />
+                                    </span>
+                                    <span className="truncate">{grandchild.label}</span>
+                                  </span>
                                   {grandchild.count > 0 && (
-                                    <span className="text-[11px] text-[#7A5C38] tabular-nums">
+                                    <span className="text-[11px] text-[#7A5C38] tabular-nums shrink-0">
                                       {grandchild.count}
                                     </span>
                                   )}
@@ -351,102 +351,6 @@ export function MobileCategoryNav({
             )
           })}
         </nav>
-
-        {/* Bottom One-Handed Quick Bar (Account holds Wishlist & Sign Out) */}
-        <div className="hidden">
-          {accountOpen && (
-            <div className="border-b border-[#B88A3B]/20 bg-[#FBF7F0] px-4 py-3">
-              {session ? (
-                <>
-                  <div className="mb-2.5 px-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A6B2E]">
-                      Signed in
-                    </p>
-                    <p className="truncate text-sm font-semibold text-[#5E121B]">{session.name}</p>
-                    <p className="truncate text-[11px] text-[#7A5C38]">{session.email}</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate(session.role === 'admin' ? '/admin' : '/dashboard')}
-                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
-                    >
-                      <User className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{session.role === 'admin' ? 'Admin' : 'My Account'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('/wishlist')}
-                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
-                    >
-                      <Heart
-                        className={`h-4 w-4 shrink-0 ${
-                          wishlistCount > 0 ? 'fill-current text-[#8A2430]' : ''
-                        }`}
-                      />
-                      <span className="truncate">Wishlist</span>
-                      {wishlistCount > 0 && (
-                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B88A3B]/15 px-1.5 text-[11px] font-bold tabular-nums text-[#5E121B]">
-                          {wishlistCount}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onSignOut) onSignOut()
-                      else onClose()
-                    }}
-                    className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#8A2430]/25 bg-white text-[13px] font-semibold text-[#8A2430] transition-colors hover:bg-[#8A2430]/5"
-                  >
-                    <LogOut className="h-4 w-4 shrink-0" />
-                    <span>Sign Out</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('/login')}
-                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
-                    >
-                      <LogIn className="h-4 w-4 shrink-0" />
-                      <span className="truncate">Sign In</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('/signup')}
-                      className="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-[#FAF6EE] px-3 text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
-                    >
-                      <UserPlus className="h-4 w-4 shrink-0" />
-                      <span className="truncate">Create Account</span>
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate('/wishlist')}
-                    className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#B88A3B]/35 bg-white text-[13px] font-semibold text-[#5E121B] transition-colors hover:bg-[#F3EAD8]"
-                  >
-                    <Heart
-                      className={`h-4 w-4 shrink-0 ${
-                        wishlistCount > 0 ? 'fill-current text-[#8A2430]' : ''
-                      }`}
-                    />
-                    <span>Wishlist</span>
-                    {wishlistCount > 0 && (
-                      <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B88A3B]/15 px-1.5 text-[11px] font-bold tabular-nums text-[#5E121B]">
-                        {wishlistCount}
-                      </span>
-                    )}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-        </div>
       </aside>
     </div>
   )

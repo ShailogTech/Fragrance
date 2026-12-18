@@ -58,7 +58,7 @@
 :root {
   --radius: 0.625rem;
   /* Exact rendered height of the sticky global header (mobile + desktop). */
-  --shri-nav-h: 180px;
+  --shri-nav-h: 168px;
   --background: #FFF8E7;
   --foreground: #3D1C00;
   --card: #FFFDF5;

@@ -307,27 +307,31 @@ function HomeContent() {
     () => [
       {
         title: 'Agarbathis',
-        subtitle: 'Sacred Temple Agarbathis',
+        subtitle: 'Temple Agarbathis',
         href: '/collection?category=Agarbathis',
-        image: '/images/product1.png',
+        image: '/images/products/champa-02-photoshoot.jpg',
+        alt: 'Champa Divine Fragrance agarbathi pack',
       },
       {
         title: 'Sambrani Cups',
-        subtitle: 'Pure Sambrani & Resins',
+        subtitle: 'Sambrani & Resins',
         href: '/collection?category=Sambrani+Cups',
-        image: '/images/product4.png',
+        image: '/images/products/chandanmala-cup.jpg',
+        alt: 'Chandanmala sambrani cup pack',
       },
       {
         title: 'Combos',
-        subtitle: 'Festival Gift Hampers',
+        subtitle: 'Gift Hampers',
         href: '/collection?category=Combos',
-        image: '/images/hero-banner-sticks.jpg',
+        image: '/images/products/divine-fragrance-collections-02-photoshoot.jpg',
+        alt: 'Divine Fragrance Collections gift box',
       },
       {
         title: 'Best Sellers',
         subtitle: 'Devotee Favorites',
         href: '/collection?category=Best+Sellers',
-        image: '/images/about-bg.png',
+        image: '/images/products/jasmine-02-photoshoot.jpg',
+        alt: 'Jasmine Divine Fragrance agarbathi pack',
       },
     ],
     [],
@@ -352,23 +356,24 @@ function HomeContent() {
               <span className="hidden sm:block h-px w-20 bg-[#D4A853]/55" />
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
-              {ritualCategories.map((cat) => (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
+              {ritualCategories.map((cat, idx) => (
                 <Link
                   key={cat.title}
                   href={cat.href}
-                  className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-[#2D1410] border border-[#D4A853]/35 shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:border-[#D4A853]/70"
+                  className="group relative aspect-square rounded-xl overflow-hidden bg-[#FAF6EE] border border-[#D4A853]/35 shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:border-[#D4A853]/70"
                 >
-                  <img
+                  <ProductImage
                     src={cat.image}
-                    alt={cat.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    alt={cat.alt}
+                    sizes="(max-width: 1023px) 50vw, 360px"
+                    priority={idx < 2}
+                    className="transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#1A0508]/92 via-[#1A0508]/45 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 flex items-end justify-between text-[#FAF6EE]">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-[0.14em] text-[#E5C16C] opacity-90">
+                  <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#1A0508]/92 via-[#1A0508]/30 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 z-[3] p-3.5 sm:p-4 flex items-end justify-between gap-2 text-[#FAF6EE]">
+                    <div className="min-w-0">
+                      <p className="text-[9.5px] sm:text-[10px] uppercase tracking-[0.1em] text-[#E5C16C] opacity-95">
                         {cat.subtitle}
                       </p>
                       <h3 className="text-base sm:text-lg font-semibold leading-tight mt-0.5">
@@ -458,12 +463,14 @@ function HomeContent() {
           className="relative overflow-hidden bg-[#E9D7C8]"
         >
           {/* Blended Background Image on Right */}
-          <div className="hidden md:block absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none">
-            <img
+          <div className="hidden md:block absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden">
+            <Image
               src="/images/product6.png"
               alt="Shri Fragrance Sacred Incense Ritual"
+              fill
+              sizes="(min-width: 768px) 50vw, 0px"
               loading="lazy"
-              className="w-full h-full object-cover object-center opacity-50"
+              className="object-cover object-center opacity-50"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-[#E9D7C8] via-[#E9D7C8]/60 to-transparent" />
             <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full border border-[#D4A853]/15 pointer-events-none" />

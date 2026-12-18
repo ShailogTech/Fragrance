@@ -1,8 +1,11 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { useToast } from '@/hooks/use-toast'
+import { MessageCircle, Phone } from 'lucide-react'
+import {
+  buildGreetingCtaWhatsAppMessage,
+  buildWhatsAppClickToChatUrl,
+} from '@/lib/whatsapp'
 
 /**
  * Single wide static champagne-gold South Indian temple gopuram & courtyard panorama
@@ -25,19 +28,7 @@ function TemplePanoramicLineArt() {
 }
 
 export default function SiteFooter() {
-  const { toast } = useToast()
-  const [email, setEmail] = useState('')
-
-  const handleNewsletterSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    const trimmed = email.trim()
-    if (!trimmed) return
-    toast({
-      title: 'Subscribed!',
-      description: 'You will receive sacred fragrance updates and offers.',
-    })
-    setEmail('')
-  }
+  const whatsappUrl = buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())
 
   return (
     <footer
@@ -48,8 +39,8 @@ export default function SiteFooter() {
       <div className="h-[2px] w-full gold-gradient-h" />
 
       <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-14 pb-2">
-        {/* Top Editorial Brand Signature + Integrated Newsletter Subscription */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start pb-12 border-b border-temple-gold/15">
+        {/* Top Editorial Brand Signature + Direct Contact */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start pb-12 border-b border-temple-gold/20">
           {/* Left: Brand Signature */}
           <div className="lg:col-span-6 space-y-3.5">
             <div className="flex items-center gap-3.5">
@@ -83,42 +74,43 @@ export default function SiteFooter() {
             </div>
           </div>
 
-          {/* Right: Attached Sacred Updates Newsletter */}
+          {/* Right: Direct Contact Card */}
           <div className="lg:col-span-6 lg:pl-6">
             <div className="rounded-xl border border-temple-gold/20 bg-white/[0.03] p-6 sm:p-7 space-y-4">
               <div className="space-y-1.5">
                 <span className="text-[10px] font-semibold tracking-[0.24em] text-[#E5C16C] uppercase">
-                  Sacred Dispatch
+                  We&apos;re Here to Help
                 </span>
                 <h3
                   className="text-xl sm:text-2xl font-normal text-[#FFF8E7]"
                   style={{ fontFamily: 'var(--font-tiro), Georgia, serif' }}
                 >
-                  Stay Blessed with Sacred Updates
+                  Questions About Your Ritual?
                 </h3>
                 <p className="text-xs sm:text-[13px] text-white/60 leading-relaxed">
-                  Subscribe to receive exclusive offers, new fragrance launches, and sacred festival
-                  reminders.
+                  Reach our team for fragrance guidance, order support, temple bulk enquiries, or
+                  custom gift hampers.
                 </p>
               </div>
 
-              <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  aria-label="Enter your email"
-                  className="h-11 flex-1 rounded-lg border border-temple-gold/25 bg-black/20 px-4 text-sm text-[#FFF8E7] placeholder:text-white/40 focus:border-[#E5C16C] focus:outline-none transition-colors"
-                />
-                <button
-                  type="submit"
-                  className="h-11 shrink-0 rounded-lg saffron-gradient px-6 text-sm font-semibold text-white shadow-lg shadow-temple-saffron/20 hover:brightness-110 transition-all cursor-pointer"
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-11 flex-1 rounded-lg saffron-gradient px-6 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white shadow-lg shadow-temple-saffron/20 hover:brightness-110 transition-all"
                 >
-                  Subscribe
-                </button>
-              </form>
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Chat on WhatsApp</span>
+                </a>
+                <a
+                  href="tel:+919876543210"
+                  className="h-11 flex-1 rounded-lg border border-temple-gold/30 bg-white/[0.04] px-6 inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#FFF8E7] hover:bg-white/[0.08] transition-colors"
+                >
+                  <Phone className="w-4 h-4 shrink-0" />
+                  <span>Call Us</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -155,7 +147,7 @@ export default function SiteFooter() {
                 { label: 'Our Heritage', href: '#heritage' },
                 { label: 'The Divine Pooja Path', href: '#pooja-guide' },
                 { label: 'Temple Traditions', href: '#home' },
-                { label: 'Newsletter', href: '#contact' },
+                { label: 'Contact Us', href: '#contact' },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="hover:text-[#F7D560] transition-colors">

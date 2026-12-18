@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
-import { ProductImage } from '@/components/ProductImage'
 
 export interface PromoHeroImage {
   src: string
@@ -20,6 +19,9 @@ export interface PromoHeroSlide {
   ctaHref: string
   images: PromoHeroImage[]
 }
+
+// Keep in sync with images.deviceSizes in next.config.mjs so preload URLs are valid.
+const HERO_PRELOAD_WIDTHS = [320, 420, 640, 768, 1024, 1280, 1536, 1920, 2560, 3840] as const
 
 interface PromoHeroProps {
   slides: PromoHeroSlide[]
@@ -80,14 +82,19 @@ export function PromoHero({
     return () => clearInterval(timer)
   }, [count, paused])
 
+  // Warm only the next slide's backdrop through Next's image optimizer.
+  // Preloading every raw slide asset up front pulled multi-MB originals on mobile.
   useEffect(() => {
-    slides.forEach((slide) => {
-      slide.images.slice(0, 4).forEach((image) => {
-        const preload = new window.Image()
-        preload.src = image.src
-      })
-    })
-  }, [slides])
+    if (count <= 1) return
+    const nextSrc = slides[(safeIndex + 1) % count]?.images[0]?.src
+    if (!nextSrc) return
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1
+    const needed = Math.ceil((window.innerWidth || 390) * dpr)
+    const width = HERO_PRELOAD_WIDTHS.find((w) => w >= needed) ?? 3840
+    const preload = new window.Image()
+    preload.decoding = 'async'
+    preload.src = `/_next/image?url=${encodeURIComponent(nextSrc)}&w=${width}&q=85`
+  }, [count, safeIndex, slides])
 
   if (!current) return null
 

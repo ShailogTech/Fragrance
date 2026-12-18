@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import Image from 'next/image'
 import { MobileCategoryNav } from '@/components/MobileCategoryNav'
+import { ProductImage } from '@/components/ProductImage'
 import { useClientState } from '@/lib/client-state'
 import {
   AGARBATHIS_SUBCATEGORIES,
@@ -28,6 +29,17 @@ import {
   searchCatalogProducts,
   type SearchResultItem,
 } from '@/lib/catalog-data'
+
+// Top-level shop shortcuts shown directly below the mobile search bar,
+// mirroring the categories available in the desktop navigation.
+const MOBILE_SHOP_LINKS = [
+  { label: 'All Products', href: '/collection' },
+  { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
+  { label: 'Agarbathis', href: '/collection?category=Agarbathis' },
+  { label: 'Sambrani Cups', href: '/collection?category=Sambrani+Cups' },
+  { label: 'Combos', href: '/collection?category=Combos' },
+  { label: 'Gifts', href: '/gifts' },
+] as const
 
 export function Navbar() {
   const router = useRouter()
@@ -408,15 +420,11 @@ export function Navbar() {
                       active ? 'bg-[#FAF6EE]' : 'hover:bg-[#FAF6EE]/75'
                     }`}
                   >
-                    <div className="w-12 h-12 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
-                      <Image
+                    <div className="relative w-12 h-12 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
+                      <ProductImage
                         src={item.image}
                         alt={item.name}
-                        width={48}
-                        height={48}
-                        placeholder="blur"
-                        blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z"
-                        className="w-full h-full object-cover object-center"
+                        sizes="48px"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -645,7 +653,7 @@ export function Navbar() {
                     onClick={handleClearSearch}
                     aria-label="Clear search"
                     title="Clear search"
-                    className="absolute right-[54px] inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#7A5C38] transition-colors hover:bg-[#B88A3B]/10 hover:text-[#5E121B]"
+                    className="absolute right-[54px] top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#7A5C38] transition-colors hover:bg-[#B88A3B]/10 hover:text-[#5E121B]"
                   >
                     <X className="h-[18px] w-[18px]" />
                   </button>
@@ -654,7 +662,7 @@ export function Navbar() {
                   type="submit"
                   aria-label="Search"
                   title="Search products"
-                  className="absolute right-1.5 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#5E121B] text-[#FAF6EE] transition-colors hover:bg-[#450B12]"
+                  className="absolute right-1.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#5E121B] text-[#FAF6EE] transition-colors hover:bg-[#450B12]"
                 >
                   <Search className="h-[18px] w-[18px]" />
                 </button>
@@ -1049,65 +1057,95 @@ export function Navbar() {
           {/* Mobile Live Search Bar */}
           <div
             ref={mobileSearchContainerRef}
-            className="relative z-50 border-t border-[#E6DAC4] bg-[#FBF7F0] px-3 pb-3 pt-2.5 sm:px-5"
+            className="relative z-50 border-t border-[#E6DAC4] bg-[#FBF7F0] px-3 pb-2.5 pt-2.5 sm:px-5"
           >
-            <form
-              onSubmit={handleSearchSubmit}
-              className="relative min-w-0 flex-1"
-              role="search"
-            >
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#8A6A45]"
-              />
-              <Input
-                ref={mobileSearchRef}
-                type="text"
-                placeholder="Search products & categories"
-                value={searchQuery}
-                onFocus={() => {
-                  if (searchQuery.trim()) setSuggestionsOpen(true)
-                }}
-                onChange={(e) => {
-                  const nextVal = e.target.value
-                  setSearchQuery(nextVal)
-                  setSuggestionsOpen(nextVal.trim().length > 0)
-                  if (pathname === '/collection' && nextVal.trim() === '') {
-                    const params = new URLSearchParams(window.location.search)
-                    if (params.has('q')) {
-                      params.delete('q')
-                      const qs = params.toString()
-                      router.replace(qs ? `/collection?${qs}` : '/collection', { scroll: false })
-                    }
-                  }
-                }}
-                onKeyDown={handleSearchKeyDown}
-                aria-label="Search fragrances and categories"
-                aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
-                aria-autocomplete="list"
-                className="h-12 rounded-full border-2 border-[#D4A853]/45 bg-white pl-11 pr-24 text-[15px] text-[#2D1410] shadow-[0_6px_18px_-14px_rgba(94,18,27,0.4)] transition-colors placeholder:text-[#7A5C38]/70 focus:border-[#5E121B]"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  aria-label="Clear search"
-                  title="Clear search"
-                  className="absolute right-[50px] inline-flex h-8 w-8 items-center justify-center rounded-full text-[#7A5C38] transition-colors hover:bg-[#B88A3B]/10 hover:text-[#5E121B]"
-                >
-                  <X className="h-[18px] w-[18px]" />
-                </button>
-              )}
-              <button
-                type="submit"
-                aria-label="Search"
-                title="Search products"
-                className="absolute right-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#5E121B] text-[#FAF6EE] transition-colors hover:bg-[#450B12]"
+            <div className="relative">
+              <form
+                onSubmit={handleSearchSubmit}
+                className="relative min-w-0 flex-1"
+                role="search"
+                aria-label="Search products"
               >
-                <Search className="h-[17px] w-[17px]" />
-              </button>
-            </form>
-            {renderSuggestionsDropdown()}
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#8A6A45]"
+                />
+                <Input
+                  ref={mobileSearchRef}
+                  type="text"
+                  placeholder="Search products & categories"
+                  value={searchQuery}
+                  onFocus={() => {
+                    if (searchQuery.trim()) setSuggestionsOpen(true)
+                  }}
+                  onChange={(e) => {
+                    const nextVal = e.target.value
+                    setSearchQuery(nextVal)
+                    setSuggestionsOpen(nextVal.trim().length > 0)
+                    if (pathname === '/collection' && nextVal.trim() === '') {
+                      const params = new URLSearchParams(window.location.search)
+                      if (params.has('q')) {
+                        params.delete('q')
+                        const qs = params.toString()
+                        router.replace(qs ? `/collection?${qs}` : '/collection', { scroll: false })
+                      }
+                    }
+                  }}
+                  onKeyDown={handleSearchKeyDown}
+                  aria-label="Search fragrances and categories"
+                  aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
+                  aria-autocomplete="list"
+                  className="h-12 rounded-full border-2 border-[#D4A853]/45 bg-white pl-11 pr-24 text-[15px] text-[#2D1410] shadow-[0_6px_18px_-14px_rgba(94,18,27,0.4)] transition-colors placeholder:text-[#7A5C38]/70 focus:border-[#5E121B]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    aria-label="Clear search"
+                    title="Clear search"
+                    className="absolute right-[50px] top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#7A5C38] transition-colors hover:bg-[#B88A3B]/10 hover:text-[#5E121B]"
+                  >
+                    <X className="h-[18px] w-[18px]" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  title="Search products"
+                  className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#5E121B] text-[#FAF6EE] transition-colors hover:bg-[#450B12]"
+                >
+                  <Search className="h-[17px] w-[17px]" />
+                </button>
+              </form>
+              {renderSuggestionsDropdown()}
+            </div>
+
+            {/* Shop-by-category shortcuts directly under the search bar */}
+            <nav
+              aria-label="Shop by category"
+              className="-mx-3 mt-2.5 overflow-x-auto overscroll-x-contain px-3 pb-0.5 [scrollbar-width:none] sm:-mx-5 sm:px-5 [&::-webkit-scrollbar]:hidden"
+            >
+              <div className="flex w-max items-center gap-1.5">
+                {MOBILE_SHOP_LINKS.map((link) => {
+                  const isGiftsActive = link.href === '/gifts' && pathname === '/gifts'
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={closeOverlayForNav}
+                      aria-current={isGiftsActive ? 'page' : undefined}
+                      className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                        isGiftsActive
+                          ? 'border-[#5E121B] bg-[#5E121B] text-[#FAF6EE]'
+                          : 'border-[#E6DAC4] bg-white/85 text-[#5E121B] hover:border-[#D4A853]/70 hover:bg-white'
+                      }`}
+                    >
+                      {link.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            </nav>
           </div>
         </div>
       </header>
@@ -1117,13 +1155,6 @@ export function Navbar() {
         onClose={() => closeOverlayWithoutNav(() => setMobileMenuOpen(false))}
         onNavigateCleanup={closeOverlayForNav}
         categoryTree={categoryTree}
-        cartCount={displayCartCount}
-        wishlistCount={displayWishlistCount}
-        session={displaySession}
-        onSignOut={() => {
-          closeOverlayForNav()
-          handleAuthLogout()
-        }}
       />
     </>
   )

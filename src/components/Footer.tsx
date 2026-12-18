@@ -4,8 +4,7 @@ import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { Mail, Phone, ChevronsRight, Sparkles, MapPin, MessageCircle, ExternalLink, Loader2 } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { Mail, Phone, Sparkles, MapPin, MessageCircle, ExternalLink, Loader2 } from 'lucide-react'
 import { BRAND_LOGO_URL } from '@/lib/catalog-data'
 import {
   buildGreetingCtaWhatsAppMessage,
@@ -16,27 +15,15 @@ import {
 export function Footer() {
   const pathname = usePathname()
   const isHome = pathname === '/'
-  const { toast } = useToast()
-  const [newsletterEmail, setNewsletterEmail] = useState('')
   const [waPhone, setWaPhone] = useState('')
   const [waConsent, setWaConsent] = useState(false)
   const [waSubmitting, setWaSubmitting] = useState(false)
   const [waError, setWaError] = useState<string | null>(null)
   const [waApiUnavailable, setWaApiUnavailable] = useState(false)
   const [waSuccess, setWaSuccess] = useState<string | null>(null)
+  const whatsappUrl = buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())
 
-  const handleNewsletterSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    const trimmed = newsletterEmail.trim()
-    if (!trimmed) return
-    toast({
-      title: 'Subscribed',
-      description: 'Thank you for subscribing to Shri Fragrance updates.',
-    })
-    setNewsletterEmail('')
-  }
-
-  const handleWhatsAppSubscribe = async (e: FormEvent) => {
+  const handleWhatsAppOptIn = async (e: FormEvent) => {
     e.preventDefault()
     setWaError(null)
     setWaSuccess(null)
@@ -81,7 +68,7 @@ export function Footer() {
 
   return (
     <footer id="contact" className="border-t border-[#D9C7A8]">
-      {/* Band 1: Champagne Cream Heritage & Newsletter Strip */}
+      {/* Band 1: Champagne Cream Heritage & Contact Strip */}
       <div className="bg-[#F4EBDC] text-[#5E121B] border-b border-[#D9C7A8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
@@ -94,15 +81,15 @@ export function Footer() {
                 Divine fragrance for every moment
               </h2>
               <p className="text-xs sm:text-sm text-[#6B4A35] max-w-2xl leading-relaxed">
-                Subscribe to receive updates on seasonal festival blends, newly crafted agarbathis,
-                and curated pooja offerings from Shri Fragrance.
+                Explore seasonal festival blends, newly crafted agarbathis, and curated pooja
+                offerings from Shri Fragrance.
               </p>
             </div>
 
             <div className="lg:col-span-5">
               {isHome ? (
                 <form
-                  onSubmit={handleWhatsAppSubscribe}
+                  onSubmit={handleWhatsAppOptIn}
                   className="space-y-2.5 max-w-md lg:ml-auto"
                   noValidate
                 >
@@ -176,29 +163,30 @@ export function Footer() {
                   )}
                 </form>
               ) : (
-                <form
-                  onSubmit={handleNewsletterSubmit}
-                  className="flex items-stretch gap-2 max-w-md lg:ml-auto"
-                >
-                  <input
-                    type="email"
-                    required
-                    value={newsletterEmail}
-                    onChange={(e) => setNewsletterEmail(e.target.value)}
-                    placeholder="Enter your email address"
-                    aria-label="Enter your email address"
-                    className="flex-1 min-w-0 h-10 sm:h-11 rounded-lg border border-[#C9B391] bg-white px-3.5 text-sm text-[#3D0D14] placeholder:text-[#7A5C38]/70 focus:outline-none focus:border-[#5E121B]"
-                  />
-                  <button
-                    type="submit"
-                    title="Subscribe to newsletter"
-                    aria-label="Subscribe to newsletter"
-                    className="h-10 sm:h-11 px-4 rounded-lg bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold shrink-0 transition-colors cursor-pointer"
-                  >
-                    <span>Subscribe</span>
-                    <ChevronsRight className="w-4 h-4 shrink-0" />
-                  </button>
-                </form>
+                <div className="max-w-md lg:ml-auto space-y-2.5">
+                  <p className="text-xs sm:text-sm text-[#6B4A35] leading-relaxed">
+                    Have a question about a fragrance, order, or custom hamper? Our team is here
+                    to help.
+                  </p>
+                  <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2">
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-10 sm:h-11 flex-1 min-w-[150px] px-4 rounded-lg bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" />
+                      <span>Chat on WhatsApp</span>
+                    </a>
+                    <a
+                      href="tel:+919876543210"
+                      className="h-10 sm:h-11 flex-1 min-w-[130px] px-4 rounded-lg border border-[#C9B391] bg-white hover:border-[#5E121B] text-[#5E121B] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold transition-colors"
+                    >
+                      <Phone className="w-4 h-4 shrink-0" />
+                      <span>Call Us</span>
+                    </a>
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -353,7 +341,8 @@ export function Footer() {
 
       {/* Band 3: Deep Plum Copyright Bar */}
       <div className="bg-[#2E0810] text-[#F3EAD8]/85 border-t border-[#D4A853]/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+        {/* Keep the mobile copyright line clear of the fixed WhatsApp CTA. */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 min-[1440px]:pb-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
           <p>© 2026 Shri Fragrance. All rights reserved.</p>
           <p className="text-[#E5C16C]/85 text-center sm:text-right">
             Authentic South Indian Fragrances · Craftsmanship Since 1948

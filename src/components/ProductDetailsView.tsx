@@ -229,9 +229,11 @@ export function ProductDetailsView({ productId }: { productId: number }) {
           </div>
 
           {/* Main 2-Column Product Detail Stage */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="flex flex-col gap-8 lg:grid lg:grid-cols-12 lg:gap-x-12 lg:items-start">
+            {/* Left column wrapper: groups gallery + Recently Viewed on desktop; display:contents on mobile so info stays second */}
+            <div className="contents lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:gap-5">
             {/* LEFT: Large Dominant Product Image Gallery */}
-            <div className="lg:col-span-6 space-y-3">
+            <div className="order-1 space-y-3 lg:order-none">
               <div className="relative w-full aspect-square rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] overflow-hidden">
                 <button
                   type="button"
@@ -312,8 +314,46 @@ export function ProductDetailsView({ productId }: { productId: number }) {
               )}
             </div>
 
+            {/* Recently Viewed: compact horizontal cards directly below the main image */}
+            {recentlyViewed.length > 0 && (
+              <section className="order-3 border-t border-[#E6DAC4] pt-5 lg:order-none">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-base font-bold text-[#5E121B] sm:text-lg">Recently Viewed</h2>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {recentlyViewed.slice(0, 5).map((item) => {
+                    const details = resolveProductDetails(item, rawCatalog.indexOf(item))
+                    return (
+                      <Link
+                        key={item.id}
+                        href={`/products/${item.id}`}
+                        className="group flex min-w-0 items-center gap-3 rounded-xl border border-[#E6DAC4] bg-white p-2 transition-colors hover:border-[#B88A3B] hover:bg-[#FFFDF5]"
+                      >
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[#FAF6EE]">
+                          <ProductImage
+                            src={details.image}
+                            alt={details.name}
+                            sizes="64px"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-xs font-semibold leading-snug text-[#2D1410] sm:text-[13px]">
+                            {details.name}
+                          </p>
+                          <p className="mt-1 text-sm font-bold text-[#5E121B] tabular-nums">
+                            ₹{details.price}
+                          </p>
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
+            </div>
+
             {/* RIGHT: Product Info, Offers, Quantity, Actions & Benefits */}
-            <div className="lg:col-span-6 space-y-5">
+            <div className="order-2 lg:order-none lg:col-span-6 lg:col-start-7 lg:row-start-1 space-y-5">
               <div className="hidden lg:block">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#9E6822]">
                   <span>{product.parentCategory}</span>
@@ -561,33 +601,9 @@ export function ProductDetailsView({ productId }: { productId: number }) {
             </div>
           </div>
 
-          {recentlyViewed.length > 0 && (
-            <section className="mt-10 pt-8 border-t border-[#E6DAC4]">
-              <div className="mb-5 flex items-center justify-between">
-                <h2 className="text-xl font-bold text-[#5E121B] sm:text-2xl">Recently Viewed</h2>
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-5">
-                {recentlyViewed.slice(0, 5).map((item) => {
-                  const details = resolveProductDetails(item, rawCatalog.indexOf(item))
-                  return (
-                    <Link key={item.id} href={`/products/${item.id}`} className="group overflow-hidden rounded-xl border border-[#E6DAC4] bg-white">
-                      <div className="relative aspect-square bg-[#FAF6EE]">
-                        <ProductImage src={details.image} alt={details.name} sizes="(max-width: 1024px) 50vw, 20vw" />
-                      </div>
-                      <div className="p-3">
-                        <p className="line-clamp-2 text-sm font-semibold text-[#2D1410]">{details.name}</p>
-                        <p className="mt-1 text-sm font-bold text-[#5E121B]">₹{details.price}</p>
-                      </div>
-                    </Link>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-
           {/* Related Products */}
           {relatedProducts.length > 0 && (
-            <section className="mt-14 pt-10 border-t border-[#E6DAC4]">
+            <section className="mt-10 pt-8 border-t border-[#E6DAC4]">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">
                   More from {product.parentCategory}
