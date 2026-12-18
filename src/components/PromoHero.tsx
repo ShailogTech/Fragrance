@@ -90,131 +90,78 @@ export function PromoHero({
       aria-label={ariaLabel}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative isolate w-full overflow-hidden border-b border-[#C8A96F]/35 bg-[#F3E5CF]"
+      className="relative isolate w-full overflow-hidden border-b border-black/10 bg-[#F3E7D3]"
     >
-      {/* Warm photographic ambience pulled from the slide's own product photo */}
+      {/* Full-bleed active product image */}
       <div key={`promo-bg-${safeIndex}`} aria-hidden="true" className="promo-hero-enter absolute inset-0 -z-10">
         <Image
           src={backdropSrc}
           alt=""
           fill
           sizes="100vw"
-          className="scale-110 object-cover object-center opacity-30 blur-2xl saturate-125"
+          priority
+          className="object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#F8F0E3] via-[#F5E9D6]/90 to-[#F1DFC4]/75" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_42%,rgba(255,251,243,0.7),transparent_52%)]" />
-        <div className="absolute -left-24 top-1/2 h-72 w-72 -translate-y-1/2 rounded-full bg-[#FFF8EC]/55 blur-3xl" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/25 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/10" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_50%,transparent_25%,rgba(0,0,0,0.12)_100%)]" />
       </div>
 
       <div className="relative mx-auto w-full max-w-[1440px]">
-        <div className="grid lg:min-h-[500px] lg:grid-cols-[minmax(0,46%)_minmax(0,54%)] xl:min-h-[520px]">
+        <div className="flex min-h-[440px] items-center sm:min-h-[480px] lg:min-h-[520px] xl:min-h-[560px]">
           {/* Editorial copy */}
           <div
             key={`promo-copy-${safeIndex}`}
-            className="promo-hero-enter relative z-10 flex flex-col items-center justify-center px-5 pb-5 pt-8 text-center sm:px-10 sm:pb-7 sm:pt-10 lg:px-8 lg:py-10 xl:px-12"
+            className="promo-hero-enter relative z-10 flex w-full max-w-[680px] flex-col items-center justify-center px-5 py-12 text-center sm:px-10 sm:py-14 lg:ml-10 lg:items-start lg:px-6 lg:py-16 lg:text-left xl:ml-14 xl:px-8"
           >
             {backLink && (
               <Link
                 href={backLink.href}
-                className="mb-4 inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[#6B4528] transition-colors hover:text-[#2F1808] lg:self-center sm:text-sm"
+                className="mb-5 inline-flex items-center gap-2 self-center text-xs font-semibold tracking-[0.08em] text-[#F3D58A] transition-colors hover:text-white sm:text-sm lg:self-start"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>{backLink.label}</span>
               </Link>
             )}
 
-            <div className="inline-flex items-center gap-2.5 rounded-lg border border-[#9A7A52]/60 bg-[#FFFBF3]/85 px-4 py-2 text-[#3D2410] shadow-[0_1px_0_rgba(255,255,255,0.8)_inset] backdrop-blur-sm sm:gap-3 sm:px-6">
-              <Ornament className="text-[#A47A45]" />
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] sm:text-xs sm:tracking-[0.26em]">
+            <div className="inline-flex items-center rounded-full border border-[#E5C16C]/55 bg-black/45 px-4 py-2 text-[#FFF8EC] backdrop-blur-md sm:px-5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] sm:text-[11px] sm:tracking-[0.22em]">
                 {current.badge}
               </span>
-              <Ornament className="text-[#A47A45]" />
             </div>
 
             <h1
-              className="mt-4 max-w-[560px] text-balance text-[32px] font-semibold leading-[1.08] tracking-[-0.01em] text-[#3A2110] sm:mt-5 sm:text-[44px] lg:text-[44px] xl:text-[54px]"
+              className="mt-5 max-w-[620px] text-balance text-[34px] font-semibold leading-[1.12] tracking-[-0.025em] text-[#FFF8EC] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:mt-6 sm:text-[46px] sm:leading-[1.08] lg:text-[50px] xl:text-[56px]"
               style={{ fontFamily: 'var(--font-playfair), Georgia, "Times New Roman", serif' }}
             >
               {current.headline}
             </h1>
 
-            <div className="mt-4 flex w-full max-w-[540px] items-center justify-center gap-2.5 sm:gap-3">
-              <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#8A6844]/65" />
-              <Ornament className="hidden text-[#A47A45] sm:block" />
-              <p className="max-w-[440px] text-pretty text-[13px] font-medium leading-snug text-[#4A3120] sm:text-[15px]">
-                {current.subtext}
-              </p>
-              <Ornament className="hidden text-[#A47A45] sm:block" />
-              <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#8A6844]/65" />
-            </div>
+            <p className="mt-5 max-w-[520px] border-t border-[#E5C16C]/45 pt-4 text-pretty text-[14px] font-medium leading-[1.65] text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)] sm:text-[16px] lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+              {current.subtext}
+            </p>
 
             {current.highlights && current.highlights.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-semibold tracking-wide text-[#64482E] sm:text-xs">
-                {current.highlights.map((item, idx) => (
-                  <span key={`${item}-${idx}`} className="inline-flex items-center gap-2.5">
-                    {idx > 0 && <span className="text-[#A47A45]/70">|</span>}
-                    <span>{item}</span>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#F3D58A] sm:justify-start sm:text-xs">
+                {current.highlights.map((item) => (
+                  <span
+                    key={item}
+                    className="inline-flex items-center rounded-full border border-white/20 bg-black/30 px-3 py-1.5 backdrop-blur-sm"
+                  >
+                    {item}
                   </span>
                 ))}
               </div>
             )}
 
-            <div className="mt-5 sm:mt-6">
+            <div className="mt-7 sm:mt-8">
               <Link
                 href={current.ctaHref}
-                className="group inline-flex items-center rounded-xl border border-[#B8966A]/70 bg-[#FFF9EF]/75 p-1.5 shadow-[0_14px_30px_-16px_rgba(74,42,18,0.65)] transition-transform duration-200 hover:-translate-y-0.5"
+                className="group inline-flex min-h-12 items-center justify-center rounded-lg border border-[#F3EAD8]/70 bg-[#F3EAD8] px-7 py-3 text-[13px] font-bold uppercase tracking-[0.08em] text-[#2A2018] shadow-[0_12px_28px_-12px_rgba(0,0,0,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white sm:px-8 sm:py-3.5 sm:text-[14px]"
               >
-                <span className="inline-flex items-center gap-2.5 rounded-lg bg-[#5B3524] px-6 py-2.5 text-[13px] font-semibold tracking-[0.02em] text-[#FFF7E8] transition-colors group-hover:bg-[#432516] sm:px-8 sm:py-3 sm:text-[15px]">
-                  <Ornament className="text-[#E7C686]" />
-                  <span>{current.ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4 text-[#E9C989] transition-transform duration-200 group-hover:translate-x-1" />
-                </span>
+                <span>{current.ctaLabel}</span>
+                <ArrowRight className="ml-3 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
-            </div>
-          </div>
-
-          {/* Product collage — built entirely from the store's own product photos */}
-          <div
-            key={`promo-gallery-${safeIndex}`}
-            className="promo-hero-enter relative z-0 flex items-center justify-center px-4 pb-10 pt-2 sm:px-8 sm:pb-12 lg:px-4 lg:py-6 xl:pr-14"
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[78%] w-[82%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#E4CBA5]/45 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute right-6 top-7 hidden h-24 w-24 rounded-full border border-[#B9915E]/30 lg:block"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-8 left-6 hidden h-16 w-16 rounded-full border border-[#B9915E]/30 lg:block"
-            />
-
-            <div className="relative grid w-full max-w-[380px] grid-cols-2 items-center gap-3 sm:max-w-[520px] sm:gap-4 lg:max-w-[430px] lg:gap-4 xl:max-w-[470px] xl:gap-5">
-              {images.map((img, idx) => {
-                const offsetClass =
-                  idx === 0
-                    ? '-translate-y-1 sm:-translate-y-2'
-                    : idx === 1
-                      ? 'translate-y-2 sm:translate-y-4'
-                      : idx === 2
-                        ? 'translate-y-2 sm:translate-y-4'
-                        : 'translate-y-5 sm:translate-y-7'
-                return (
-                  <div
-                    key={`${img.src}-${idx}`}
-                    className={`relative aspect-square overflow-hidden rounded-[20px] border-[3px] border-[#FFF8EC] bg-[#EFE0C8] shadow-[0_24px_48px_-22px_rgba(61,36,16,0.6)] sm:rounded-[24px] ${offsetClass}`}
-                  >
-                    <ProductImage
-                      src={img.src}
-                      alt={img.alt}
-                      sizes="(max-width: 640px) 44vw, (max-width: 1024px) 24vw, 235px"
-                      priority={idx < 2}
-                    />
-                  </div>
-                )
-              })}
             </div>
           </div>
         </div>
@@ -226,7 +173,7 @@ export function PromoHero({
             type="button"
             onClick={goPrev}
             aria-label="Previous hero slide"
-            className="absolute left-3 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#B8966A]/50 bg-[#FFFBF3]/85 text-[#4A2C18] shadow-sm backdrop-blur-sm transition-colors hover:bg-white sm:flex lg:left-5"
+            className="absolute left-3 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-black/65 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-black/85 sm:flex lg:left-5"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -234,7 +181,7 @@ export function PromoHero({
             type="button"
             onClick={goNext}
             aria-label="Next hero slide"
-            className="absolute right-3 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#B8966A]/50 bg-[#FFFBF3]/85 text-[#4A2C18] shadow-sm backdrop-blur-sm transition-colors hover:bg-white sm:flex lg:right-5"
+            className="absolute right-3 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-black/65 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-black/85 sm:flex lg:right-5"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -249,8 +196,8 @@ export function PromoHero({
                 aria-current={idx === safeIndex}
                 className={`h-2 rounded-full transition-all duration-300 ${
                   idx === safeIndex
-                    ? 'w-7 bg-[#5B3524]'
-                    : 'w-2 bg-[#5B3524]/30 hover:bg-[#5B3524]/55'
+                    ? 'w-7 bg-[#E5C16C]' 
+                    : 'w-2 bg-[#FFF8EC]/35 hover:bg-[#FFF8EC]/70'
                 }`}
               />
             ))}

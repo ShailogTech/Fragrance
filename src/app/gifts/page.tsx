@@ -49,6 +49,34 @@ const GIFT_HERO_SLIDES: PromoHeroSlide[] = [
       { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance pack' },
     ],
   },
+  {
+    badge: 'Festive Hampers',
+    headline: 'Make every celebration fragrant',
+    subtext: 'Thoughtful pooja and festival combinations curated for loved ones',
+    highlights: ['Festivals', 'Weddings', 'Corporate Gifts'],
+    ctaLabel: 'Explore Gift Options',
+    ctaHref: '#gift-builder',
+    images: [
+      { src: '/assets/aistudio/image_236a1368.png', alt: 'Festive fragrance hamper' },
+      { src: '/images/products/raja-parimala-champa-02-photoshoot.jpg', alt: 'Raja Parimala Champa pack' },
+      { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine fragrance pack' },
+      { src: '/images/products/divya-gandha-02-photoshoot.jpg', alt: 'Divya Gandha fragrance pack' },
+    ],
+  },
+  {
+    badge: 'Personalized Sacred Gifts',
+    headline: 'Add a blessing with every gift',
+    subtext: 'Choose the products, occasion and a personal message for a truly meaningful hamper',
+    highlights: ['Custom Selection', 'Personal Note', 'Premium Packing'],
+    ctaLabel: 'Personalize a Hamper',
+    ctaHref: '#gift-builder',
+    images: [
+      { src: '/images/products/gift-box.jpg', alt: 'Premium Shri Fragrance gift box' },
+      { src: '/assets/aistudio/image_89db4973.png', alt: 'Pooja fragrance gift pack' },
+      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chandana Raaja pack' },
+      { src: '/images/products/rose-02-photoshoot.jpg', alt: 'Rose fragrance pack' },
+    ],
+  },
 ]
 
 interface FormErrors {

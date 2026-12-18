@@ -104,7 +104,7 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Prom
     return {
       badge: activeSub ? `SAMBRANI CUPS · ${activeSub.toUpperCase()}` : 'SAMBRANI CUPS',
       headline: 'Pure Temple Sambrani',
-      subtext: '100% Natural Resin · Charcoal-Free Sacred Aroma',
+      subtext: 'Natural Resin · Charcoal-Free Sacred Aroma',
       highlights: ['Chandan', 'Turmeric', 'Sambrani'],
       ctaLabel: 'Browse Sambrani Cups',
       ctaHref: '#collection-grid',
@@ -340,10 +340,18 @@ function CollectionInner({
     router.push('/collection', { scroll: false })
   }, [router, setSearchQuery])
 
-  const heroSlides = useMemo(
-    () => [getCollectionHeroSlide(activeCategory, activeSub)],
-    [activeCategory, activeSub],
-  )
+  const heroSlides = useMemo(() => {
+    const primary = getCollectionHeroSlide(activeCategory, activeSub)
+    const secondary: PromoHeroSlide = {
+      ...primary,
+      badge: activeSub ? `${activeSub.toUpperCase()} · SHRI FRAGRANCE` : 'SHRI FRAGRANCE · EST. 1948',
+      headline: 'Sacred fragrance, handcrafted for you',
+      subtext: 'Discover temple-inspired aromas made in South India since 1948',
+      highlights: ['Handcrafted', 'Charcoal-Free', 'Pan-India Delivery'],
+      ctaLabel: 'Explore the Collection',
+    }
+    return [primary, secondary]
+  }, [activeCategory, activeSub])
 
   return (
     <div className="min-h-screen bg-[#FAF6EE] text-[#2D0F13]">

@@ -22,6 +22,34 @@ const CARBON_FREE_HERO_SLIDES: PromoHeroSlide[] = [
       { src: '/images/products/rose-02-photoshoot.jpg', alt: 'Rose Divine Fragrance pack' },
     ],
   },
+  {
+    badge: 'Cleaner Temple Rituals',
+    headline: 'A softer glow for sacred moments',
+    subtext: 'Thoughtfully made fragrances for fresher rooms and peaceful worship',
+    highlights: ['Reduced Smoke', 'Natural Aroma', 'Home-Friendly'],
+    ctaLabel: 'Shop Agarbathis',
+    ctaHref: '/collection?category=Agarbathis',
+    images: [
+      { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa agarbathi pack' },
+      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chandana Raaja pack' },
+      { src: '/images/products/mukthi-02-photoshoot.jpg', alt: 'Mukthi agarbathi pack' },
+      { src: '/images/products/sakthi-02-photoshoot.jpg', alt: 'Sakthi agarbathi pack' },
+    ],
+  },
+  {
+    badge: 'Conscious Craftsmanship',
+    headline: 'Tradition with a cleaner burn',
+    subtext: 'Sacred South Indian fragrance crafted for mindful homes and daily rituals',
+    highlights: ['Charcoal-Free', 'Temple-Blessed Flowers', 'Made with Care'],
+    ctaLabel: 'Explore Sambrani Cups',
+    ctaHref: '/collection?category=Sambrani+Cups',
+    images: [
+      { src: '/images/products/chandan-02-photoshoot.jpg', alt: 'Chandan sambrani cup' },
+      { src: '/images/products/turmeric-cup.jpg', alt: 'Turmeric sambrani cup' },
+      { src: '/images/products/chandanmala-cup.jpg', alt: 'Chandanmala cup' },
+      { src: '/images/products/sambarani-02-photoshoot.jpg', alt: 'Sambarani pack' },
+    ],
+  },
 ]
 
 export default function CarbonFreePage() {

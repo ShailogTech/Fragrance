@@ -107,7 +107,7 @@ const HOME_HERO_SLIDES: PromoHeroSlide[] = [
   {
     badge: 'Sambrani Cups',
     headline: 'Pure temple sambrani ritual',
-    subtext: '100% natural resins · Charcoal-free sacred aroma',
+    subtext: 'Natural resins · Charcoal-free sacred aroma',
     highlights: ['Chandan', 'Turmeric', 'Sambrani'],
     ctaLabel: 'Explore Sambrani Cups',
     ctaHref: '/collection?category=Sambrani+Cups',

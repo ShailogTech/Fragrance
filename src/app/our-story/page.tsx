@@ -21,6 +21,34 @@ const STORY_HERO_SLIDES: PromoHeroSlide[] = [
       { src: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', alt: 'Divine Fragrance Collections box' },
     ],
   },
+  {
+    badge: 'Our Craft',
+    headline: 'Fragrance rooted in tradition',
+    subtext: 'Sacred recipes, patient handcrafting and South Indian botanical wisdom',
+    highlights: ['Natural Flowers', 'Traditional Recipes', 'Skilled Artisans'],
+    ctaLabel: 'Discover the Craft',
+    ctaHref: '#story',
+    images: [
+      { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine fragrance pack' },
+      { src: '/images/products/sandal-02-photoshoot.jpg', alt: 'Sandal fragrance pack' },
+      { src: '/images/products/rose-02-photoshoot.jpg', alt: 'Rose fragrance pack' },
+      { src: '/images/products/lavender-02-photoshoot.jpg', alt: 'Lavender fragrance pack' },
+    ],
+  },
+  {
+    badge: 'From Our Family to Yours',
+    headline: 'Bringing temple moments home',
+    subtext: 'Creating a serene, fragrant space for prayer, celebration and everyday devotion',
+    highlights: ['Mukthi', 'Bhakthi', 'Sakthi'],
+    ctaLabel: 'Explore Our Collection',
+    ctaHref: '/collection',
+    images: [
+      { src: '/images/products/mukthi-02-photoshoot.jpg', alt: 'Mukthi agarbathi pack' },
+      { src: '/images/products/bhakthi.jpg', alt: 'Bhakthi agarbathi pack' },
+      { src: '/images/products/sakthi-02-photoshoot.jpg', alt: 'Sakthi agarbathi pack' },
+      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chandana Raaja agarbathi pack' },
+    ],
+  },
 ]
 
 export default function OurStoryPage() {
