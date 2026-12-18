@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/ProductImage'
 import {
   Gift,
   Check,
@@ -20,6 +20,7 @@ import { ClientStateProvider, useClientState } from '@/lib/client-state'
 import {
   isProductVisible,
   parseProductPrice,
+  resolveProductDetails,
   resolveProductImage,
   sortCatalogProducts,
 } from '@/lib/catalog-data'
@@ -53,6 +54,7 @@ function GiftsPageInner() {
         name: product.name,
         category: product.category || 'Agarbathis',
         price: parseProductPrice(product.price),
+        originalPrice: resolveProductDetails(product, idx).originalPrice,
         image: resolveProductImage(product, idx),
         stock: product.stock ?? 0,
       }))
@@ -194,14 +196,12 @@ function GiftsPageInner() {
               </div>
 
               <div className="lg:col-span-5">
-                <div className="rounded-2xl bg-[#FAF6EE] p-3 sm:p-4 border border-[#D4A853]/50 shadow-xl max-w-md mx-auto lg:ml-auto">
-                  <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border border-[#E6DAC4]">
-                    <Image
+                <div className="rounded-2xl bg-[#FAF6EE] border border-[#D4A853]/50 shadow-xl max-w-md mx-auto lg:ml-auto overflow-hidden">
+                  <div className="relative aspect-square w-full overflow-hidden bg-[#2E0810]">
+                    <ProductImage
                       src={GIFT_HAMPER_SHOWCASE_IMAGE}
                       alt="Sri Fragrance Divine Gift Hamper"
-                      fill
-                      sizes="(max-width: 1024px) 100vw, 420px"
-                      className="object-contain p-2"
+                      sizes="(max-width: 1024px) 100vw, 448px"
                       priority
                     />
                   </div>
@@ -365,22 +365,23 @@ function GiftsPageInner() {
                             : 'bg-white border-[#E6DAC4] hover:border-[#B88A3B]'
                         }`}
                       >
-                        <div className="w-14 h-14 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                          <Image
+                        <div className="relative w-14 h-14 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
+                          <ProductImage
                             src={product.image}
                             alt={product.name}
-                            width={56}
-                            height={56}
-                            className="w-full h-full object-contain"
+                            sizes="56px"
                           />
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs sm:text-sm font-semibold text-[#2D1410] line-clamp-2">
                             {product.name}
                           </p>
-                          <p className="text-[11px] text-[#7A5C38] mt-0.5">
-                            {product.category} ·{' '}
-                            <span className="font-bold text-[#5E121B]">₹{product.price}</span>
+                          <p className="text-[11px] text-[#7A5C38] mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                            <span>{product.category} ·</span>
+                            <span className="font-bold text-[#5E121B] tabular-nums">₹{product.price}</span>
+                            {product.originalPrice > product.price && (
+                              <span className="text-[10px] text-[#7A5C38] line-through tabular-nums">₹{product.originalPrice}</span>
+                            )}
                           </p>
                         </div>
                         <span

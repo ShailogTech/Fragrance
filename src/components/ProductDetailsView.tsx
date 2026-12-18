@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/ProductImage'
 import { useRouter } from 'next/navigation'
 import {
   ChevronRight,
@@ -19,6 +19,7 @@ import {
   Tag,
   Package,
   ArrowLeft,
+  Leaf,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -193,14 +194,12 @@ export function ProductDetailsView({ productId }: { productId: number }) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             {/* LEFT: Large Dominant Product Image Gallery */}
             <div className="lg:col-span-6 space-y-3">
-              <div className="relative w-full aspect-square rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] overflow-hidden flex items-center justify-center p-2 sm:p-4">
-                <Image
+              <div className="relative w-full aspect-square rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] overflow-hidden">
+                <ProductImage
                   src={activeImage}
                   alt={product.name}
-                  width={900}
-                  height={900}
+                  sizes="(max-width: 1024px) 100vw, 560px"
                   priority
-                  className="w-full h-full object-contain"
                 />
 
                 {images.length > 1 && (
@@ -249,18 +248,16 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                         type="button"
                         onClick={() => setSelectedImageIdx(idx)}
                         aria-label={`View image ${idx + 1}`}
-                        className={`relative w-20 h-20 rounded-xl bg-[#F5EFE4] border-2 p-1 flex items-center justify-center shrink-0 overflow-hidden transition-colors cursor-pointer ${
+                        className={`relative w-20 h-20 rounded-xl bg-[#F5EFE4] border-2 flex items-center justify-center shrink-0 overflow-hidden transition-colors cursor-pointer ${
                           active
                             ? 'border-[#5E121B] shadow-sm'
                             : 'border-[#E6DAC4] hover:border-[#B88A3B]'
                         }`}
                       >
-                        <Image
+                        <ProductImage
                           src={imgUrl}
                           alt={`${product.name} thumbnail ${idx + 1}`}
-                          width={120}
-                          height={120}
-                          className="w-full h-full object-contain"
+                          sizes="80px"
                         />
                       </button>
                     )
@@ -321,16 +318,32 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                 </div>
               </div>
 
-              <div className="flex items-baseline gap-3">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-3xl font-bold text-[#5E121B] tabular-nums">
                   ₹{product.price}
                 </span>
+                {product.originalPrice > product.price && (
+                  <>
+                    <span className="text-base sm:text-lg text-[#7A5C38] line-through tabular-nums">
+                      ₹{product.originalPrice}
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      Save ₹{product.originalPrice - product.price}
+                    </span>
+                  </>
+                )}
                 <span className="text-xs text-[#7A5C38]">Inclusive of all taxes</span>
               </div>
 
-              <p className="text-sm sm:text-base text-[#3D1D17] leading-relaxed">
-                {product.description}
-              </p>
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800">
+                  <Leaf className="w-3.5 h-3.5 shrink-0" />
+                  Carbon-Free
+                </span>
+                <p className="text-sm sm:text-base text-[#3D1D17] leading-relaxed">
+                  {product.description}
+                </p>
+              </div>
 
               {/* Available Offers */}
               <div className="rounded-xl bg-white border border-[#E6DAC4] p-4 space-y-2">
@@ -523,26 +536,38 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                   <Link
                     key={rel.id}
                     href={`/products/${rel.id}`}
-                    className="group rounded-xl bg-white border border-[#E6DAC4] p-3 transition-all hover:-translate-y-0.5 hover:shadow-md"
+                    className="group rounded-xl bg-white border border-[#E6DAC4] overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md"
                   >
-                    <div className="aspect-square rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]/70 p-2 flex items-center justify-center overflow-hidden">
-                      <Image
+                    <div className="relative aspect-square w-full bg-[#FAF6EE] border-b border-[#E6DAC4]/70 overflow-hidden">
+                      <ProductImage
                         src={rel.image}
                         alt={rel.name}
-                        width={320}
-                        height={320}
-                        className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                        sizes="(max-width: 1024px) 50vw, 25vw"
+                        className="transition-transform duration-500 group-hover:scale-[1.04]"
                       />
+                      <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50/95 text-emerald-800 border border-emerald-200/80 text-[10px] font-semibold shadow-xs">
+                        <Leaf className="w-3 h-3 shrink-0" />
+                        Carbon-Free
+                      </span>
                     </div>
-                    <p className="mt-2.5 text-[11px] uppercase tracking-wider text-[#7A5C38]">
-                      {rel.subcategory}
-                    </p>
-                    <h3 className="text-sm font-semibold text-[#2D1410] line-clamp-2 mt-0.5">
-                      {rel.name}
-                    </h3>
-                    <p className="text-sm font-bold text-[#5E121B] tabular-nums mt-1">
-                      ₹{rel.price}
-                    </p>
+                    <div className="p-3">
+                      <p className="text-[11px] uppercase tracking-wider text-[#7A5C38]">
+                        {rel.subcategory}
+                      </p>
+                      <h3 className="text-sm font-semibold text-[#2D1410] line-clamp-2 mt-0.5">
+                        {rel.name}
+                      </h3>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <p className="text-sm font-bold text-[#5E121B] tabular-nums">
+                          ₹{rel.price}
+                        </p>
+                        {rel.originalPrice > rel.price && (
+                          <span className="text-xs text-[#7A5C38] line-through tabular-nums">
+                            ₹{rel.originalPrice}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </Link>
                 ))}
               </div>

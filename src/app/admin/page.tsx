@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { ProductImage } from '@/components/ProductImage'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -288,6 +289,7 @@ export default function AdminDashboard() {
     category: 'Agarbathis',
     subcategory: '',
     price: '',
+    mrp: '',
     stock: '0',
     numberOfSticks: '',
     status: 'Auto',
@@ -507,6 +509,7 @@ export default function AdminDashboard() {
       category: 'Agarbathis',
       subcategory: 'Floral',
       price: '',
+      mrp: '',
       stock: '50',
       numberOfSticks: '',
       status: 'Auto',
@@ -525,6 +528,7 @@ export default function AdminDashboard() {
       category: p.category || 'Agarbathis',
       subcategory: p.subcategory || '',
       price: String(p.price),
+      mrp: p.mrp ? String(p.mrp) : '',
       stock: String(p.stock),
       numberOfSticks: p.numberOfSticks ? String(p.numberOfSticks) : '',
       status: p.status || 'Auto',
@@ -580,6 +584,17 @@ export default function AdminDashboard() {
     const parsedSticks = Number.parseInt(productDraft.numberOfSticks, 10)
     const numberOfSticks =
       Number.isFinite(parsedSticks) && parsedSticks > 0 ? parsedSticks : undefined
+    const mrpInput = productDraft.mrp.trim()
+    const numMrp = mrpInput ? parsePriceNum(mrpInput) : 0
+    if (mrpInput && numMrp < numPrice) {
+      toast({
+        title: 'Invalid MRP',
+        description: 'MRP (actual price) must be greater than or equal to the discounted selling price.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const formattedMrp = mrpInput ? `₹${numMrp}` : undefined
     const computedStatus =
       productDraft.status && productDraft.status !== 'Auto'
         ? productDraft.status
@@ -594,12 +609,13 @@ export default function AdminDashboard() {
       nextCatalog = products.map((p) => {
         if (p.id !== editingProduct.id) return p
         const nextImage = productDraft.image || p.image
-        return {
+        const nextProduct: AdminProduct = {
           ...p,
           name,
           category: productDraft.category.trim() || p.category,
           subcategory: productDraft.subcategory.trim() || undefined,
           price: formattedPrice,
+          ...(formattedMrp ? { mrp: formattedMrp } : {}),
           stock,
           numberOfSticks,
           status: computedStatus,
@@ -609,6 +625,8 @@ export default function AdminDashboard() {
           // manages a single image, so stale secondary slides are removed.
           images: nextImage ? [nextImage] : [],
         }
+        if (!formattedMrp) delete nextProduct.mrp
+        return nextProduct
       })
     } else {
       const nextId = products.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1
@@ -618,6 +636,7 @@ export default function AdminDashboard() {
         category: productDraft.category.trim() || 'Agarbathis',
         subcategory: productDraft.subcategory.trim() || undefined,
         price: formattedPrice,
+        ...(formattedMrp ? { mrp: formattedMrp } : {}),
         stock,
         ...(numberOfSticks ? { numberOfSticks } : {}),
         status: computedStatus,
@@ -1468,13 +1487,14 @@ export default function AdminDashboard() {
             size="sm"
             onClick={() =>
               downloadCSV('shri-products.csv', [
-                ['ID', 'Name', 'Category', 'Subcategory', 'Price', 'Stock', 'Status', 'Sales'],
+                ['ID', 'Name', 'Category', 'Subcategory', 'Price', 'MRP', 'Stock', 'Status', 'Sales'],
                 ...products.map((p) => [
                   p.id,
                   p.name,
                   p.category,
                   p.subcategory || '',
                   p.price,
+                  p.mrp || '',
                   p.stock,
                   p.status,
                   p.sales,
@@ -1545,7 +1565,7 @@ export default function AdminDashboard() {
                 <tr className="border-b border-[#E6DAC4] text-left text-[11px] font-semibold text-[#5E121B] uppercase tracking-wider bg-[#F4EBDC]/80">
                   <th className="px-5 py-3">Product</th>
                   <th className="px-5 py-3">Category</th>
-                  <th className="px-5 py-3">Price</th>
+                  <th className="px-5 py-3">Price / MRP</th>
                   <th className="px-5 py-3">Stock</th>
                   <th className="px-5 py-3 hidden md:table-cell">Sales</th>
                   <th className="px-5 py-3">Status</th>
@@ -1561,11 +1581,9 @@ export default function AdminDashboard() {
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3 min-w-[200px]">
                         {product.image ? (
-                          <img
-                            src={product.image}
-                            alt={product.name}
-                            className="w-10 h-10 rounded-lg object-contain bg-[#FAF6EE] border border-[#E6DAC4] p-0.5 shrink-0"
-                          />
+                          <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
+                            <ProductImage src={product.image} alt={product.name} sizes="40px" />
+                          </div>
                         ) : (
                           <span className="w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] flex items-center justify-center shrink-0">
                             <Package className="w-4 h-4 text-[#B88A3B]" />
@@ -1582,7 +1600,14 @@ export default function AdminDashboard() {
                       </div>
                     </td>
                     <td className="px-5 py-3 text-xs font-medium text-[#5A3A1E]">{product.category}</td>
-                    <td className="px-5 py-3 font-semibold text-[#5E121B] tabular-nums">{product.price}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-semibold text-[#5E121B] tabular-nums">{product.price}</span>
+                        {parsePriceNum(product.mrp || '') > parsePriceNum(product.price) && (
+                          <span className="text-[11px] text-[#7A5C38] line-through tabular-nums">{product.mrp}</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-5 py-3 tabular-nums">
                       <span
                         className={`font-semibold ${
@@ -2812,13 +2837,24 @@ export default function AdminDashboard() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Price (₹) *</label>
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Selling Price (₹) *</label>
                 <Input
-                  placeholder="₹299"
+                  placeholder="₹150"
                   value={productDraft.price}
                   onChange={(e) => setProductDraft((d) => ({ ...d, price: e.target.value }))}
                   className="h-9 text-sm border-[#E6DAC4]"
                 />
+                <p className="text-[10px] text-[#7A5C38]/80 mt-1">Used for billing and checkout</p>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">MRP / Actual Price (₹)</label>
+                <Input
+                  placeholder="₹210"
+                  value={productDraft.mrp}
+                  onChange={(e) => setProductDraft((d) => ({ ...d, mrp: e.target.value }))}
+                  className="h-9 text-sm border-[#E6DAC4]"
+                />
+                <p className="text-[10px] text-[#7A5C38]/80 mt-1">Shown struck through on storefront</p>
               </div>
               <div>
                 <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Stock Quantity</label>
@@ -2876,11 +2912,9 @@ export default function AdminDashboard() {
               <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Product Image</label>
               <div className="flex items-center gap-3">
                 {productDraft.image ? (
-                  <img
-                    src={productDraft.image}
-                    alt="Preview"
-                    className="w-16 h-16 rounded-lg object-contain bg-[#FAF6EE] border border-[#E6DAC4] p-1"
-                  />
+                  <div className="relative w-16 h-16 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
+                    <ProductImage src={productDraft.image} alt="Preview" sizes="64px" />
+                  </div>
                 ) : (
                   <div className="w-16 h-16 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] flex items-center justify-center">
                     <Package className="w-6 h-6 text-[#B88A3B]" />
@@ -2954,14 +2988,17 @@ export default function AdminDashboard() {
               </DialogDescription>
               <div className="flex gap-4 mt-2">
                 {viewingProduct.image && (
-                  <img
-                    src={viewingProduct.image}
-                    alt={viewingProduct.name}
-                    className="w-28 h-28 rounded-xl object-contain bg-[#FAF6EE] border border-[#E6DAC4] p-2 shrink-0"
-                  />
+                  <div className="relative w-28 h-28 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
+                    <ProductImage src={viewingProduct.image} alt={viewingProduct.name} sizes="112px" />
+                  </div>
                 )}
                 <div className="space-y-1.5 text-xs">
-                  <p className="text-lg font-bold text-[#5E121B] tabular-nums">{viewingProduct.price}</p>
+                  <div className="flex items-baseline gap-2">
+                    <p className="text-lg font-bold text-[#5E121B] tabular-nums">{viewingProduct.price}</p>
+                    {parsePriceNum(viewingProduct.mrp || '') > parsePriceNum(viewingProduct.price) && (
+                      <span className="text-xs text-[#7A5C38] line-through tabular-nums">{viewingProduct.mrp}</span>
+                    )}
+                  </div>
                   <p className="text-[#3D0D14]">Stock: <strong>{viewingProduct.stock}</strong></p>
                   <p className="text-[#3D0D14]">Sales: <strong>{viewingProduct.sales}</strong></p>
                   <p className="flex items-center gap-1 text-[#7A5C38]">

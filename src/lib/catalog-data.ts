@@ -4,7 +4,7 @@
 
 export const ADMIN_PRODUCTS_KEY = 'shri:admin:products'
 export const CATALOG_VERSION_KEY = 'shri:admin:catalog_version'
-export const CATALOG_VERSION = 'v8-gifts-whatsapp'
+export const CATALOG_VERSION = 'v11-photoshoot-02-images'
 
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
@@ -28,18 +28,33 @@ export const AGARBATHIS_SUBCATEGORIES: readonly SubcategoryDefinition[] = [
 // name printed on that image, so internal asset pickers stay aligned too.
 export const EXISTING_PRODUCT_IMAGES = [
   { label: 'BLR COMBO', url: '/assets/aistudio/image_03d49030.png' },
-  { label: 'குங்குலியம்', url: '/assets/aistudio/image_969cdce9.png' },
-  { label: 'DIVINE GIFT HAMPER', url: '/assets/aistudio/image_236a1368.png' },
+  { label: 'SMB COMBO', url: '/assets/aistudio/image_5195317e.png' },
   { label: 'SHRI POOJA SUGANDHA', url: '/assets/aistudio/image_89db4973.png' },
   { label: 'Pooja Sugandham 4-in-1 Combo', url: '/assets/aistudio/image_7223406a.png' },
   { label: 'SHRI DIVINE INCENSE STICKS', url: '/assets/aistudio/image_b8350062.png' },
-  { label: 'SMB COMBO', url: '/assets/aistudio/image_5195317e.png' },
-  { label: 'SAMBARANI Divine Fragrance', url: '/images/drive/sambrani-2.png' },
-  { label: 'Karthigai Deepam Wishes (image label unreadable)', url: '/images/drive/karthigai-deepam.png' },
-  { label: 'CHAMPA Divine Fragrance', url: '/images/drive/champa.png' },
-  { label: 'JASMINE Divine Fragrance', url: '/images/drive/jasmine.png' },
-  { label: 'LAVENDER Divine Fragrance', url: '/images/drive/lavender.png' },
-  { label: 'THALAMPOO Divine Fragrance', url: '/images/drive/thalampoo.png' },
+  { label: 'CHAMPA Divine Fragrance', url: '/images/products/champa-02-photoshoot.jpg' },
+  { label: 'JASMINE Divine Fragrance', url: '/images/products/jasmine-02-photoshoot.jpg' },
+  { label: 'LAVENDER Divine Fragrance', url: '/images/products/lavender-02-photoshoot.jpg' },
+  { label: 'ROSE Divine Fragrance', url: '/images/products/rose-02-photoshoot.jpg' },
+  { label: 'THALAMPOO Divine Fragrance', url: '/images/products/thalampoo-02-photoshoot.jpg' },
+  { label: 'SAMBARANI Divine Fragrance', url: '/images/products/sambarani-02-photoshoot.jpg' },
+  { label: 'SANDAL Divine Fragrance', url: '/images/products/sandal-02-photoshoot.jpg' },
+  { label: 'JAVATHU Divine Fragrance', url: '/images/products/javathu-02-photoshoot.jpg' },
+  { label: 'CHADHANA RAAJAA Agarbathi', url: '/images/products/chandana-raaja-02-photoshoot.jpg' },
+  { label: 'Raja Parimala Champa', url: '/images/products/raja-parimala-champa-02-photoshoot.jpg' },
+  { label: 'Sugandha Divya - gandha', url: '/images/products/divya-gandha-02-photoshoot.jpg' },
+  { label: 'CHANDANMALA (jar)', url: '/images/products/chandan-02-photoshoot.jpg' },
+  { label: 'Sakthi', url: '/images/products/sakthi-02-photoshoot.jpg' },
+  { label: 'Mukthi', url: '/images/products/mukthi-02-photoshoot.jpg' },
+  { label: 'BHAKTHI', url: '/images/products/bhakthi.jpg' },
+  { label: 'Divine Fragrance Collections', url: '/images/products/divine-fragrance-collections-02-photoshoot.jpg' },
+  { label: 'Turmeric Cup', url: '/images/products/turmeric-cup.jpg' },
+  { label: 'CHANDANMALA CUP', url: '/images/products/chandanmala-cup.jpg' },
+  { label: 'Big Stick 5" Feet', url: '/images/products/big-stick-5-feet.jpg' },
+  { label: 'Big Stick 2.5" Feet', url: '/images/products/big-stick-2-5-feet.jpg' },
+  { label: 'Gift Box', url: '/images/products/gift-box.jpg' },
+  { label: 'White Loban', url: '/images/products/white-loban.jpg' },
+  { label: 'Tikki', url: '/images/products/tikki.jpg' },
 ] as const
 
 export interface AdminProduct {
@@ -47,7 +62,8 @@ export interface AdminProduct {
   name: string
   category: string
   subcategory?: string
-  price: string // "₹300"
+  price: string // discounted selling price used for billing/checkout, e.g. "₹150"
+  mrp?: string // actual printed price / MRP shown struck through, e.g. "₹210"
   stock: number
   status: string
   sales: number
@@ -69,385 +85,638 @@ export interface AdminProduct {
   isBestSeller?: boolean
 }
 
+interface SeedProductInput {
+  id: number
+  name: string
+  category: string
+  subcategory?: string
+  price: string
+  mrp?: string
+  image?: string
+  keywords?: string[]
+  stock?: number
+  sales?: number
+  rating?: number
+  status?: string
+  visible?: boolean
+  showOnHomepage?: boolean
+  sortOrder: number
+  isBestSeller?: boolean
+  description?: string
+  benefits?: string[]
+  fragranceNotes?: string
+  burnTime?: string
+  weight?: string
+}
+
+function seedProduct(input: SeedProductInput): AdminProduct {
+  const isCup = input.category === 'Sambrani Cups'
+  const isCombo = input.category === 'Combos'
+  const isJumbo = input.subcategory === 'Jumbo'
+  const notes = input.fragranceNotes || 'Sacred Temple Blend'
+  const defaultDescription = isCup
+    ? `${input.name} is a traditional South Indian Sambrani dhoop cup crafted with natural resins and botanicals for an authentic temple aroma at home.`
+    : isCombo
+      ? `${input.name} brings together thoughtfully paired Shri Fragrance blends crafted in small batches from sacred temple traditions.`
+      : `${input.name} is hand-rolled with natural botanicals and temple fragrance blends for a clean, calming daily prayer experience.`
+  const defaultBenefits = isCup
+    ? [
+        'Traditional South Indian Sambrani dhoop cup for daily pooja and evening rituals',
+        'Made with natural resins and aromatic botanicals for a pure, lasting fragrance',
+        'Convenient ready-to-use format for home, office, and prayer spaces',
+      ]
+    : isJumbo
+      ? [
+          'Extra-long agarbathi sticks designed for extended pooja and temple rituals',
+          'Hand-rolled with natural botanicals and temple fragrance blends',
+          'Long-lasting aroma with a steady, even burn',
+        ]
+      : isCombo
+        ? [
+            'Curated multi-fragrance pack offering variety for daily pooja and festivals',
+            'Each pack is crafted with natural botanicals and temple fragrance blends',
+            'Great value for families, gifting, and festive occasions',
+          ]
+        : [
+            'Hand-rolled agarbathis crafted with natural botanicals and temple fragrance blends',
+            'Charcoal-free, gentle aroma suited for daily pooja and meditation',
+            'Packed to preserve freshness and deliver a long-lasting fragrance',
+          ]
+
+  return {
+    id: input.id,
+    name: input.name,
+    category: input.category,
+    subcategory: input.subcategory,
+    price: input.price,
+    ...(input.mrp ? { mrp: input.mrp } : {}),
+    stock: input.stock ?? 100,
+    status: input.status ?? 'Active',
+    sales: input.sales ?? 80,
+    rating: input.rating ?? 4.8,
+    ...(input.image ? { image: input.image, images: [input.image] } : {}),
+    description: input.description ?? defaultDescription,
+    benefits: input.benefits ?? defaultBenefits,
+    fragranceNotes: notes,
+    burnTime:
+      input.burnTime ??
+      (isCup ? '20–25 mins per cup' : isJumbo ? '50–60 mins per stick' : isCombo ? '40–50 mins per stick' : 'Approx. 40–45 mins per stick'),
+    weight: input.weight ?? 'Standard Pack',
+    keywords: input.keywords ?? [],
+    visible: input.visible ?? true,
+    showOnHomepage: input.showOnHomepage ?? false,
+    sortOrder: input.sortOrder,
+    isBestSeller: input.isBestSeller ?? false,
+  }
+}
+
 export const adminProductsSeed: AdminProduct[] = [
-  {
+  seedProduct({
     id: 1,
     name: 'BLR COMBO',
     category: 'Combos',
     subcategory: 'Festival Combos',
-    price: '₹450',
+    price: '₹150',
+    mrp: '₹210',
     stock: 150,
-    status: 'Active',
     sales: 264,
     rating: 4.9,
     image: '/assets/aistudio/image_03d49030.png',
-    images: ['/assets/aistudio/image_03d49030.png'],
-    description:
-      'A curated 3-pack temple flower agarbathi combo crafted from sacred blossoms to fill your prayer space with calm, lasting devotion.',
-    benefits: [
-      'Hand-rolled from recycled temple flowers with zero charcoal',
-      'Balanced floral and resinous aroma suited for daily pooja and festivals',
-      'Value 3-pack curated for gifting and home sanctuaries',
-    ],
-    fragranceNotes: 'Temple Rose · Sacred Champa · Warm Sandal',
-    burnTime: '45–50 mins per stick',
-    weight: '3 Packs (270g total)',
-    keywords: ['combo', 'blr', 'temple flowers', 'agarbathi', 'gift', 'pack'],
-    visible: true,
-    showOnHomepage: true,
     sortOrder: 1,
+    showOnHomepage: true,
     isBestSeller: true,
-  },
-  {
+    fragranceNotes: 'Raja Parimala Champa · Sugandha Divya - gandha · CHADHANA RAAJAA',
+    weight: '3 Agarbathi Packs',
+    keywords: ['combo', 'blr', 'blr combo', 'temple flowers', 'agarbathi', 'festival', 'pack', 'raja parimala', 'divya gandha', 'chadhana raajaa'],
+  }),
+  seedProduct({
     id: 2,
     name: 'Kumkumiyam — Thiruvasagam Divine Agarbathi',
     category: 'Agarbathis',
     subcategory: 'Sambrani',
     price: '₹50',
     stock: 300,
-    status: 'Active',
     sales: 340,
     rating: 4.9,
     image: '/assets/aistudio/image_969cdce9.png',
-    images: ['/assets/aistudio/image_969cdce9.png'],
-    description:
-      'Traditional South Indian Kunguliyam and Sambrani resin incense sticks inspired by temple sanctums for purifying morning and evening rituals.',
-    benefits: [
-      'Pure natural Kunguliyam resin for authentic temple sanctum fragrance',
-      'Low-smoke, charcoal-free burn safe for daily indoor prayers',
-      'Crafted using heritage South Indian formulations since 1948',
-    ],
-    fragranceNotes: 'Natural Kunguliyam · Sacred Sambrani · Warm Woods',
-    burnTime: '40–45 mins per stick',
-    weight: '90g Box & Packet',
-    keywords: ['agarbathi', 'traditional', 'sambrani', 'kumkumiyam', 'kunguliyam', 'thiruvasagam', 'resin', 'pooja'],
-    visible: true,
-    showOnHomepage: true,
-    sortOrder: 2,
-    isBestSeller: true,
-  },
-  {
+    visible: false,
+    showOnHomepage: false,
+    sortOrder: 90,
+    isBestSeller: false,
+    keywords: ['kumkumiyam', 'kunguliyam', 'thiruvasagam'],
+  }),
+  seedProduct({
     id: 3,
     name: 'DIVINE GIFT HAMPER',
     category: 'Combos',
     subcategory: 'Gift Hampers',
     price: '₹699',
     stock: 80,
-    status: 'Active',
     sales: 195,
     rating: 4.9,
     image: '/assets/aistudio/image_236a1368.png',
-    images: ['/assets/aistudio/image_236a1368.png'],
-    description:
-      'An auspicious festive gift basket combining Shri Fragrance signature agarbathis and traditional pooja essentials in an heirloom presentation.',
-    benefits: [
-      'Ready-to-gift festive basket for weddings, housewarmings, and temple offerings',
-      'Includes an assortment of floral, traditional, and resinous blends',
-      'Crafted in small batches for rich, enduring fragrance',
-    ],
-    fragranceNotes: 'Mysore Sandal · Madurai Jasmine · Sacred Sambrani',
-    burnTime: '45–55 mins per stick',
-    weight: 'Festive Assortment Hamper',
-    keywords: ['hamper', 'gift', 'festive', 'combo', 'pooja', 'basket'],
     visible: false,
     showOnHomepage: false,
-    sortOrder: 3,
+    sortOrder: 91,
     isBestSeller: false,
-  },
-  {
+  }),
+  seedProduct({
     id: 4,
     name: 'SHRI POOJA SUGANDHA',
     category: 'Combos',
     subcategory: 'Customizable Combos',
-    price: '₹300',
+    price: '₹150',
+    mrp: '₹225',
     stock: 180,
-    status: 'Active',
     sales: 285,
     rating: 4.8,
     image: '/assets/aistudio/image_89db4973.png',
-    images: ['/assets/aistudio/image_89db4973.png'],
-    description:
-      'Dual-fragrance pooja pack pairing uplifting morning floral notes with calming evening temple blends for complete daily worship.',
-    benefits: [
-      'Two complementary sacred fragrances in one convenient combo',
-      'Handcrafted with essential oils and botanical resins',
-      'Ideal for daily home altar rituals and meditation',
-    ],
-    fragranceNotes: 'Sacred Jasmine · Warm Sandalwood',
-    burnTime: '45 mins per stick',
-    weight: '2-in-1 Value Pack',
-    keywords: ['combo', 'sugandha', 'pooja', '2-in-1', 'sandal', 'jasmine'],
-    visible: true,
+    sortOrder: 3,
     showOnHomepage: true,
-    sortOrder: 4,
     isBestSeller: true,
-  },
-  {
+    fragranceNotes: 'Choose any 2 — Sambrani · Sandal · Lavender · Thalampoo · Javvadhu · Jasmine · Champa · Rose',
+    weight: '2-in-1 Customizable Pack',
+    keywords: ['combo', 'sugandha', 'shri pooja sugandha', 'pooja', '2-in-1', '2 in 1', '2 in 1 combo', 'customizable', 'sandal', 'jasmine'],
+  }),
+  seedProduct({
     id: 5,
-    // Bottle label reads "Pooja Sugandham" with a "4 in 1 Combo" callout.
     name: 'Pooja Sugandham 4-in-1 Combo',
     category: 'Combos',
     subcategory: 'Customizable Combos',
-    price: '₹300',
+    price: '₹200',
+    mrp: '₹300',
     stock: 160,
-    status: 'Active',
     sales: 210,
     rating: 4.8,
     image: '/assets/aistudio/image_7223406a.png',
-    images: ['/assets/aistudio/image_7223406a.png'],
-    description:
-      'Four distinct temple fragrances brought together in one value pack so every day of prayer carries a fresh, serene aroma.',
-    benefits: [
-      'Four assorted traditional and floral incense packs',
-      'Charcoal-free slow burn for gentle, non-overpowering fragrance',
-      'Great everyday family value pack',
-    ],
-    fragranceNotes: 'Sandal · Jasmine · Champa · Rose',
-    burnTime: '45 mins per stick',
-    weight: '4-in-1 Value Pack',
-    keywords: ['combo', 'sugandham', '4-in-1', 'sandal', 'floral', 'pooja'],
-    visible: true,
+    sortOrder: 4,
     showOnHomepage: true,
-    sortOrder: 5,
     isBestSeller: false,
-  },
-  {
+    fragranceNotes: 'Four assorted sacred fragrances — Sandal · Jasmine · Champa · Rose',
+    weight: '4-in-1 Customizable Pack',
+    keywords: ['combo', 'sugandham', 'sugandha', 'pooja', '4-in-1', '4 in 1', '4 in 1 combo', 'customizable', 'sandal', 'floral'],
+  }),
+  seedProduct({
     id: 6,
     name: 'SHRI DIVINE INCENSE STICKS',
-    category: 'Agarbathis',
-    subcategory: 'Jumbo',
-    price: '₹349',
+    category: 'Combos',
+    subcategory: 'Multi-Fragrance Combos',
+    price: '₹100',
+    mrp: '₹120',
     stock: 220,
-    status: 'Active',
     sales: 312,
     rating: 4.9,
     image: '/assets/aistudio/image_b8350062.png',
-    images: ['/assets/aistudio/image_b8350062.png'],
-    description:
-      'Jumbo 6-in-1 Agarbathi collection featuring six classic temple and floral fragrances rolled in long-lasting sticks.',
-    benefits: [
-      'Jumbo multi-pack with 6 distinct sacred aromas',
-      'Extended burn time for long pooja ceremonies and meditation',
-      '100% charcoal-free natural botanical base',
-    ],
-    fragranceNotes: 'Sandal · Javathu · Jasmine · Champa · Lavender · Sambrani',
-    burnTime: '50–60 mins per stick',
-    weight: '6-in-1 Jumbo Pack',
-    keywords: ['agarbathi', 'jumbo', '6-in-1', 'incense', 'sandal', 'javathu', 'floral'],
-    visible: true,
-    showOnHomepage: true,
-    sortOrder: 6,
+    sortOrder: 5,
+    showOnHomepage: false,
     isBestSeller: true,
-  },
-  {
+    fragranceNotes: 'Sandal · Javathu · Jasmine · Champa · Lavender · Sambrani · Thalampoo · Rose',
+    weight: '6-in-1 Pack | 8 Fragrances',
+    keywords: ['combo', '6 combo', '6-in-1', '6 in 1', '6 in 1 combo', 'multi fragrance', 'incense sticks', 'shri divine', 'sandal', 'javathu', 'floral'],
+  }),
+  seedProduct({
     id: 7,
     name: 'SMB COMBO',
     category: 'Combos',
     subcategory: 'Temple Flower Combos',
-    price: '₹399',
+    price: '₹150',
+    mrp: '₹210',
     stock: 140,
-    status: 'Active',
     sales: 248,
     rating: 4.9,
     image: '/assets/aistudio/image_5195317e.png',
-    images: ['/assets/aistudio/image_5195317e.png'],
-    description:
-      'Our iconic SMB trio — Mukthi, Bhakthi, and Sakthi — crafted from sacred temple flowers to bring clarity, devotion, and positive energy.',
-    benefits: [
-      'Signature trio loved across South Indian households',
-      'Made from upcycled temple blossoms and pure natural resins',
-      'Balanced, long-lasting aroma for home and temple use',
-    ],
-    fragranceNotes: 'Temple Blossoms · Traditional Sandal · Sacred Herbs',
-    burnTime: '45–50 mins per stick',
-    weight: '3 Signature Packs',
-    keywords: ['combo', 'smb', 'mukthi', 'bhakthi', 'sakthi', 'temple'],
-    visible: true,
+    sortOrder: 2,
     showOnHomepage: true,
-    sortOrder: 7,
     isBestSeller: true,
-  },
-  {
+    fragranceNotes: 'Mukthi · BHAKTHI · Sakthi — Temple Flower Blend',
+    weight: '3 Signature Packs',
+    keywords: ['combo', 'smb', 'smb combo', 'mukthi', 'bhakthi', 'bakthi', 'sakthi', 'temple flowers', 'temple'],
+  }),
+  seedProduct({
     id: 8,
-    name: 'Shri Sambrani Divine Agarbathi',
+    name: 'SAMBARANI Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Sambrani',
-    price: '₹180',
+    price: '₹20',
+    mrp: '₹20',
     stock: 175,
-    status: 'Active',
     sales: 230,
     rating: 4.9,
-    image: '/images/drive/sambrani-2.png',
-    images: ['/images/drive/sambrani-2.png'],
-    description:
-      'Pure South Indian Sambrani Cups filled with natural benzoin resin and temple botanicals to purify the atmosphere with sacred warmth.',
-    benefits: [
-      'Ready-to-light natural Sambrani cups with rich benzoin resin',
-      'Purifies air and creates an authentic temple ambiance at home',
-      'Charcoal-free formulation with clean ash retention',
-    ],
-    fragranceNotes: 'Pure Benzoin Sambrani · Frankincense · Warm Woods',
-    burnTime: '20–25 mins per cup',
-    weight: '12 Sambrani Cups + Burner Plate',
-    keywords: [
-      'sambrani',
-      'sambarani',
-      'சாம்பிராணி',
-      'cups',
-      'sambrani cups',
-      'kabsa',
-      'resin',
-      'dhoop',
-      'incense sticks',
-    ],
-    visible: true,
-    showOnHomepage: false,
-    sortOrder: 8,
-    isBestSeller: true,
-  },
-  {
+    image: '/images/products/sambarani-02-photoshoot.jpg',
+    sortOrder: 12,
+    isBestSeller: false,
+    fragranceNotes: 'Sacred Sambrani · Natural Resin · Temple Blooms',
+    weight: 'Standard Pack',
+    keywords: ['sambarani', 'sambrani', 'சாம்பிராணி', 'sambrani sticks', 'classic', 'divine fragrance', 'resin'],
+  }),
+  seedProduct({
     id: 9,
-    // MANUAL VERIFICATION: this is a Karthigai Deepam greeting poster. The
-    // product box on the tray is too small/blurred to read, so its name is
-    // intentionally left unchanged rather than guessed.
     name: 'Karthigai Deepam Pooja Sambrani Pack',
     category: 'Sambrani Cups',
     subcategory: 'Deepam & Pooja',
     price: '₹249',
     stock: 110,
-    status: 'Active',
     sales: 142,
     rating: 4.8,
     image: '/images/drive/karthigai-deepam.png',
-    images: ['/images/drive/karthigai-deepam.png'],
-    description:
-      'Special festival Sambrani Cups pack inspired by Karthigai Deepam celebrations, blending natural loban, camphor hints, and sacred herbs.',
-    benefits: [
-      'Festive Sambrani Cups crafted for Deepam, Navaratri, and Friday poojas',
-      'Easy ignition with steady, fragrant smoke',
-      'Includes protective ceramic/metal dhoop holder',
-    ],
-    fragranceNotes: 'Pure Sambrani · Sacred Camphor · Herbal Resin',
-    burnTime: '25 mins per cup',
-    weight: '16 Sambrani Cups Pack',
-    keywords: ['sambrani', 'cups', 'sambrani cups', 'karthigai', 'deepam', 'pooja'],
-    visible: true,
+    visible: false,
     showOnHomepage: false,
-    sortOrder: 9,
+    sortOrder: 92,
     isBestSeller: false,
-  },
-  {
+  }),
+  seedProduct({
     id: 10,
-    name: 'Shri Champa Divine Agarbathi',
+    name: 'CHAMPA Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Floral',
-    price: '₹120',
+    price: '₹20',
+    mrp: '₹20',
     stock: 210,
-    status: 'Active',
     sales: 198,
     rating: 4.7,
-    image: '/images/drive/champa.png',
-    images: ['/images/drive/champa.png'],
-    description:
-      'Classic golden Champa agarbathis made with Nag Champa blossoms, natural halmaddi resin, and warm sandalwood.',
-    benefits: [
-      'Beloved sweet-earthy Champa aroma for meditation and evening aarti',
-      'Hand-rolled masala agarbathi sticks with slow, even burn',
-      'Zero synthetic accelerants or harsh charcoal smoke',
-    ],
+    image: '/images/products/champa-02-photoshoot.jpg',
+    sortOrder: 7,
+    isBestSeller: true,
     fragranceNotes: 'Golden Champa Blossom · Halmaddi · Mysore Sandal',
-    burnTime: '45 mins per stick',
-    weight: '100g Box',
-    keywords: ['agarbathi', 'floral', 'champa', 'nag champa', 'சம்பா', 'divine fragrance', 'temple', 'meditation'],
-    visible: true,
-    showOnHomepage: false,
-    sortOrder: 10,
-    isBestSeller: false,
-  },
-  {
+    weight: 'Standard Pack',
+    keywords: ['agarbathi', 'floral', 'champa', 'nag champa', 'சம்பா', 'divine fragrance', 'temple'],
+  }),
+  seedProduct({
     id: 11,
-    name: 'Shri Jasmine (Malligai) Divine Agarbathi',
+    name: 'JASMINE Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Floral',
-    price: '₹110',
+    price: '₹20',
+    mrp: '₹20',
     stock: 260,
-    status: 'Active',
     sales: 276,
     rating: 4.9,
-    image: '/images/drive/jasmine.png',
-    images: ['/images/drive/jasmine.png'],
-    description:
-      'Freshly plucked Madurai Malligai (Jasmine) essence captured in delicate, hand-rolled agarbathis for serene morning prayers.',
-    benefits: [
-      'Authentic Madurai Malligai floral sweetness',
-      'Lifts mood and refreshes indoor living and prayer rooms',
-      'Crafted from natural flower extracts without charcoal',
-    ],
-    fragranceNotes: 'Madurai Jasmine (Malligai) · Soft White Florals',
-    burnTime: '45 mins per stick',
-    weight: '100g Box',
-    keywords: ['agarbathi', 'floral', 'jasmine', 'malligai', 'மல்லிகை', 'divine fragrance', 'flower'],
-    visible: true,
-    showOnHomepage: false,
-    sortOrder: 11,
+    image: '/images/products/jasmine-02-photoshoot.jpg',
+    sortOrder: 8,
     isBestSeller: true,
-  },
-  {
+    fragranceNotes: 'Madurai Jasmine (Malligai) · Soft White Florals',
+    weight: 'Standard Pack',
+    keywords: ['agarbathi', 'floral', 'jasmine', 'malligai', 'மல்லிகை', 'divine fragrance', 'flower'],
+  }),
+  seedProduct({
     id: 12,
-    name: 'Shri Lavender Divine Agarbathi',
+    name: 'LAVENDER Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Floral',
-    price: '₹130',
+    price: '₹20',
+    mrp: '₹20',
     stock: 165,
-    status: 'Active',
     sales: 154,
     rating: 4.7,
-    image: '/images/drive/lavender.png',
-    images: ['/images/drive/lavender.png'],
-    description:
-      'Soothing floral lavender agarbathis blended with gentle herbal notes for yoga, meditation, and peaceful evening unwinding.',
-    benefits: [
-      'Calming lavender oil infusion promotes relaxation and focus',
-      'Clean, gentle aroma suitable for bedrooms, studios, and pooja rooms',
-      'Charcoal-free natural bamboo core',
-    ],
-    fragranceNotes: 'Fresh Lavender · Calm Herbal Undertones',
-    burnTime: '45 mins per stick',
-    weight: '100g Box',
-    keywords: ['agarbathi', 'floral', 'lavender', 'லாவெண்டர்', 'divine fragrance', 'calm', 'meditation'],
-    visible: true,
-    showOnHomepage: false,
-    sortOrder: 12,
+    image: '/images/products/lavender-02-photoshoot.jpg',
+    sortOrder: 9,
     isBestSeller: false,
-  },
-  {
+    fragranceNotes: 'Fresh Lavender · Calm Herbal Undertones',
+    weight: 'Standard Pack',
+    keywords: ['agarbathi', 'floral', 'lavender', 'லாவண்டர்', 'divine fragrance', 'calm'],
+  }),
+  seedProduct({
     id: 13,
-    name: 'Shri Thalampoo Divine Agarbathi',
+    name: 'THALAMPOO Divine Fragrance',
     category: 'Agarbathis',
     subcategory: 'Fancy',
-    price: '₹140',
+    price: '₹20',
+    mrp: '₹20',
     stock: 145,
-    status: 'Active',
     sales: 168,
     rating: 4.8,
-    image: '/images/drive/thalampoo.png',
-    images: ['/images/drive/thalampoo.png'],
-    description:
-      'Exotic Thalampoo (Kewda) fancy agarbathis prized in South Indian festivals for their distinctive, lingering sacred floral bouquet.',
-    benefits: [
-      'Rich, celebratory Thalampoo fragrance ideal for special occasions',
-      'Long-lasting scent trail that lingers hours after burning',
-      'Small-batch South Indian artisanal blend',
-    ],
+    image: '/images/products/thalampoo-02-photoshoot.jpg',
+    sortOrder: 11,
+    isBestSeller: false,
     fragranceNotes: 'Sacred Thalampoo (Kewda) · Warm Floral Musk',
-    burnTime: '50 mins per stick',
-    weight: '100g Box',
+    weight: 'Standard Pack',
     keywords: ['agarbathi', 'fancy', 'thalampoo', 'தாழம்பூ', 'kewda', 'divine fragrance', 'festive'],
-    visible: true,
-    showOnHomepage: false,
+  }),
+  seedProduct({
+    id: 14,
+    name: 'ROSE Divine Fragrance',
+    category: 'Agarbathis',
+    subcategory: 'Floral',
+    price: '₹20',
+    mrp: '₹20',
+    stock: 200,
+    sales: 188,
+    rating: 4.8,
+    image: '/images/products/rose-02-photoshoot.jpg',
+    sortOrder: 10,
+    isBestSeller: true,
+    fragranceNotes: 'Rose Petals · Soft Floral Bloom',
+    weight: 'Standard Pack',
+    keywords: ['agarbathi', 'floral', 'rose', 'roja', 'ரோஜா', 'divine fragrance'],
+  }),
+  seedProduct({
+    id: 15,
+    name: 'SANDAL Divine Fragrance',
+    category: 'Agarbathis',
+    subcategory: 'Sandal',
+    price: '₹20',
+    mrp: '₹20',
+    stock: 190,
+    sales: 170,
+    rating: 4.8,
+    image: '/images/products/sandal-02-photoshoot.jpg',
     sortOrder: 13,
     isBestSeller: false,
-  },
+    fragranceNotes: 'Mysore Sandalwood · Warm Woods',
+    weight: 'Standard Pack',
+    keywords: ['agarbathi', 'sandal', 'sandalwood', 'chandan', 'சந்தனம்', 'divine fragrance', 'traditional'],
+  }),
+  seedProduct({
+    id: 16,
+    name: 'JAVATHU Divine Fragrance',
+    category: 'Agarbathis',
+    subcategory: 'Javathu',
+    price: '₹20',
+    mrp: '₹20',
+    stock: 180,
+    sales: 162,
+    rating: 4.8,
+    image: '/images/products/javathu-02-photoshoot.jpg',
+    sortOrder: 14,
+    isBestSeller: false,
+    fragranceNotes: 'Javathu · Herbal Floral · Temple Blend',
+    weight: 'Standard Pack',
+    keywords: ['agarbathi', 'javathu', 'javvadhu', 'ஜவ்வாது', 'divine fragrance', 'traditional'],
+  }),
+  seedProduct({
+    id: 17,
+    name: 'CHADHANA RAAJAA Agarbathi',
+    category: 'Agarbathis',
+    subcategory: 'Sandal',
+    price: '₹60',
+    mrp: '₹70',
+    stock: 130,
+    sales: 150,
+    rating: 4.8,
+    image: '/images/products/chandana-raaja-02-photoshoot.jpg',
+    sortOrder: 15,
+    isBestSeller: true,
+    fragranceNotes: 'Sandalwood · Temple Flowers · Sacred Herbs',
+    weight: 'Standard Pack',
+    keywords: ['chadhana raajaa', 'chandhana raaja', 'chandana raja', 'sandal', 'sandalwood', 'made from temple flowers', 'agarbathi', 'blr'],
+  }),
+  seedProduct({
+    id: 18,
+    name: 'Raja Parimala Champa',
+    category: 'Agarbathis',
+    subcategory: 'Floral',
+    price: '₹60',
+    mrp: '₹70',
+    stock: 135,
+    sales: 148,
+    rating: 4.8,
+    image: '/images/products/raja-parimala-champa-02-photoshoot.jpg',
+    sortOrder: 16,
+    isBestSeller: false,
+    fragranceNotes: 'Raja Parimala Champa · Temple Flowers',
+    weight: 'Standard Pack',
+    keywords: ['raja parimala', 'raja parimala champa', 'champa', 'floral', 'temple flowers', 'blr'],
+  }),
+  seedProduct({
+    id: 19,
+    name: 'Sugandha Divya - gandha',
+    category: 'Agarbathis',
+    subcategory: 'Traditional',
+    price: '₹60',
+    mrp: '₹70',
+    stock: 130,
+    sales: 146,
+    rating: 4.8,
+    image: '/images/products/divya-gandha-02-photoshoot.jpg',
+    sortOrder: 18,
+    isBestSeller: false,
+    fragranceNotes: 'Sugandha · Divya Gandha · Temple Flowers',
+    weight: 'Standard Pack',
+    keywords: ['sugandha', 'divya gandha', 'divya-gandha', 'divya', 'gandha', 'temple flowers', 'blr'],
+  }),
+  seedProduct({
+    id: 20,
+    name: 'CHANDANMALA',
+    category: 'Agarbathis',
+    subcategory: 'Sandal',
+    price: '₹100',
+    mrp: '₹100',
+    stock: 140,
+    sales: 190,
+    rating: 4.9,
+    image: '/images/products/chandan-02-photoshoot.jpg',
+    sortOrder: 17,
+    isBestSeller: true,
+    fragranceNotes: 'Pure Natural Sandalwood · Sacred Divine Temple Fragrance',
+    weight: '180 g Jar',
+    keywords: ['chandanmala', 'chandanamala', 'chandan', 'sandalwood', 'sandal', 'jar', 'made from temple flowers', 'pet'],
+  }),
+  seedProduct({
+    id: 21,
+    name: 'Sakthi',
+    category: 'Agarbathis',
+    subcategory: 'Fancy',
+    price: '₹60',
+    mrp: '₹70',
+    stock: 130,
+    sales: 152,
+    rating: 4.8,
+    image: '/images/products/sakthi-02-photoshoot.jpg',
+    sortOrder: 19,
+    isBestSeller: false,
+    fragranceNotes: 'Temple Flowers · Sacred Floral Blend',
+    weight: 'Standard Pack',
+    keywords: ['sakthi', 'sakti', 'shakthi', 'made from temple flowers', 'smb'],
+  }),
+  seedProduct({
+    id: 22,
+    name: 'Mukthi',
+    category: 'Agarbathis',
+    subcategory: 'Fancy',
+    price: '₹60',
+    mrp: '₹70',
+    stock: 130,
+    sales: 150,
+    rating: 4.8,
+    image: '/images/products/mukthi-02-photoshoot.jpg',
+    sortOrder: 20,
+    isBestSeller: false,
+    fragranceNotes: 'Temple Flowers · Serene Floral Blend',
+    weight: 'Standard Pack',
+    keywords: ['mukthi', 'mukti', 'made from temple flowers', 'smb'],
+  }),
+  seedProduct({
+    id: 23,
+    name: 'BHAKTHI',
+    category: 'Agarbathis',
+    subcategory: 'Fancy',
+    price: '₹60',
+    mrp: '₹70',
+    stock: 130,
+    sales: 148,
+    rating: 4.8,
+    image: '/images/products/bhakthi.jpg',
+    sortOrder: 21,
+    isBestSeller: false,
+    fragranceNotes: 'Temple Flowers · Devotional Floral Blend',
+    weight: 'Standard Pack',
+    keywords: ['bhakthi', 'bakthi', 'bhakti', 'made from temple flowers', 'smb'],
+  }),
+  seedProduct({
+    id: 24,
+    name: 'Divine Fragrance Collections',
+    category: 'Combos',
+    subcategory: 'Gift Combos',
+    price: '₹150',
+    mrp: '₹210',
+    stock: 100,
+    sales: 160,
+    rating: 4.9,
+    image: '/images/products/divine-fragrance-collections-02-photoshoot.jpg',
+    sortOrder: 6,
+    showOnHomepage: false,
+    isBestSeller: false,
+    fragranceNotes: 'Premium Incense Sticks · Temple Blessed Flowers',
+    weight: 'Premium Collection Box',
+    keywords: ['divine fragrance collections', 'collection', 'gift box', 'gift', 'premium incense', 'temple flowers', 'combo'],
+  }),
+  seedProduct({
+    id: 25,
+    name: 'Turmeric Cup',
+    category: 'Sambrani Cups',
+    subcategory: 'Dhoop Cups',
+    price: '₹50',
+    mrp: '₹120',
+    stock: 120,
+    sales: 110,
+    rating: 4.8,
+    image: '/images/products/turmeric-cup.jpg',
+    sortOrder: 24,
+    isBestSeller: false,
+    fragranceNotes: 'Turmeric · Sambrani · Natural Resin',
+    weight: 'Sambrani Cup Pack',
+    keywords: ['turmeric cup', 'turmeric', 'manjal', 'sambrani cup', 'sambrani cups', 'dhoop cup', 'cup', 'kabsa', 'pooja'],
+  }),
+  seedProduct({
+    id: 26,
+    name: 'CHANDANMALA CUP',
+    category: 'Sambrani Cups',
+    subcategory: 'Dhoop Cups',
+    price: '₹50',
+    mrp: '₹120',
+    stock: 120,
+    sales: 108,
+    rating: 4.8,
+    image: '/images/products/chandanmala-cup.jpg',
+    sortOrder: 25,
+    isBestSeller: false,
+    fragranceNotes: 'CHANDANMALA · Sandalwood · Sambrani',
+    weight: 'Sambrani Cup Pack',
+    keywords: ['chandanmala cup', 'chandanamala cup', 'sandal cup', 'sambrani cup', 'sambrani cups', 'dhoop cup', 'cup', 'kabsa', 'chandan'],
+  }),
+  seedProduct({
+    id: 27,
+    name: 'Big Stick 5" Feet',
+    category: 'Agarbathis',
+    subcategory: 'Jumbo',
+    price: '₹400',
+    mrp: '₹1000',
+    stock: 60,
+    sales: 95,
+    rating: 4.9,
+    image: '/images/products/big-stick-5-feet.jpg',
+    sortOrder: 22,
+    isBestSeller: false,
+    fragranceNotes: 'Extra Long Temple Agarbathi · Sacred Flora',
+    weight: '5 Feet Big Stick Pack',
+    keywords: ['big stick', '5 feet', '5 ft', '5 inch', 'jumbo', 'long agarbathi', 'extra long', 'agarbathi'],
+  }),
+  seedProduct({
+    id: 28,
+    name: 'Big Stick 2.5" Feet',
+    category: 'Agarbathis',
+    subcategory: 'Jumbo',
+    price: '₹250',
+    mrp: '₹500',
+    stock: 80,
+    sales: 88,
+    rating: 4.8,
+    image: '/images/products/big-stick-2-5-feet.jpg',
+    sortOrder: 23,
+    isBestSeller: false,
+    fragranceNotes: 'Long Temple Agarbathi · Sacred Flora',
+    weight: '2.5 Feet Big Stick Pack',
+    keywords: ['big stick', '2.5 feet', '2.5 ft', 'jumbo', 'long agarbathi', 'agarbathi'],
+  }),
+  seedProduct({
+    id: 29,
+    name: 'Gift Box',
+    category: 'Combos',
+    subcategory: 'Gift Combos',
+    price: '₹300',
+    mrp: '₹400',
+    stock: 100,
+    sales: 60,
+    rating: 4.8,
+    image: '/images/products/gift-box.jpg',
+    sortOrder: 26,
+    isBestSeller: false,
+    description:
+      'Gift Box is a curated Shri Fragrance assortment bringing together sacred temple-inspired fragrances for festive gifting and celebrations.',
+    fragranceNotes: 'Curated Incense Assortment · Temple Flowers · Sacred Blends',
+    weight: 'Curated Gift Box',
+    keywords: ['gift box', 'gift', 'gift box combo', 'hamper', 'festive', 'present', 'combo'],
+  }),
+  seedProduct({
+    id: 30,
+    name: 'White Loban',
+    category: 'Sambrani Cups',
+    subcategory: 'Loban & Tikki',
+    price: '₹80',
+    mrp: '₹100',
+    stock: 100,
+    sales: 65,
+    rating: 4.8,
+    image: '/images/products/white-loban.jpg',
+    sortOrder: 27,
+    isBestSeller: false,
+    description:
+      'White Loban is a pure natural resin incense crafted for daily pooja, evening aarti, and a calm, sacred home atmosphere.',
+    benefits: [
+      'Natural white loban resin for traditional pooja and evening rituals',
+      'Slow-burning aromatic resin with a warm, sacred fragrance',
+      'Convenient ready-to-use format for home, office, and prayer spaces',
+    ],
+    fragranceNotes: 'White Loban Resin · Natural Sambrani · Temple Aroma',
+    burnTime: 'Approx. 20–25 mins',
+    weight: 'Standard Pack',
+    keywords: ['white loban', 'loban', 'loban resin', 'sambrani', 'dhoop', 'resin', 'natural', 'traditional'],
+  }),
+  seedProduct({
+    id: 31,
+    name: 'Tikki',
+    category: 'Sambrani Cups',
+    subcategory: 'Loban & Tikki',
+    price: '₹60',
+    mrp: '₹80',
+    stock: 100,
+    sales: 70,
+    rating: 4.8,
+    image: '/images/products/tikki.jpg',
+    sortOrder: 28,
+    isBestSeller: false,
+    description:
+      'Tikki is a traditional pressed dhoop cake made with natural resins and sacred botanicals for a steady, temple-inspired aroma.',
+    benefits: [
+      'Traditional dhoop tikki for daily pooja and festive rituals',
+      'Made with natural resins and aromatic botanicals for a lasting fragrance',
+      'Convenient ready-to-use format for home, office, and prayer spaces',
+    ],
+    fragranceNotes: 'Traditional Dhoop Tikki · Natural Resin · Sacred Herbs',
+    burnTime: 'Approx. 20–25 mins',
+    weight: 'Standard Pack',
+    keywords: ['tikki', 'dhoop tikki', 'sambrani tikki', 'dhoop', 'sambrani', 'traditional', 'resin'],
+  }),
 ]
 
 const SEED_BY_ID = new Map<number, AdminProduct>(
@@ -508,6 +777,7 @@ export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetail
   const parentCategory = resolveParentCategory(p)
   const subcategory = resolveSubcategory(p)
   const price = parseProductPrice(p.price)
+  const originalPrice = resolveProductOriginalPrice(p, price)
   const stock = Number.isFinite(Number(p.stock)) ? Math.max(0, Number(p.stock)) : 0
   const status = p.status || (stock > 0 ? 'Active' : 'Out of Stock')
   const inStock = status !== 'Out of Stock' && stock > 0
@@ -532,7 +802,7 @@ export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetail
     parentCategory,
     subcategory,
     price,
-    originalPrice: price,
+    originalPrice,
     stock,
     inStock,
     status,
@@ -562,6 +832,16 @@ export function parseProductPrice(value: unknown): number {
   if (typeof value !== 'string') return 0
   const n = parseInt(value.replace(/[^\d]/g, ''), 10)
   return Number.isFinite(n) ? n : 0
+}
+
+// Actual printed price / MRP. Falls back to the selling price when no higher
+// MRP is configured, so legacy products without an `mrp` field keep working.
+export function resolveProductOriginalPrice(
+  p: Partial<AdminProduct>,
+  price = parseProductPrice(p.price),
+): number {
+  const mrp = parseProductPrice(p.mrp)
+  return mrp > price ? mrp : price
 }
 
 export function isProductVisible(p: AdminProduct): boolean {
@@ -630,18 +910,21 @@ export function resolveParentCategory(p: AdminProduct): MainCategory {
   ) {
     return 'Combos'
   }
-  if (
+  const explicitAgarbathi =
+    cat === 'agarbathis' || cat === 'agarbathi' || cat === 'bathis' || cat === 'baththis'
+  const cupCat =
     cat === 'sambrani cups' ||
     cat === 'cups' ||
     cat === 'kabsa' ||
     cat.includes('cup') ||
     cat.includes('kabsa') ||
     cat.includes('resin') ||
-    cat.includes('dhoop') ||
-    (name.includes('sambrani') && !name.includes('agarbathi')) ||
-    name.includes('deepam') ||
-    name.includes('cup') ||
-    name.includes('kabsa')
+    cat.includes('dhoop')
+  const cupName = name.includes('cup') || name.includes('kabsa') || name.includes('deepam')
+  if (
+    cupCat ||
+    cupName ||
+    (!explicitAgarbathi && name.includes('sambrani'))
   ) {
     return 'Sambrani Cups'
   }
@@ -767,6 +1050,7 @@ export interface SearchResultItem {
   category: MainCategory
   subcategory: string
   price: number
+  originalPrice: number
   image: string
   inStock: boolean
   description: string
@@ -837,6 +1121,7 @@ export function searchCatalogProducts(
         category: details.parentCategory,
         subcategory: details.subcategory,
         price: details.price,
+        originalPrice: details.originalPrice,
         image: details.image,
         inStock: details.inStock,
         description: details.description,

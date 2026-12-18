@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/ProductImage'
 import {
   Heart,
   ShoppingBag,
@@ -43,6 +43,7 @@ function WishlistContent() {
         category: live?.parentCategory || entry.category || 'Agarbathis',
         subcategory: live?.subcategory || '',
         price: live?.price || entry.price,
+        originalPrice: live?.originalPrice ?? live?.price ?? entry.price,
         image: live?.image || entry.image,
         inStock: live ? live.inStock : entry.inStock !== false,
         stock: live?.stock,
@@ -145,14 +146,13 @@ function WishlistContent() {
                 <div>
                   <Link
                     href={`/products/${item.id}`}
-                    className="block aspect-square bg-[#FAF6EE] border-b border-[#E6DAC4] p-3 flex items-center justify-center overflow-hidden"
+                    className="relative block aspect-square bg-[#FAF6EE] border-b border-[#E6DAC4] overflow-hidden"
                   >
-                    <Image
+                    <ProductImage
                       src={item.image}
                       alt={item.name}
-                      width={400}
-                      height={400}
-                      className="w-full h-full object-contain transition-transform duration-300 hover:scale-[1.03]"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="transition-transform duration-300 hover:scale-[1.03]"
                     />
                   </Link>
 
@@ -177,9 +177,16 @@ function WishlistContent() {
                       </h2>
                     </Link>
 
-                    <p className="text-lg font-bold text-[#5E121B] tabular-nums">
-                      ₹{item.price}
-                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <p className="text-lg font-bold text-[#5E121B] tabular-nums">
+                        ₹{item.price}
+                      </p>
+                      {item.originalPrice > item.price && (
+                        <span className="text-xs text-[#7A5C38] line-through tabular-nums">
+                          ₹{item.originalPrice}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 

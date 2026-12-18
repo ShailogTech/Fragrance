@@ -35,7 +35,7 @@ const DEFAULT_HOME_SLIDES: HeroSlide[] = [
   {
     badge: 'TEMPLE COLLECTION',
     headline: 'SMB & BLR Divine Packs',
-    subtext: 'Mukthi · Bhakthi · Sakthi — Crafted Since 1948',
+    subtext: 'Mukthi · BHAKTHI · Sakthi - Crafted Since 1948',
     ctaLabel: 'View Best Sellers',
     filterCategory: 'Best Sellers',
     image: '/images/hero-banner-sticks.jpg',

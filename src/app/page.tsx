@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Check,
   Package,
+  Leaf,
 } from 'lucide-react'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
 import {
@@ -19,6 +20,7 @@ import {
   parseProductPrice,
   resolveParentCategory,
   resolveProductImage,
+  resolveProductOriginalPrice,
   resolveSubcategory,
   searchCatalogProducts,
   sortCatalogProducts,
@@ -26,6 +28,7 @@ import {
 } from '@/lib/catalog-data'
 import Image from 'next/image'
 import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
+import { ProductImage } from '@/components/ProductImage'
 import { HeroBloomingTitle } from '@/components/HeroBloomingTitle'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
@@ -60,7 +63,7 @@ function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
         parentCategory: resolveParentCategory(p),
         subcategory: resolveSubcategory(p),
         price,
-        originalPrice: price,
+        originalPrice: resolveProductOriginalPrice(p, price),
         image: resolveProductImage(p, idx),
         status: p.status || 'Active',
         stock: p.stock ?? 0,
@@ -92,19 +95,17 @@ function ProductShowcaseCard({
   return (
     <article className="group bg-[#F9F4EB] border border-[#E6DAC4] rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(94,18,27,0.18)]">
       <div>
-        <div className="relative aspect-[4/5] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+        <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
           <Link
             href={`/products/${product.id}`}
             aria-label={`View ${product.name}`}
-            className="w-full h-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
+            className="relative block w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
           >
-            <Image
+            <ProductImage
               src={product.image}
               alt={product.name}
-              width={480}
-              height={600}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               priority={eager}
-              className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
             />
           </Link>
 
@@ -127,6 +128,12 @@ function ProductShowcaseCard({
               Sold Out
             </span>
           )}
+
+          {/* Carbon-Free Badge */}
+          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50/95 text-emerald-800 border border-emerald-200/80 text-[10px] font-semibold shadow-xs pointer-events-none">
+            <Leaf className="w-3 h-3 shrink-0" />
+            Carbon-Free
+          </span>
         </div>
 
         <Link
@@ -136,9 +143,16 @@ function ProductShowcaseCard({
           <h3 className="text-[13px] sm:text-[14px] font-medium text-[#2D1410] leading-snug line-clamp-2 min-h-[2.4rem] flex items-center justify-center hover:text-[#5E121B]">
             {product.name}
           </h3>
-          <p className="text-sm sm:text-[15px] font-semibold text-[#5E121B] tabular-nums mt-1">
-            ₹{product.price}
-          </p>
+          <div className="flex items-baseline justify-center gap-2 mt-1">
+            <p className="text-sm sm:text-[15px] font-semibold text-[#5E121B] tabular-nums">
+              ₹{product.price}
+            </p>
+            {product.originalPrice > product.price && (
+              <span className="text-xs text-[#7A5C38] line-through tabular-nums">
+                ₹{product.originalPrice}
+              </span>
+            )}
+          </div>
         </Link>
       </div>
 
@@ -277,7 +291,7 @@ function HomeContent() {
             fill
             priority
             sizes="100vw"
-            className="object-cover object-center select-none"
+            placeholder="blur" blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z" className="object-cover object-center select-none"
           />
 
           {/* Subtle Gradient Scrim for Crisp Text Contrast */}

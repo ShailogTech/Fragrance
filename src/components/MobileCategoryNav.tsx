@@ -192,13 +192,13 @@ export function MobileCategoryNav({
                     className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#5E121B] text-[#FAF6EE] border border-[#B88A3B]/50 hover:bg-[#450B12] transition-colors shadow-sm min-h-[56px]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-white/95 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-10 h-10 rounded-lg bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
                         <Image
                           src={node.image}
                           alt={node.label}
                           width={40}
                           height={40}
-                          className="max-w-full max-h-full object-contain"
+                          className="w-full h-full object-cover object-center"
                         />
                       </div>
                       <div className="text-left min-w-0">
@@ -228,13 +228,13 @@ export function MobileCategoryNav({
                     onClick={() => handleNavigate(node.href)}
                     className="flex-1 flex items-center gap-3.5 px-3.5 py-2.5 text-left hover:bg-[#FAF6EE]/80 transition-colors min-w-0"
                   >
-                    <div className="w-11 h-11 rounded-lg bg-white border border-[#B88A3B]/20 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div className="w-11 h-11 rounded-lg bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
                       <Image
                         src={node.image}
                         alt={node.label}
                         width={44}
                         height={44}
-                        className="max-w-full max-h-full object-contain"
+                        className="w-full h-full object-cover object-center"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -296,13 +296,13 @@ export function MobileCategoryNav({
                             className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white transition-colors min-h-[44px]"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-md bg-white border border-[#B88A3B]/20 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                              <div className="w-8 h-8 rounded-md bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
                                 <Image
                                   src={child.image}
                                   alt={child.label}
                                   width={32}
                                   height={32}
-                                  className="max-w-full max-h-full object-contain"
+                                  className="w-full h-full object-cover object-center"
                                 />
                               </div>
                               <span className="text-sm font-medium text-[#2D0F13] truncate">

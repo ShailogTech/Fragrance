@@ -15,6 +15,11 @@ import { authHeaders } from '@/lib/client-auth'
 import { MIN_ORDER_VALUE, SHIPPING_STANDARD } from '@/lib/constants'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
+import { ProductImage } from '@/components/ProductImage'
+import {
+  resolveProductDetails,
+  resolveProductOriginalPrice,
+} from '@/lib/catalog-data'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 function CartContent() {
@@ -24,6 +29,7 @@ function CartContent() {
     session,
     cart,
     cartCount,
+    catalogProducts,
     updateCartQuantity,
     removeFromCart,
     handleToggleWishlist,
@@ -36,7 +42,29 @@ function CartContent() {
     queueMicrotask(() => setHydrated(true))
   }, [])
 
-  const items = cart
+  const items = useMemo(() => {
+    const byId = new Map(
+      catalogProducts.map((p, idx) => [p.id, resolveProductDetails(p, idx)]),
+    )
+    return cart.map((item) => {
+      const live = byId.get(item.id)
+      const fallback = {
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        originalPrice: resolveProductOriginalPrice({ price: String(item.price) }, item.price),
+      }
+      const resolved = live
+        ? {
+            id: item.id,
+            name: live.name || item.name,
+            price: live.price || item.price,
+            originalPrice: live.originalPrice,
+          }
+        : fallback
+      return { ...item, ...resolved }
+    })
+  }, [cart, catalogProducts])
 
   const updateQty = useCallback(
     (id: number, delta: number) => updateCartQuantity(id, delta),
@@ -49,13 +77,13 @@ function CartContent() {
   )
 
   const moveToWishlist = useCallback(
-    (item: { id: number; name: string; price: number; image: string }) => {
+    (item: { id: number; name: string; price: number; originalPrice?: number; image: string }) => {
       if (!wishlist.includes(item.id)) {
         handleToggleWishlist({
           id: item.id,
           name: item.name,
           price: item.price,
-          originalPrice: item.price,
+          originalPrice: item.originalPrice ?? item.price,
           image: item.image,
         })
       }
@@ -157,8 +185,12 @@ function CartContent() {
                 <ul className="divide-y divide-[#E6DAC4]">
                   {items.map((item) => (
                     <li key={item.id} className="p-4 sm:p-6 flex flex-col sm:flex-row gap-4 group">
-                      <div className="w-full sm:w-32 h-32 shrink-0 rounded-xl bg-white p-3 border border-[#E6DAC4] flex items-center justify-center">
-                        <img src={item.image} alt={item.name} className="max-h-full max-w-full object-contain" loading="lazy" />
+                      <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-xl bg-white border border-[#E6DAC4] overflow-hidden">
+                        <ProductImage
+                          src={item.image}
+                          alt={item.name}
+                          sizes="(max-width: 640px) 112px, 128px"
+                        />
                       </div>
 
                       <div className="flex-1 min-w-0 flex flex-col sm:flex-row gap-4">
@@ -167,7 +199,12 @@ function CartContent() {
                           <p className="text-xs text-[#7A5C38] mt-0.5 flex items-center gap-1">
                             <Flame className="w-3 h-3 text-[#B88A3B]" /> Temple Grade · In stock
                           </p>
-                          <p className="text-lg font-bold text-[#5E121B] mt-3 tabular-nums">₹{item.price}</p>
+                          <div className="flex items-baseline gap-2 mt-3">
+                            <p className="text-lg font-bold text-[#5E121B] tabular-nums">₹{item.price}</p>
+                            {item.originalPrice > item.price && (
+                              <span className="text-xs text-[#7A5C38] line-through tabular-nums">₹{item.originalPrice}</span>
+                            )}
+                          </div>
 
                           {/* Qty + Actions */}
                           <div className="mt-4 flex flex-wrap items-center gap-3">

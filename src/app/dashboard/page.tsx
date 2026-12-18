@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/ProductImage'
 import { useRouter } from 'next/navigation'
 import {
   ensureAdminSeed,
@@ -449,6 +449,7 @@ function DashboardContent() {
         category: live?.parentCategory || entry.category || 'Agarbathis',
         subcategory: live?.subcategory || '',
         price: live?.price || entry.price,
+        originalPrice: live?.originalPrice ?? live?.price ?? entry.price,
         image: live?.image || entry.image,
         inStock: live ? live.inStock : entry.inStock !== false,
       }
@@ -1010,11 +1011,11 @@ function DashboardContent() {
                           key={i}
                           className="flex items-center gap-3 bg-[#FAF6EE] border border-[#E6DAC4] rounded-lg p-2.5"
                         >
-                          <div className="w-12 h-12 rounded-md bg-white border border-[#E6DAC4] flex items-center justify-center flex-shrink-0 overflow-hidden">
-                            <img
+                          <div className="relative w-12 h-12 rounded-md bg-white border border-[#E6DAC4] flex-shrink-0 overflow-hidden">
+                            <ProductImage
                               src={item.image}
                               alt={item.name}
-                              className="w-full h-full object-contain"
+                              sizes="48px"
                             />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -1122,14 +1123,12 @@ function DashboardContent() {
               <div>
                 <Link
                   href={`/products/${item.id}`}
-                  className="block relative aspect-[4/5] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden"
+                  className="block relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden"
                 >
-                  <Image
+                  <ProductImage
                     src={item.image}
                     alt={item.name}
-                    width={400}
-                    height={500}
-                    className="w-full h-full object-contain object-center"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                   />
                 </Link>
                 <div className="p-4 space-y-1.5">
@@ -1151,7 +1150,12 @@ function DashboardContent() {
                       {item.name}
                     </h3>
                   </Link>
-                  <p className="text-base font-bold text-[#5E121B] tabular-nums">₹{item.price}</p>
+                  <div className="flex items-baseline gap-2">
+                    <p className="text-base font-bold text-[#5E121B] tabular-nums">₹{item.price}</p>
+                    {item.originalPrice > item.price && (
+                      <span className="text-xs text-[#7A5C38] line-through tabular-nums">₹{item.originalPrice}</span>
+                    )}
+                  </div>
                 </div>
               </div>
 

@@ -10,9 +10,10 @@ import {
   Star,
   Check,
   ArrowRight,
+  Leaf,
 } from 'lucide-react'
-import Image from 'next/image'
 import { motion, type PanInfo } from 'framer-motion'
+import { ProductImage } from '@/components/ProductImage'
 
 export interface CarouselProduct {
   id: number
@@ -200,7 +201,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                 <article
                   key={`bestseller-${p.id}`}
                   style={{ width: `${cardWidth}px`, minWidth: `${cardWidth}px` }}
-                  className="shrink-0 rounded-2xl bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.35)] overflow-hidden transition-transform duration-300 hover:-translate-y-1"
+                  className="group shrink-0 rounded-2xl bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.35)] overflow-hidden transition-transform duration-300 hover:-translate-y-1"
                 >
                   {/* Top Category & Rating Strip */}
                   <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#FAF6EE] border-b border-[#E6DAC4]">
@@ -213,18 +214,17 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </span>
                   </div>
 
-                  {/* Compact Product Image Container */}
-                  <div className="relative aspect-[5/4] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                  {/* Full-Bleed Square Product Image */}
+                  <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
                     <Link
                       href={`/products/${p.id}`}
-                      className="relative z-10 w-full h-full flex items-center justify-center p-2"
+                      className="relative z-10 block w-full h-full"
                     >
-                      <Image
+                      <ProductImage
                         src={p.image}
                         alt={p.name}
-                        width={360}
-                        height={288}
-                        className="w-full h-full object-contain object-center transition-transform duration-300 hover:scale-[1.03]"
+                        sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 25vw"
+                        className="transition-transform duration-500 group-hover:scale-[1.04]"
                       />
                     </Link>
 
@@ -251,6 +251,12 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-full bg-[#450B12]/90 text-[#E5C16C] text-[9px] font-semibold">
                       {isOutOfStock ? 'Sold Out' : p.subcategory}
                     </span>
+
+                    {/* Carbon-Free Badge */}
+                    <span className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50/95 text-emerald-800 border border-emerald-200/80 text-[9px] font-semibold shadow-xs">
+                      <Leaf className="w-2.5 h-2.5 shrink-0" />
+                      Carbon-Free
+                    </span>
                   </div>
 
                   {/* Compact Card Body */}
@@ -272,11 +278,18 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </div>
 
                     <div className="pt-2 border-t border-[#B88A3B]/25 flex items-center justify-between gap-1.5">
-                      <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums">
-                        ₹{p.price}
-                      </span>
+                      <div className="flex flex-col items-start min-w-0">
+                        <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums leading-none">
+                          ₹{p.price}
+                        </span>
+                        {p.originalPrice > p.price && (
+                          <span className="text-[10px] sm:text-[11px] text-[#7A5C38] line-through tabular-nums mt-1">
+                            ₹{p.originalPrice}
+                          </span>
+                        )}
+                      </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         <Link
                           href={`/products/${p.id}`}
                           className="px-2.5 py-1.5 rounded-full border border-[#B88A3B]/45 bg-[#F5EFE4] hover:bg-[#5E121B] hover:text-[#FAF6EE] text-[10px] font-semibold text-[#5E121B] transition-colors"

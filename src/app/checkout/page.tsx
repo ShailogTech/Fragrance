@@ -18,6 +18,7 @@ import { MIN_ORDER_VALUE, SHIPPING_EXPRESS, SHIPPING_STANDARD } from '@/lib/cons
 import { ensureAdminSeed, getSession, logout, subscribeAuth, type Session } from '@/lib/auth'
 import { authHeaders } from '@/lib/client-auth'
 import { Navbar } from '@/components/Navbar'
+import { ProductImage } from '@/components/ProductImage'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
 
 type Step = 'address' | 'payment' | 'review' | 'confirmation'
@@ -338,8 +339,8 @@ function CheckoutContent() {
                 <ul className="space-y-3 max-h-56 overflow-y-auto pr-1">
                   {items.map((it) => (
                     <li key={it.id} className="flex gap-3">
-                      <div className="w-14 h-14 rounded-lg bg-white border border-[#E6DAC4] p-1.5 flex items-center justify-center shrink-0">
-                        <img src={it.image} alt={it.name} className="max-h-full max-w-full object-contain" />
+                      <div className="relative w-14 h-14 rounded-lg bg-white border border-[#E6DAC4] overflow-hidden shrink-0">
+                        <ProductImage src={it.image} alt={it.name} sizes="56px" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold text-[#2D1410] truncate">{it.name}</p>
@@ -662,8 +663,8 @@ function ReviewStep({
         <ul className="space-y-3">
           {items.map((it) => (
             <li key={it.id} className="flex gap-3 p-2.5 rounded-lg bg-[#FAF6EE]/40">
-              <div className="w-14 h-14 rounded-md bg-white p-1.5 border border-[#E6DAC4] flex items-center justify-center shrink-0">
-                <img src={it.image} alt={it.name} className="max-h-full max-w-full object-contain" />
+              <div className="relative w-14 h-14 rounded-md bg-white border border-[#E6DAC4] overflow-hidden shrink-0">
+                <ProductImage src={it.image} alt={it.name} sizes="56px" />
               </div>
               <div className="flex-1">
                 <p className="text-sm font-semibold text-[#2D1410]">{it.name}</p>

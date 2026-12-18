@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ShoppingCart, Heart, ChevronRight,
-  SlidersHorizontal, Package, X, Check, Flame,
+  SlidersHorizontal, Package, X, Check, Flame, Leaf,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
@@ -24,13 +24,14 @@ import {
   parseProductPrice,
   resolveParentCategory,
   resolveProductImage,
+  resolveProductOriginalPrice,
   resolveSubcategory,
   searchCatalogProducts,
   sortCatalogProducts,
   type AdminProduct,
 } from '@/lib/catalog-data'
 import { HeroBanner, type HeroSlide } from '@/components/HeroBanner'
-import Image from 'next/image'
+import { ProductImage } from '@/components/ProductImage'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
@@ -63,6 +64,7 @@ function mapCatalogToCollection(raw: AdminProduct[]): CollectionProduct[] {
       name: p.name ?? 'Unnamed',
       subtitle: resolveSubcategory(p),
       price: parseProductPrice(p.price),
+      originalPrice: resolveProductOriginalPrice(p, parseProductPrice(p.price)),
       image: resolveProductImage(p, idx),
       category: p.category || 'Agarbathis',
       parentCategory: resolveParentCategory(p),
@@ -85,8 +87,8 @@ function getCollectionHeroSlide(activeCategory: string, activeSub: string): Hero
   if (cat === 'combos') {
     return {
       badge: activeSub ? `COMBOS · ${activeSub.toUpperCase()}` : 'SACRED COMBOS',
-      headline: 'Buy Pack of 4 @ ₹300',
-      subtext: 'Offer auto applied · Customizable Pooja Packs',
+      headline: 'Customizable Pooja Combos',
+      subtext: '2-in-1, 4-in-1, 6-in-1, BLR & SMB Combo Packs',
       ctaLabel: 'Browse Combos',
       ctaHref: '#collection-grid',
       image: '/images/hero-banner-sticks.jpg',
@@ -515,24 +517,28 @@ function CollectionInner({
                   key={p.id}
                   className="group relative overflow-hidden border-[#E6DAC4] bg-[#F9F4EB] transition-all duration-200 hover:shadow-lg hover:shadow-[#5E121B]/10 hover:-translate-y-0.5 flex flex-col p-0 gap-0"
                 >
-                  <div className="relative aspect-[4/5] w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                  <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
                     <Link
                       href={`/products/${p.id}`}
                       aria-label={`View ${p.name}`}
-                      className="w-full h-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
+                      className="relative block w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
                     >
                       {p.image ? (
-                        <Image
+                        <ProductImage
                           src={p.image}
                           alt={p.name}
-                          width={480}
-                          height={600}
-                          className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                          sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
                         />
                       ) : (
                         <Package className="w-14 h-14 text-[#B88A3B]/35" />
                       )}
                     </Link>
+
+                    {/* Carbon-Free Badge */}
+                    <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50/95 text-emerald-800 border border-emerald-200/80 text-[10px] font-semibold shadow-xs pointer-events-none">
+                      <Leaf className="w-3 h-3 shrink-0" />
+                      Carbon-Free
+                    </span>
 
                     <button
                       type="button"
@@ -570,11 +576,16 @@ function CollectionInner({
                         <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums">
                           ₹{p.price}
                         </span>
+                        {(p.originalPrice ?? p.price) > p.price && (
+                          <span className="text-xs sm:text-sm text-[#7A5C38] line-through tabular-nums">
+                            ₹{p.originalPrice}
+                          </span>
+                        )}
                       </div>
                     </Link>
                   </CardContent>
 
-                  <CardFooter className="p-3.5 sm:p-4 pt-0 flex gap-2">
+                  <CardFooter className="p-3 sm:p-4 pt-0 flex gap-1.5 sm:gap-2">
                     <Button
                       onClick={(e) => {
                         e.stopPropagation()
@@ -582,10 +593,10 @@ function CollectionInner({
                           router.push(session ? '/checkout' : '/login?next=/checkout')
                         }
                       }}
-                      className="flex-1 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/35 font-semibold text-xs min-h-[40px]"
+                      className="flex-1 min-w-0 px-2 sm:px-4 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] border border-[#B88A3B]/35 font-semibold text-[11px] sm:text-xs whitespace-nowrap min-h-[40px]"
                       size="sm"
                     >
-                      <Flame className="w-3.5 h-3.5 mr-1.5" /> Buy Now
+                      <Flame className="w-3.5 h-3.5 mr-1 sm:mr-1.5 shrink-0" /> Buy Now
                     </Button>
                     <Button
                       variant="outline"
@@ -595,7 +606,7 @@ function CollectionInner({
                       }}
                       title={justAdded === p.id ? 'Added to cart' : `Add ${p.name} to cart`}
                       aria-label={`Add ${p.name} to cart`}
-                      className="border-[#B88A3B]/40 bg-white text-[#5E121B] hover:bg-[#5E121B]/5 min-h-[40px] px-3 gap-1.5 text-xs font-semibold"
+                      className="border-[#B88A3B]/40 bg-white text-[#5E121B] hover:bg-[#5E121B]/5 min-h-[40px] px-2 sm:px-3 gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0"
                       size="sm"
                     >
                       {justAdded === p.id ? (

@@ -37,8 +37,6 @@ export function Navbar() {
     isHydrated,
     catalogProducts,
     categoryTree,
-    showSearch,
-    setShowSearch,
     searchQuery,
     setSearchQuery,
     handleAuthLogout,
@@ -65,6 +63,7 @@ export function Navbar() {
   const desktopSearchContainerRef = useRef<HTMLDivElement>(null)
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null)
   const desktopSearchRef = useRef<HTMLInputElement>(null)
+  const mobileSearchRef = useRef<HTMLInputElement>(null)
   const searchCacheRef = useRef<Map<string, SearchResultItem[]>>(new Map())
   const searchSeqRef = useRef(0)
   const overlayHistoryPushedRef = useRef(false)
@@ -132,9 +131,8 @@ export function Navbar() {
     setShopMenuOpen(false)
     setAgarbathiesMenuOpen(false)
     setSuggestionsOpen(false)
-    setShowSearch(false)
     setHighlightedIndex(-1)
-  }, [setShowSearch])
+  }, [])
 
   // Real-time debounced autocomplete search (cancels stale requests)
   useEffect(() => {
@@ -237,9 +235,9 @@ export function Navbar() {
         return
       }
       router.push(q ? `/collection?q=${encodeURIComponent(q)}` : '/collection')
-      setShowSearch(false)
+      setSuggestionsOpen(false)
     },
-    [pathname, router, setShowSearch],
+    [pathname, router],
   )
 
   const handleSelectSuggestion = useCallback(
@@ -350,13 +348,15 @@ export function Navbar() {
                       active ? 'bg-[#FAF6EE]' : 'hover:bg-[#FAF6EE]/75'
                     }`}
                   >
-                    <div className="w-12 h-12 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div className="w-12 h-12 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
                       <Image
                         src={item.image}
                         alt={item.name}
                         width={48}
                         height={48}
-                        className="w-full h-full object-contain"
+                        placeholder="blur"
+                        blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z"
+                        className="w-full h-full object-cover object-center"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -373,9 +373,16 @@ export function Navbar() {
                         {item.description}
                       </p>
                     </div>
-                    <span className="text-xs sm:text-sm font-bold text-[#5E121B] tabular-nums shrink-0">
-                      ₹{item.price}
-                    </span>
+                    <div className="flex items-baseline gap-1.5 shrink-0 tabular-nums">
+                      <span className="text-xs sm:text-sm font-bold text-[#5E121B]">
+                        ₹{item.price}
+                      </span>
+                      {item.originalPrice > item.price && (
+                        <span className="text-[10px] sm:text-xs text-[#7A5C38] line-through">
+                          ₹{item.originalPrice}
+                        </span>
+                      )}
+                    </div>
                   </button>
                 </li>
               )
@@ -767,10 +774,10 @@ export function Navbar() {
 
           <button
             type="button"
-            onClick={() => setShowSearch(!showSearch)}
-            aria-expanded={showSearch}
+            onClick={() => mobileSearchRef.current?.focus()}
+            aria-label="Focus product search"
             className={`flex flex-col items-center justify-center py-1.5 gap-1 text-[10px] sm:text-xs font-medium transition-colors cursor-pointer ${
-              showSearch ? 'text-[#5E121B] font-semibold' : 'text-[#3D1D17]'
+              searchQuery.trim() ? 'text-[#5E121B] font-semibold' : 'text-[#3D1D17]'
             }`}
           >
             <Search className="w-4 h-4 shrink-0" />
@@ -824,51 +831,61 @@ export function Navbar() {
           </Link>
         </nav>
 
-        {/* Mobile & Tablet Live Search Bar (Navbar only) */}
-        {showSearch && (
-          <div
-            ref={mobileSearchContainerRef}
-            className="lg:hidden px-3 pb-3 pt-2 border-t border-[#E6DAC4] bg-[#FBF7F0] relative"
-          >
-            <form onSubmit={handleSearchSubmit} className="relative flex items-center" role="search">
-              <Input
-                placeholder="Search for products or categories..."
-                value={searchQuery}
-                onFocus={() => {
-                  if (searchQuery.trim()) setSuggestionsOpen(true)
-                }}
-                onChange={(e) => {
-                  const nextVal = e.target.value
-                  setSearchQuery(nextVal)
-                  setSuggestionsOpen(nextVal.trim().length > 0)
-                }}
-                onKeyDown={handleSearchKeyDown}
-                aria-label="Search products"
-                className="pl-4 pr-20 h-11 rounded-full text-sm bg-white border-[#D4A853]/45 focus:border-[#5E121B] shadow-xs placeholder:text-[#7A5C38]/70"
-                autoFocus
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  aria-label="Clear search"
-                  title="Clear search"
-                  className="absolute right-11 flex items-center justify-center w-7 h-7 rounded-full text-[#7A5C38] hover:text-[#5E121B] hover:bg-[#B88A3B]/10"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+        {/* Mobile & Tablet Live Search Bar (always visible, mirrors desktop search) */}
+        <div
+          ref={mobileSearchContainerRef}
+          className="lg:hidden px-3 pb-3 pt-2 border-t border-[#E6DAC4] bg-[#FBF7F0] relative"
+        >
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center" role="search">
+            <Input
+              ref={mobileSearchRef}
+              type="text"
+              placeholder="Search for products or categories..."
+              value={searchQuery}
+              onFocus={() => {
+                if (searchQuery.trim()) setSuggestionsOpen(true)
+              }}
+              onChange={(e) => {
+                const nextVal = e.target.value
+                setSearchQuery(nextVal)
+                setSuggestionsOpen(nextVal.trim().length > 0)
+                if (pathname === '/collection' && nextVal.trim() === '') {
+                  const params = new URLSearchParams(window.location.search)
+                  if (params.has('q')) {
+                    params.delete('q')
+                    const qs = params.toString()
+                    router.replace(qs ? `/collection?${qs}` : '/collection', { scroll: false })
+                  }
+                }
+              }}
+              onKeyDown={handleSearchKeyDown}
+              aria-label="Search fragrances and categories"
+              aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
+              aria-autocomplete="list"
+              className="pl-4 pr-20 h-11 rounded-full text-sm bg-white border-[#D4A853]/45 focus:border-[#5E121B] shadow-xs placeholder:text-[#7A5C38]/70"
+            />
+            {searchQuery && (
               <button
-                type="submit"
-                aria-label="Search"
-                className="absolute right-1.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] transition-colors"
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Clear search"
+                title="Clear search"
+                className="absolute right-11 flex items-center justify-center w-7 h-7 rounded-full text-[#7A5C38] hover:text-[#5E121B] hover:bg-[#B88A3B]/10"
               >
-                <Search className="w-4 h-4" />
+                <X className="w-4 h-4" />
               </button>
-            </form>
-            {renderSuggestionsDropdown()}
-          </div>
-        )}
+            )}
+            <button
+              type="submit"
+              aria-label="Search"
+              title="Search products"
+              className="absolute right-1.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] transition-colors"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          </form>
+          {renderSuggestionsDropdown()}
+        </div>
       </header>
 
       <MobileCategoryNav
