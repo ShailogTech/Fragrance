@@ -148,23 +148,72 @@
 }
 
 /* ====== PROMO HERO (NIRMALAYA-INSPIRED) ====== */
-@keyframes promoHeroFade {
+@keyframes promoHeroEnterNext {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(56px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.promo-hero-enter {
-  animation: promoHeroFade 0.55s ease both;
+@keyframes promoHeroExitNext {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-56px, 0, 0);
+  }
+}
+
+@keyframes promoHeroEnterPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-56px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes promoHeroExitPrev {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(56px, 0, 0);
+  }
+}
+
+.promo-hero-enter-next {
+  /* Give the outgoing copy a beat to glide away before the next copy enters */
+  animation: promoHeroEnterNext 0.42s cubic-bezier(0.22, 0.61, 0.36, 1) 0.24s both;
+}
+
+.promo-hero-exit-next {
+  animation: promoHeroExitNext 0.28s ease-in both;
+}
+
+.promo-hero-enter-prev {
+  animation: promoHeroEnterPrev 0.42s cubic-bezier(0.22, 0.61, 0.36, 1) 0.24s both;
+}
+
+.promo-hero-exit-prev {
+  animation: promoHeroExitPrev 0.28s ease-in both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .promo-hero-enter {
+  .promo-hero-enter-next,
+  .promo-hero-exit-next,
+  .promo-hero-enter-prev,
+  .promo-hero-exit-prev {
     animation: none;
   }
 }
@@ -172,6 +221,12 @@
 /* ====== SMOOTH SCROLLING ====== */
 html[data-scroll-behavior="smooth"] {
   scroll-behavior: smooth;
+}
+
+/* Keep horizontal carousel swipes from triggering browser back/forward gestures */
+html,
+body {
+  overscroll-behavior-x: none;
 }
 
 /* ====== ADMIN DARK MODE ====== */
