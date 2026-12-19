@@ -39,6 +39,8 @@ const MOBILE_SHOP_LINKS = [
   { label: 'Sambrani Cups', href: '/collection?category=Sambrani+Cups' },
   { label: 'Combos', href: '/collection?category=Combos' },
   { label: 'Gifts', href: '/gifts' },
+  { label: 'Blog', href: '/blog' },
+  { label: 'Our Story', href: '/our-story' },
 ] as const
 
 export function Navbar() {
@@ -598,7 +600,7 @@ export function Navbar() {
                   SHRI FRAGRANCE
                 </span>
                 <span className="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#9A6B2E] xl:text-[10.5px]">
-                  Sacred Since 1948
+                  Since 2025
                 </span>
               </span>
             </Link>
@@ -945,6 +947,18 @@ export function Navbar() {
               </Link>
 
               <Link
+                href="/blog"
+                onClick={closeOverlayForNav}
+                className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
+                  pathname.startsWith('/blog')
+                    ? 'border-[#B88A3B] text-[#5E121B]'
+                    : 'border-transparent text-[#3D1D17] hover:border-[#B88A3B] hover:text-[#5E121B]'
+                }`}
+              >
+                Blog
+              </Link>
+
+              <Link
                 href="/our-story"
                 onClick={closeOverlayForNav}
                 className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
@@ -1008,7 +1022,7 @@ export function Navbar() {
                     SHRI FRAGRANCE
                   </span>
                   <span className="mt-1 hidden text-[8.5px] font-semibold uppercase tracking-[0.2em] text-[#9A6B2E] sm:block">
-                    Sacred Since 1948
+                    Since 2025
                   </span>
                 </span>
               </Link>
@@ -1127,15 +1141,17 @@ export function Navbar() {
             >
               <div className="flex w-max items-center gap-1.5">
                 {MOBILE_SHOP_LINKS.map((link) => {
-                  const isGiftsActive = link.href === '/gifts' && pathname === '/gifts'
+                  const isActive = link.href === '/blog'
+                    ? pathname.startsWith('/blog')
+                    : pathname === link.href
                   return (
                     <Link
                       key={link.href}
                       href={link.href}
                       onClick={closeOverlayForNav}
-                      aria-current={isGiftsActive ? 'page' : undefined}
+                      aria-current={isActive ? 'page' : undefined}
                       className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                        isGiftsActive
+                        isActive
                           ? 'border-[#5E121B] bg-[#5E121B] text-[#FAF6EE]'
                           : 'border-[#E6DAC4] bg-white/85 text-[#5E121B] hover:border-[#D4A853]/70 hover:bg-white'
                       }`}

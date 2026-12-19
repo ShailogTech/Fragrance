@@ -33,20 +33,18 @@ export const metadata: Metadata = {
   description:
     "Premium handcrafted agarbathi, sambrani cups, and traditional pooja essentials inspired by South Indian temples. Sandalwood, jasmine, nag champa and more.",
   keywords: [
-    "Shri Fragrance",
+    "shri fragrance",
     "agarbathi",
     "incense",
     "sambrani",
     "pooja",
-    "South Indian",
+    "south indian",
     "temple",
     "sandalwood",
-    "nag champa",
+    "jasmine",
   ],
   authors: [{ name: "Shri Fragrance" }],
-  alternates: {
-    canonical: "https://shrifragrance.in/",
-  },
+  alternates: { canonical: "https://shrifragrance.in/" },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -55,7 +53,7 @@ export const metadata: Metadata = {
       { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
     ],
     shortcut: ["/favicon.ico"],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: ["/apple-touch-icon.png"],
   },
   openGraph: {
     type: "website",

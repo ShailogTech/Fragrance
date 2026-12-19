@@ -494,9 +494,10 @@ function HomeContent() {
                   Our Brand Story
                 </h2>
                 <p className="mt-3 text-sm sm:text-base text-[#2D1410]/85 leading-relaxed max-w-xl">
-                  Since 1948, Shri Fragrance has carried forward the sacred fragrance traditions of
-                  South India. Inspired by devotion, nature and generations of craftsmanship, we
-                  create meaningful fragrances that bring peace and positivity to every moment.
+                  At SHRI, we believe that fragrance is more than just a pleasant aroma; it is an
+                  expression of devotion, tradition and the beautiful connection between people and
+                  nature. Inspired by the rich spiritual heritage of South India, SHRI was envisioned
+                  to bring the essence of traditional worship into everyday life.
                 </p>
 
                 <div className="mt-6">

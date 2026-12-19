@@ -8,10 +8,10 @@ import { Footer } from '@/components/Footer'
 
 const STORY_HERO_SLIDES: PromoHeroSlide[] = [
   {
-    badge: 'Shri Fragrance · Est. 1948',
-    headline: 'A legacy of divine fragrance',
-    subtext: 'Born of temples, reborn in your home · Handcrafted since 1948',
-    highlights: ['Temple-Blessed Flowers', 'Charcoal-Free', 'Made in South India'],
+    badge: 'Our Belief',
+    headline: 'Rooted in devotion. Inspired by nature.',
+    subtext: 'Thoughtful fragrances honouring tradition and the connection between people and nature.',
+    highlights: ['Devotion', 'Tradition', 'Nature'],
     ctaLabel: 'Read Our Journey',
     ctaHref: '#story',
     images: [
@@ -22,11 +22,11 @@ const STORY_HERO_SLIDES: PromoHeroSlide[] = [
     ],
   },
   {
-    badge: 'Our Craft',
-    headline: 'Fragrance rooted in tradition',
-    subtext: 'Sacred recipes, patient handcrafting and South Indian botanical wisdom',
-    highlights: ['Natural Flowers', 'Traditional Recipes', 'Skilled Artisans'],
-    ctaLabel: 'Discover the Craft',
+    badge: 'A Purposeful Beginning',
+    headline: 'Giving temple flowers a new purpose',
+    subtext: 'Bringing devotion and sustainability together through thoughtful innovation.',
+    highlights: ['Temple Flowers', 'A Renewed Purpose', 'Thoughtful Innovation'],
+    ctaLabel: 'Discover Our Purpose',
     ctaHref: '#story',
     images: [
       { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine fragrance pack' },
@@ -36,12 +36,12 @@ const STORY_HERO_SLIDES: PromoHeroSlide[] = [
     ],
   },
   {
-    badge: 'From Our Family to Yours',
-    headline: 'Bringing temple moments home',
-    subtext: 'Creating a serene, fragrant space for prayer, celebration and everyday devotion',
-    highlights: ['Mukthi', 'Bhakthi', 'Sakthi'],
-    ctaLabel: 'Explore Our Collection',
-    ctaHref: '/collection',
+    badge: 'Our Promise',
+    headline: 'Tradition with a purpose',
+    subtext: 'Quality, devotion and more responsible use of the resources nature provides.',
+    highlights: ['Quality', 'Devotion', 'Sustainability'],
+    ctaLabel: 'Read Our Promise',
+    ctaHref: '#story',
     images: [
       { src: '/images/products/mukthi-02-photoshoot.jpg', alt: 'Mukthi agarbathi pack' },
       { src: '/images/products/bhakthi.jpg', alt: 'Bhakthi agarbathi pack' },
@@ -67,47 +67,42 @@ export default function OurStoryPage() {
 
           {/* Story Content */}
           <article id="story" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
-            {/* Section 1: Legacy Since 1948 */}
+            {/* Section 1: Rooted in devotion and nature */}
             <section className="rounded-2xl bg-white border border-[#E6DAC4] p-6 sm:p-10 shadow-xs space-y-5">
               <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">
-                A Legacy of Divine Fragrance Since 1948
+                Rooted in Devotion. Inspired by Nature.
               </h2>
               <div className="space-y-4 text-base text-[#2D1410]/90 leading-relaxed">
                 <p>
-                  Some fragrances are more than just a beautiful scent. They carry memories, express
-                  devotion, and connect generations through tradition.
+                  At SHRI, we believe that fragrance is more than just a pleasant aroma; it is an expression of devotion, tradition and the beautiful connection between people and nature.
                 </p>
                 <p>
-                  At Shri Fragrance, our journey began in 1948 with a simple belief: every prayer
-                  deserves a fragrance that feels pure, meaningful, and divine.
+                  Inspired by the rich spiritual heritage of South India, SHRI was envisioned to bring the essence of traditional worship into everyday life.
                 </p>
                 <p>
-                  Rooted in the sacred traditions of South India, we have dedicated generations to
-                  creating fragrances that bring peace, positivity, and spiritual warmth into everyday
-                  life.
+                  Our journey began with a simple yet meaningful thought: can the flowers offered with devotion at temples be given a new purpose?
+                </p>
+                <p>
+                  This thought became the foundation of our commitment to creating thoughtful, sustainable fragrance products that honour tradition while embracing responsible resource utilisation.
                 </p>
               </div>
             </section>
 
-            {/* Section 2: Inspired by Tradition */}
+            {/* Section 2: Giving temple flowers a new purpose */}
             <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] p-6 sm:p-10">
               <div className="md:col-span-7 space-y-4">
                 <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">
-                  Inspired by Tradition, Crafted with Devotion
+                  Giving Temple Flowers a New Purpose
                 </h2>
                 <div className="space-y-4 text-base text-[#2D1410]/90 leading-relaxed">
                   <p>
-                    Our inspiration comes from the timeless fragrance traditions of South Indian
-                    temples and homes.
+                    Every day, countless flowers are offered at temples as a symbol of faith and gratitude. Once their ceremonial purpose is fulfilled, many of these flowers are discarded.
                   </p>
                   <p>
-                    From the soothing richness of Mysore sandalwood to the delicate aroma of Madurai
-                    jasmine and the distinctive character of natural sacred resins, every fragrance
-                    reflects our respect for nature and heritage.
+                    At SHRI, we see an opportunity to transform these floral offerings into something meaningful. Through dedicated research and product development, we work towards giving these flowers a renewed purpose by incorporating them into fragrant agarbathis and other pooja essentials.
                   </p>
                   <p>
-                    We carefully craft our products in small batches, bringing together traditional
-                    fragrance knowledge and thoughtful craftsmanship.
+                    This initiative brings together the values of devotion and sustainability, demonstrating how traditional practices and thoughtful innovation can work hand in hand.
                   </p>
                 </div>
               </div>
@@ -115,7 +110,7 @@ export default function OurStoryPage() {
                 <div className="aspect-[4/3] rounded-xl overflow-hidden border border-[#E6DAC4] bg-white">
                   <Image
                     src="/images/about-bg.png"
-                    alt="Mysore sandalwood, jasmine, and traditional South Indian fragrance craft"
+                    alt="South Indian devotional traditions inspire SHRI fragrances and connect people with nature"
                     width={640}
                     height={480}
                     placeholder="blur" blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z" className="w-full h-full object-cover"
@@ -124,13 +119,13 @@ export default function OurStoryPage() {
               </div>
             </section>
 
-            {/* Section 3: From Sacred Flowers */}
+            {/* Section 3: Crafted with care and inspired by tradition */}
             <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center rounded-2xl bg-white border border-[#E6DAC4] p-6 sm:p-10 shadow-xs">
               <div className="md:col-span-5 order-2 md:order-1">
                 <div className="aspect-[4/3] rounded-xl overflow-hidden border border-[#E6DAC4] bg-[#FAF6EE]">
                   <Image
                     src="/images/hero-banner-sticks.jpg"
-                    alt="Agarbathis crafted from sacred temple flowers"
+                    alt="SHRI fragrance products inspired by devotional traditions"
                     width={640}
                     height={480}
                     placeholder="blur" blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z" className="w-full h-full object-cover"
@@ -139,44 +134,40 @@ export default function OurStoryPage() {
               </div>
               <div className="md:col-span-7 space-y-4 order-1 md:order-2">
                 <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">
-                  From Sacred Flowers to Divine Fragrance
+                  Crafted with Care, Inspired by Tradition
                 </h2>
                 <div className="space-y-4 text-base text-[#2D1410]/90 leading-relaxed">
                   <p>
-                    Nature gives us some of the most beautiful fragrances. We believe these gifts
-                    deserve a meaningful second life.
+                    Our product range reflects our respect for the rituals and fragrance traditions of Indian households.
                   </p>
                   <p>
-                    Our journey also embraces the transformation of discarded temple flowers into
-                    fragrant agarbathis. Through careful collection, processing, and fragrance-making,
-                    we give these flowers a renewed purpose.
+                    From temple-flower-based agarbathis to cup sambrani and thoughtfully developed fragrance collections, every product is created with attention to quality and the devotional experience.
                   </p>
                   <p>
-                    What once adorned places of worship becomes part of a new experience of devotion,
-                    helping us celebrate sustainability while preserving tradition.
+                    Inspired by familiar floral and traditional aromas such as jasmine, rose, sandalwood and lavender, SHRI seeks to make everyday prayer and special occasions more meaningful.
+                  </p>
+                  <p>
+                    We strive to offer products that complement the sacred atmosphere of homes and places of worship, while remaining mindful of the resources that nature provides.
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* Section 4: Three Generations */}
+            {/* Section 4: Our journey and mentorship */}
             <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] p-6 sm:p-10">
               <div className="md:col-span-7 space-y-4">
                 <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">
-                  Three Generations. One Timeless Commitment.
+                  A Journey of Purpose and Mentorship
                 </h2>
                 <div className="space-y-4 text-base text-[#2D1410]/90 leading-relaxed">
                   <p>
-                    For generations, Shri Fragrance has remained committed to bringing authentic South
-                    Indian fragrance traditions into homes and places of worship.
+                    SHRI is the flagship consumer brand of Arudhra Creations Private Limited, a women-led enterprise established in 2025 by G. C. Saranya, with the support of her husband, Dr. M. E. Paramasivam.
                   </p>
                   <p>
-                    With trust built across generations and a heritage associated with more than 500
-                    South Indian temples, our commitment continues to grow.
+                    The initiative has been shaped by the encouragement and guidance of Sri C. Valliappa, Chairman of The Sona Group and Brand Ambassador of SHRI. His mentorship has been instrumental in nurturing the vision behind the venture.
                   </p>
                   <p>
-                    Every product represents our dedication to quality, tradition, and the timeless
-                    connection between fragrance and faith.
+                    The encouragement of Sona Incubation Foundation has further supported our entrepreneurial journey, helping us develop our ideas into products with a purpose.
                   </p>
                 </div>
               </div>
@@ -184,7 +175,7 @@ export default function OurStoryPage() {
                 <div className="aspect-[4/3] rounded-xl overflow-hidden border border-[#E6DAC4] bg-white">
                   <Image
                     src="/images/product6.png"
-                    alt="Three generations of South Indian incense craftsmanship"
+                    alt="SHRI devotional fragrance collection"
                     width={640}
                     height={480}
                     placeholder="blur" blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/AB//Z" className="w-full h-full object-cover"
@@ -193,28 +184,29 @@ export default function OurStoryPage() {
               </div>
             </section>
 
-            {/* Section 5 & Closing Statement */}
+            {/* Section 5: Our promise */}
             <section className="rounded-2xl bg-[#5E121B] text-[#FAF6EE] border border-[#D4A853]/40 p-8 sm:p-12 space-y-5 text-center">
               <h2 className="text-2xl sm:text-3xl font-bold text-white">
-                More Than Fragrance. A Feeling of Devotion.
+                Our Promise: Tradition with a Purpose
               </h2>
               <div className="max-w-3xl mx-auto space-y-4 text-base text-[#EFE2CE] leading-relaxed">
                 <p>
-                  Whether it is the calming aroma of agarbathis, the sacred presence of Sambrani, or
-                  the warmth of traditional fragrance blends, we aim to make every moment special.
+                  At SHRI, our vision extends beyond creating fragrances. We aspire to build a brand that celebrates India&apos;s devotional traditions while encouraging more responsible ways of using natural resources.
                 </p>
                 <p>
-                  Our mission is to preserve the fragrance of our heritage while creating meaningful
-                  experiences for generations to come.
+                  We believe that meaningful innovation can emerge from the simplest of ideas, especially when guided by a sense of purpose.
+                </p>
+                <p>
+                  As we continue to develop our products and reach more households, our commitment remains rooted in quality, devotion and sustainability.
+                </p>
+                <p>
+                  Every fragrance we create carries a thought close to our hearts: what is offered with devotion deserves respect, and even after its first purpose is fulfilled, it can have a beautiful new beginning.
                 </p>
               </div>
 
               <div className="pt-4 border-t border-[#D4A853]/30 max-w-2xl mx-auto space-y-2">
                 <p className="text-lg sm:text-xl font-bold text-[#E5C16C]">
-                  Shri Fragrance – Divine fragrance for every moment.
-                </p>
-                <p className="text-sm sm:text-base text-[#FAF6EE]/90">
-                  A tradition that continues. A fragrance that connects generations.
+                  SHRI – Divine Fragrance for Every Moment.
                 </p>
               </div>
 

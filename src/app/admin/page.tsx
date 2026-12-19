@@ -2105,21 +2105,21 @@ export default function AdminDashboard() {
       {/* Admin Profile */}
       <Card className="border-[#E6DAC4] bg-white shadow-xs">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+          <CardTitle className="text-base font-bold text-[#5E121B] flex items-center gap-2">
             <Shield className="w-4 h-4 text-[#B88A3B]" />
             <span>Admin Profile</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]">
+          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#D4A853]/50">
             <p className="text-[#7A5C38]">Name</p>
             <p className="font-semibold text-[#3D0D14] mt-0.5">{session?.name || 'Admin'}</p>
           </div>
-          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]">
+          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#D4A853]/50">
             <p className="text-[#7A5C38]">Email</p>
             <p className="font-semibold text-[#3D0D14] mt-0.5 truncate">{session?.email}</p>
           </div>
-          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4]">
+          <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#D4A853]/50">
             <p className="text-[#7A5C38]">Role</p>
             <p className="font-semibold text-[#5E121B] mt-0.5 uppercase">Administrator</p>
           </div>
@@ -2542,11 +2542,11 @@ export default function AdminDashboard() {
     <div className="flex min-h-screen bg-[#FAF6EE] text-[#2D1410]">
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-[#3A0A14] transition-all duration-200 overflow-hidden ${
+        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-0 h-screen border-r border-[#3A0A14] transition-all duration-200 overflow-hidden ${
           desktopSidebarOpen ? 'w-64' : 'w-0 border-r-0'
         }`}
       >
-        <div className="w-64 h-full sticky top-0 max-h-screen">{sidebarContent}</div>
+        <div className="w-64 h-full">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Collapsible Drawer */}
@@ -2577,7 +2577,7 @@ export default function AdminDashboard() {
               }
             }}
             aria-label="Toggle sidebar menu"
-            className="h-9 px-2.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5 shrink-0"
+            className="h-9 px-2.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5"
           >
             <Menu className="w-4 h-4" />
             <span className="hidden sm:inline text-xs font-semibold">Menu</span>
@@ -2668,7 +2668,7 @@ export default function AdminDashboard() {
                         </div>
                       </button>
                     ))
-                  )}
+                    )}
                 </div>
               </DialogContent>
             </Dialog>
@@ -3079,7 +3079,7 @@ export default function AdminDashboard() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9E6822] mb-1">
                     Customer
                   </p>
-                  <p className="text-sm font-semibold text-[#3D0D14]">{orderDetail.customer?.name || '—'}</p>
+                  <p className="text-sm font-semibold text-[#3D0D14] mt-0.5">{orderDetail.customer?.name || '—'}</p>
                   <p className="text-xs text-[#7A5C38]">{orderDetail.customer?.email || ''}</p>
                   <p className="text-xs text-[#7A5C38]">{orderDetail.customer?.phone || ''}</p>
                 </div>

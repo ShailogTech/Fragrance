@@ -232,124 +232,105 @@ export function ProductDetailsView({ productId }: { productId: number }) {
           <div className="flex flex-col gap-8 lg:grid lg:grid-cols-12 lg:gap-x-12 lg:items-start">
             {/* Left column wrapper: groups gallery + Recently Viewed on desktop; display:contents on mobile so info stays second */}
             <div className="contents lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:gap-5">
-            {/* LEFT: Large Dominant Product Image Gallery */}
-            <div className="order-1 space-y-3 lg:order-none">
-              <div className="relative w-full aspect-square rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setZoomed((value) => !value)}
-                  aria-label={zoomed ? 'Reset image zoom' : 'Zoom product image'}
-                  className="absolute inset-0 z-[1] cursor-zoom-in"
-                />
-                <div className={`absolute inset-0 z-0 transition-transform duration-300 ${zoomed ? 'scale-[1.18] cursor-zoom-out' : ''}`}>
-                  <ProductImage
-                    src={activeImage}
-                    alt={product.name}
-                    sizes="(max-width: 1024px) 100vw, 560px"
-                    priority
+              {/* LEFT: Large Dominant Product Image Gallery */}
+              <div className="order-1 space-y-3 lg:order-none lg:col-span-6 lg:col-start-1 lg:row-start-1">
+                <div className="relative w-full aspect-square rounded-2xl bg-[#F5EFE4] border border-[#E6DAC4] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setZoomed((value) => !value)}
+                    aria-label={zoomed ? 'Reset image zoom' : 'Zoom product image'}
+                    className="absolute inset-0 z-[1] cursor-zoom-in"
                   />
+                  <div className={`absolute inset-0 z-0 transition-transform duration-300 ${zoomed ? 'scale-[1.18] cursor-zoom-out' : ''}`}>
+                    <ProductImage
+                      src={activeImage}
+                      alt={product.name}
+                      sizes="(max-width: 1024px) 100vw, 560px"
+                      priority
+                    />
+                  </div>
+
+                  {images.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedImageIdx((prev) => (prev - 1 + images.length) % images.length)
+                        }
+                        title="Previous image"
+                        aria-label="Previous image"
+                        className="absolute left-3 top-1/2 z-[3] -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4 shrink-0" />
+                        <span className="hidden sm:inline">Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedImageIdx((prev) => (prev + 1) % images.length)
+                        }
+                        title="Next image"
+                        aria-label="Next image"
+                        className="absolute right-3 top-1/2 z-[3] -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
+                      >
+                        <span className="hidden sm:inline">Next</span>
+                        <ChevronRight className="w-4 h-4 shrink-0" />
+                      </button>
+                    </>
+                  )}
+
+                  {!product.inStock && (
+                    <span className="absolute top-3 left-3 px-3 py-1 rounded-md bg-[#5E121B] text-[#FAF6EE] text-xs font-semibold uppercase tracking-wider">
+                      Out of Stock
+                    </span>
+                  )}
                 </div>
 
                 {images.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedImageIdx((prev) => (prev - 1 + images.length) % images.length)
-                      }
-                      title="Previous image"
-                      aria-label="Previous image"
-                      className="absolute left-3 top-1/2 z-[3] -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4 shrink-0" />
-                      <span className="hidden sm:inline">Prev</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedImageIdx((prev) => (prev + 1) % images.length)
-                      }
-                      title="Next image"
-                      aria-label="Next image"
-                      className="absolute right-3 top-1/2 z-[3] -translate-y-1/2 h-10 px-3 rounded-full bg-white/95 border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center gap-1 text-xs font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
-                    >
-                      <span className="hidden sm:inline">Next</span>
-                      <ChevronRight className="w-4 h-4 shrink-0" />
-                    </button>
-                  </>
-                )}
-
-                {!product.inStock && (
-                  <span className="absolute top-3 left-3 px-3 py-1 rounded-md bg-[#5E121B] text-[#FAF6EE] text-xs font-semibold uppercase tracking-wider">
-                    Out of Stock
-                  </span>
+                  <div className="flex items-center gap-3 overflow-x-auto pb-1">
+                    {images.map((imgUrl, idx) => {
+                      const active = idx === safeImageIdx
+                      return (
+                        <button
+                          key={imgUrl + idx}
+                          type="button"
+                          onClick={() => setSelectedImageIdx(idx)}
+                          aria-label={`View image ${idx + 1}`}
+                          className={`relative w-20 h-20 rounded-xl bg-[#F5EFE4] border-2 flex items-center justify-center shrink-0 overflow-hidden transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#5E121B] shadow-sm'
+                              : 'border-[#E6DAC4] hover:border-[#B88A3B]'
+                          }`}
+                        >
+                          <ProductImage
+                            src={imgUrl}
+                            alt={`${product.name} thumbnail ${idx + 1}`}
+                            sizes="80px"
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
 
-              {images.length > 1 && (
-                <div className="flex items-center gap-3 overflow-x-auto pb-1">
-                  {images.map((imgUrl, idx) => {
-                    const active = idx === safeImageIdx
-                    return (
-                      <button
-                        key={imgUrl + idx}
-                        type="button"
-                        onClick={() => setSelectedImageIdx(idx)}
-                        aria-label={`View image ${idx + 1}`}
-                        className={`relative w-20 h-20 rounded-xl bg-[#F5EFE4] border-2 flex items-center justify-center shrink-0 overflow-hidden transition-colors cursor-pointer ${
-                          active
-                            ? 'border-[#5E121B] shadow-sm'
-                            : 'border-[#E6DAC4] hover:border-[#B88A3B]'
-                        }`}
-                      >
-                        <ProductImage
-                          src={imgUrl}
-                          alt={`${product.name} thumbnail ${idx + 1}`}
-                          sizes="80px"
-                        />
-                      </button>
-                    )
-                  })}
+              {/* REAL: Sacred Craftsmanship Card - Desktop Only */}
+              <div className="hidden lg:block rounded-xl bg-white border border-[#E6DAC4] p-4 sm:p-5 space-y-2.5">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#5E121B]">
+                  Trusted Quality & Assurance
+                </h2>
+                <p className="text-sm text-[#3D1D17] leading-relaxed">
+                  We stand by the quality of our products. Enjoy hassle-free returns and exchanges within 30 days.
+                </p>
+                <div className="flex flex-wrap gap-4 text-xs text-[#7A5C38] border-t border-[#E6DAC4] pt-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Truck className="w-3.5 h-3.5 text-[#B88A3B]" /> Pan-India Tracked Shipping
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#B88A3B]" /> Charcoal-Free Natural Formulation
+                  </span>
                 </div>
-              )}
-            </div>
-
-            {/* Recently Viewed: compact horizontal cards directly below the main image */}
-            {recentlyViewed.length > 0 && (
-              <section className="order-3 border-t border-[#E6DAC4] pt-5 lg:order-none">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#5E121B] sm:text-lg">Recently Viewed</h2>
-                </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {recentlyViewed.slice(0, 5).map((item) => {
-                    const details = resolveProductDetails(item, rawCatalog.indexOf(item))
-                    return (
-                      <Link
-                        key={item.id}
-                        href={`/products/${item.id}`}
-                        className="group flex min-w-0 items-center gap-3 rounded-xl border border-[#E6DAC4] bg-white p-2 transition-colors hover:border-[#B88A3B] hover:bg-[#FFFDF5]"
-                      >
-                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[#FAF6EE]">
-                          <ProductImage
-                            src={details.image}
-                            alt={details.name}
-                            sizes="64px"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-xs font-semibold leading-snug text-[#2D1410] sm:text-[13px]">
-                            {details.name}
-                          </p>
-                          <p className="mt-1 text-sm font-bold text-[#5E121B] tabular-nums">
-                            ₹{details.price}
-                          </p>
-                        </div>
-                      </Link>
-                    )
-                  })}
-                </div>
-              </section>
-            )}
+              </div>
             </div>
 
             {/* RIGHT: Product Info, Offers, Quantity, Actions & Benefits */}
@@ -589,16 +570,10 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                     </li>
                   ))}
                 </ul>
-                <div className="pt-2 flex flex-wrap gap-4 text-xs text-[#7A5C38] border-t border-[#E6DAC4]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Truck className="w-3.5 h-3.5 text-[#B88A3B]" /> Pan-India Tracked Shipping
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#B88A3B]" /> Charcoal-Free Natural Formulation
-                  </span>
-                </div>
               </div>
             </div>
+
+            {/* Desktop-only sacred-craft panel */}
           </div>
 
           {/* Related Products */}

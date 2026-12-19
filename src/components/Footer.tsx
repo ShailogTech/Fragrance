@@ -179,7 +179,7 @@ export function Footer() {
                       <span>Chat on WhatsApp</span>
                     </a>
                     <a
-                      href="tel:+919876543210"
+                      href="tel:+919080321831"
                       className="h-10 sm:h-11 flex-1 min-w-[130px] px-4 rounded-lg border border-[#C9B391] bg-white hover:border-[#5E121B] text-[#5E121B] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold transition-colors"
                     >
                       <Phone className="w-4 h-4 shrink-0" />
@@ -227,11 +227,11 @@ export function Footer() {
 
               <div className="pt-1 space-y-2 text-xs sm:text-sm text-[#FAF6EE]/90">
                 <a
-                  href="tel:+919876543210"
+                  href="tel:+919080321831"
                   className="flex items-center gap-2.5 hover:text-[#E5C16C] transition-colors w-fit"
                 >
                   <Phone className="w-4 h-4 text-[#D4A853] shrink-0" />
-                  <span>+91 98765 43210</span>
+                  <span>+91 90803 21831</span>
                 </a>
                 <a
                   href="mailto:info@shrifragrance.com"

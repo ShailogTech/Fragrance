@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 export interface PromoHeroImage {
   src: string
@@ -88,7 +88,7 @@ function SlideCopy({
       </p>
 
       {slide.highlights && slide.highlights.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-start gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#F3D58A] sm:text-xs">
+        <div className="mt-4 hidden flex-wrap items-center justify-start gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#F3D58A] sm:flex sm:text-xs">
           {slide.highlights.map((item) => (
             <span
               key={item}
@@ -326,23 +326,6 @@ export function PromoHero({
 
       {count > 1 && (
         <>
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label="Previous hero slide"
-            className="absolute left-3 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-black/65 text-white shadow-sm transition-colors hover:bg-black/85 sm:flex lg:left-5"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label="Next hero slide"
-            className="absolute right-3 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-black/65 text-white shadow-sm transition-colors hover:bg-black/85 sm:flex lg:right-5"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-
           <div
             className="absolute inset-x-0 bottom-2 z-30 flex items-center justify-center gap-0.5 sm:justify-end sm:pr-8 lg:bottom-3 lg:pr-12"
             role="group"
