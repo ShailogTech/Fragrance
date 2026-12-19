@@ -5,7 +5,7 @@
 export type WhatsAppDestinationKey = 'primary' | 'secondary'
 
 export const whatsappConfig = {
-  primary: '919092244100',
+  primary: '919080321831',
   secondary: '919751530987',
   activeDestination: 'primary' as WhatsAppDestinationKey,
 } as const
