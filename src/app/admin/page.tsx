@@ -22,7 +22,6 @@ import {
 import {
   BRAND_LOGO_URL,
   MAIN_CATEGORIES,
-  adminProductsSeed as productsList,
   resolveProductImage,
   type AdminProduct,
 } from '@/lib/catalog-data'
@@ -274,11 +273,12 @@ export default function AdminDashboard() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
 
-  // Real data states
-  const [products, setProducts] = useState<AdminProduct[]>(productsList)
+  // Real data states (start empty so hard refresh never flashes stale seed counts)
+  const [products, setProducts] = useState<AdminProduct[]>([])
   const [adminOrders, setAdminOrders] = useState<StoredOrder[]>([])
   const [customers, setCustomers] = useState<AdminCustomer[]>([])
   const [dataLoading, setDataLoading] = useState(true)
+  const [initialDataLoaded, setInitialDataLoaded] = useState(false)
   const [dataError, setDataError] = useState<string | null>(null)
 
   // Filters & interactive state
@@ -431,6 +431,7 @@ export default function AdminDashboard() {
       }
     } finally {
       setDataLoading(false)
+      setInitialDataLoaded(true)
     }
   }, [loadCustomersFromServer])
 
@@ -2893,12 +2894,42 @@ export default function AdminDashboard() {
             </Card>
           )}
 
-          {activeNav === 'dashboard' && renderDashboard()}
-          {activeNav === 'products' && renderProducts()}
-          {activeNav === 'orders' && renderOrders()}
-          {activeNav === 'customers' && renderCustomers()}
-          {activeNav === 'analytics' && renderAnalytics()}
-          {activeNav === 'settings' && renderSettings()}
+          {!initialDataLoaded ? (
+            <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard data">
+              <div className="flex items-center justify-between">
+                <div className="space-y-2">
+                  <div className="h-7 w-36 rounded-lg bg-[#E6DAC4]/60 animate-pulse" />
+                  <div className="h-4 w-56 rounded-md bg-[#E6DAC4]/40 animate-pulse" />
+                </div>
+                <div className="h-9 w-28 rounded-lg bg-[#E6DAC4]/50 animate-pulse" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-36 rounded-2xl border border-[#E6DAC4] bg-white p-4 space-y-3"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[#F4EBDC] animate-pulse" />
+                    <div className="h-7 w-16 rounded-md bg-[#E6DAC4]/60 animate-pulse" />
+                    <div className="h-3.5 w-24 rounded bg-[#E6DAC4]/40 animate-pulse" />
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="lg:col-span-2 h-64 rounded-2xl border border-[#E6DAC4] bg-white animate-pulse" />
+                <div className="h-64 rounded-2xl border border-[#E6DAC4] bg-white animate-pulse" />
+              </div>
+            </div>
+          ) : (
+            <>
+              {activeNav === 'dashboard' && renderDashboard()}
+              {activeNav === 'products' && renderProducts()}
+              {activeNav === 'orders' && renderOrders()}
+              {activeNav === 'customers' && renderCustomers()}
+              {activeNav === 'analytics' && renderAnalytics()}
+              {activeNav === 'settings' && renderSettings()}
+            </>
+          )}
         </main>
 
         <footer className="bg-[#2E0810] text-[#F3EAD8]/85 border-t border-[#D4A853]/25 px-4 sm:px-6 py-3.5">
