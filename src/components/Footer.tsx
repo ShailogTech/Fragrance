@@ -70,17 +70,17 @@ export function Footer() {
     <footer id="contact" className="border-t border-[#D9C7A8]">
       {/* Band 1: Champagne Cream Heritage & Contact Strip */}
       <div className="bg-[#F4EBDC] text-[#5E121B] border-b border-[#D9C7A8]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-7 space-y-1.5">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9E6822]">
-                <Sparkles className="w-3.5 h-3.5 text-[#B88A3B]" />
-                <span>Sacred Heritage Since 1948</span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-9">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 items-center">
+            <div className="lg:col-span-7 space-y-1 sm:space-y-1.5">
+              <p className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9E6822]">
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#B88A3B]" />
+                <span>Sacred Heritage Since 2025</span>
               </p>
-              <h2 className="text-lg sm:text-xl font-bold text-[#3D0D14]">
+              <h2 className="text-base sm:text-xl font-bold text-[#3D0D14]">
                 Divine fragrance for every moment
               </h2>
-              <p className="text-xs sm:text-sm text-[#6B4A35] max-w-2xl leading-relaxed">
+              <p className="hidden sm:block text-xs sm:text-sm text-[#6B4A35] max-w-2xl leading-relaxed">
                 Explore seasonal festival blends, newly crafted agarbathis, and curated pooja
                 offerings from Shri Fragrance.
               </p>
@@ -195,12 +195,12 @@ export function Footer() {
 
       {/* Band 2: Deep Burgundy Brand, Navigation & Customer Care */}
       <div className="bg-[#4B0F1A] text-[#FAF6EE]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-14">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10">
             {/* Brand Identity & Support Contact */}
-            <div className="sm:col-span-2 lg:col-span-3 space-y-4">
-              <Link href="/" className="inline-flex items-center gap-3.5 group">
-                <div className="w-12 h-12 rounded-xl bg-[#FAF6EE] border border-[#D4A853]/50 p-1.5 flex items-center justify-center shrink-0">
+            <div className="sm:col-span-2 lg:col-span-3 space-y-2.5 sm:space-y-4">
+              <Link href="/" className="inline-flex items-center gap-2.5 sm:gap-3.5 group">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-[#FAF6EE] border border-[#D4A853]/50 p-1 sm:p-1.5 flex items-center justify-center shrink-0">
                   <Image
                     src={BRAND_LOGO_URL}
                     alt="Shri Fragrance official logo"
@@ -210,94 +210,97 @@ export function Footer() {
                   />
                 </div>
                 <div>
-                  <p className="text-lg font-bold tracking-[0.06em] text-[#FAF6EE]">
+                  <p className="text-sm sm:text-lg font-bold tracking-[0.06em] text-[#FAF6EE]">
                     SHRI FRAGRANCE
                   </p>
-                  <p className="text-xs font-medium text-[#E5C16C]">
+                  <p className="text-[11px] sm:text-xs font-medium text-[#E5C16C]">
                     Fragrance for a Better Tomorrow
                   </p>
                 </div>
               </Link>
 
-              <p className="text-xs sm:text-sm text-[#FAF6EE]/80 leading-relaxed max-w-md">
-                Rooted in South Indian devotional traditions since 1948, Shri Fragrance crafts
+              <p className="hidden sm:block text-xs sm:text-sm text-[#FAF6EE]/80 leading-relaxed max-w-md">
+                Rooted in South Indian devotional traditions since 2025, Shri Fragrance crafts
                 authentic charcoal-free agarbathis, natural sambrani cups, and sacred floral blends
                 that fill homes and temples with peace and positivity.
               </p>
 
-              <div className="pt-1 space-y-2 text-xs sm:text-sm text-[#FAF6EE]/90">
+              <div className="pt-0.5 flex flex-wrap sm:flex-col gap-x-4 gap-y-1.5 sm:gap-y-2 text-xs sm:text-sm text-[#FAF6EE]/90">
                 <a
                   href="tel:+919080321831"
-                  className="flex items-center gap-2.5 hover:text-[#E5C16C] transition-colors w-fit"
+                  className="flex items-center gap-1.5 sm:gap-2.5 hover:text-[#E5C16C] transition-colors w-fit"
                 >
-                  <Phone className="w-4 h-4 text-[#D4A853] shrink-0" />
+                  <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D4A853] shrink-0" />
                   <span>+91 90803 21831</span>
                 </a>
                 <a
                   href="mailto:info@shrifragrance.com"
-                  className="flex items-center gap-2.5 hover:text-[#E5C16C] transition-colors w-fit"
+                  className="flex items-center gap-1.5 sm:gap-2.5 hover:text-[#E5C16C] transition-colors w-fit"
                 >
-                  <Mail className="w-4 h-4 text-[#D4A853] shrink-0" />
+                  <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D4A853] shrink-0" />
                   <span className="break-all">info@shrifragrance.com</span>
                 </a>
               </div>
             </div>
 
-            {/* Quick Links */}
-            <div className="lg:col-span-2">
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-4">
-                Quick Links
-              </h3>
-              <ul className="space-y-2.5 text-sm text-[#FAF6EE]/85">
-                {[
-                  { label: 'Home', href: '/' },
-                  { label: 'Shop', href: '/collection' },
-                  { label: 'Gift Hampers', href: '/gifts' },
-                  { label: 'Our Story', href: '/our-story' },
-                  { label: 'Contact', href: '/#contact' },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="hover:text-[#E5C16C] hover:underline underline-offset-4 decoration-[#D4A853]/60 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {/* Quick Links & Collections side-by-side on mobile */}
+            <div className="grid grid-cols-2 gap-4 sm:contents">
+              {/* Quick Links */}
+              <div className="lg:col-span-2">
+                <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-2 sm:mb-4">
+                  Quick Links
+                </h3>
+                <ul className="space-y-1.5 sm:space-y-2.5 text-xs sm:text-sm text-[#FAF6EE]/85">
+                  {[
+                    { label: 'Home', href: '/' },
+                    { label: 'Shop', href: '/collection' },
+                    { label: 'Gift Hampers', href: '/gifts' },
+                    { label: 'Our Story', href: '/our-story' },
+                    { label: 'Contact', href: '/#contact' },
+                  ].map((link) => (
+                    <li key={link.label}>
+                      <Link
+                        href={link.href}
+                        className="hover:text-[#E5C16C] hover:underline underline-offset-4 decoration-[#D4A853]/60 transition-colors"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-            {/* Collections */}
-            <div className="lg:col-span-2">
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-4">
-                Collections
-              </h3>
-              <ul className="space-y-2.5 text-sm text-[#FAF6EE]/85">
-                {[
-                  { label: 'Agarbathis', href: '/collection?category=Agarbathis' },
-                  { label: 'Sambrani Cups', href: '/collection?category=Sambrani+Cups' },
-                  { label: 'Combos', href: '/collection?category=Combos' },
-                  { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
-                ].map((cat) => (
-                  <li key={cat.label}>
-                    <Link
-                      href={cat.href}
-                      className="hover:text-[#E5C16C] hover:underline underline-offset-4 decoration-[#D4A853]/60 transition-colors"
-                    >
-                      {cat.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {/* Collections */}
+              <div className="lg:col-span-2">
+                <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-2 sm:mb-4">
+                  Collections
+                </h3>
+                <ul className="space-y-1.5 sm:space-y-2.5 text-xs sm:text-sm text-[#FAF6EE]/85">
+                  {[
+                    { label: 'Agarbathis', href: '/collection?category=Agarbathis' },
+                    { label: 'Sambrani Cups', href: '/collection?category=Sambrani+Cups' },
+                    { label: 'Combos', href: '/collection?category=Combos' },
+                    { label: 'Best Sellers', href: '/collection?category=Best+Sellers' },
+                  ].map((cat) => (
+                    <li key={cat.label}>
+                      <Link
+                        href={cat.href}
+                        className="hover:text-[#E5C16C] hover:underline underline-offset-4 decoration-[#D4A853]/60 transition-colors"
+                      >
+                        {cat.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
             {/* Customer Care (Public & Authenticated User Routes Only) */}
             <div className="lg:col-span-2">
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-4">
+              <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-2 sm:mb-4">
                 Customer Care
               </h3>
-              <ul className="grid grid-cols-2 sm:grid-cols-1 gap-2.5 text-sm text-[#FAF6EE]/85">
+              <ul className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1.5 sm:gap-2.5 text-xs sm:text-sm text-[#FAF6EE]/85">
                 {[
                   { label: 'My Account', href: '/dashboard' },
                   { label: 'Wishlist', href: '/wishlist' },
@@ -319,18 +322,18 @@ export function Footer() {
 
             {/* Corporate Office */}
             <div className="sm:col-span-2 lg:col-span-3">
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-4">
+              <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C] mb-1.5 sm:mb-4">
                 Corporate Office
               </h3>
-              <div className="flex items-start gap-2.5 text-sm text-[#FAF6EE]/85 leading-relaxed">
-                <MapPin className="w-4 h-4 text-[#D4A853] shrink-0 mt-1" />
+              <div className="flex items-start gap-2 sm:gap-2.5 text-xs sm:text-sm text-[#FAF6EE]/85 leading-relaxed">
+                <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D4A853] shrink-0 mt-0.5 sm:mt-1" />
                 <address className="not-italic">
-                  2nd Floor, Sona Incubation Foundation,
-                  <br />
-                  Valliappa University Block,
-                  <br />
-                  Sona College of Technology Campus,
-                  <br />
+                  2nd Floor, Sona Incubation Foundation,{' '}
+                  <br className="hidden sm:inline" />
+                  Valliappa University Block,{' '}
+                  <br className="hidden sm:inline" />
+                  Sona College of Technology Campus,{' '}
+                  <br className="hidden sm:inline" />
                   Salem – 636 005, Tamil Nadu, India.
                 </address>
               </div>
@@ -342,10 +345,10 @@ export function Footer() {
       {/* Band 3: Deep Plum Copyright Bar */}
       <div className="bg-[#2E0810] text-[#F3EAD8]/85 border-t border-[#D4A853]/25">
         {/* Keep the mobile copyright line clear of the fixed WhatsApp CTA. */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 min-[1440px]:pb-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-16 sm:pt-4 sm:pb-24 min-[1440px]:pb-4 flex flex-col sm:flex-row items-center justify-between gap-1 sm:gap-2 text-[11px] sm:text-xs">
           <p>© 2026 Shri Fragrance. All rights reserved.</p>
           <p className="text-[#E5C16C]/85 text-center sm:text-right">
-            Authentic South Indian Fragrances · Craftsmanship Since 1948
+            Authentic South Indian Fragrances · Craftsmanship Since 2025
           </p>
         </div>
       </div>

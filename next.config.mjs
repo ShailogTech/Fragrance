@@ -9,6 +9,9 @@ const publicAssetHeaders = isProd
   : [{ key: "Cache-Control", value: "no-store" }];
 
 const nextConfig = {
+  // Allow LAN mobile testing (e.g. http://10.1.40.80:3000) to load Next.js dev resources & HMR.
+  allowedDevOrigins: ["10.1.40.80", "localhost", "127.0.0.1"],
+
   // The deploy watcher (scripts/deploy-watch.mjs) builds into .next-new and
   // swaps it in only after a successful build, so a broken build can never
   // take down the serving .next directory.

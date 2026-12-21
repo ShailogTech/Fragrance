@@ -79,6 +79,7 @@ export function Navbar() {
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
 
   const headerRef = useRef<HTMLElement>(null)
+  const mobileStickyRef = useRef<HTMLDivElement>(null)
   const desktopSearchContainerRef = useRef<HTMLDivElement>(null)
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null)
   const desktopSearchRef = useRef<HTMLInputElement>(null)
@@ -98,16 +99,17 @@ export function Navbar() {
     (suggestionsOpen && searchQuery.trim().length > 0)
 
   useEffect(() => {
-    const header = headerRef.current
-    if (!header) return
-
     const updateNavHeight = () => {
-      document.documentElement.style.setProperty('--shri-nav-h', `${header.getBoundingClientRect().height}px`)
+      const target = window.innerWidth >= 1024 ? headerRef.current : mobileStickyRef.current
+      if (target) {
+        document.documentElement.style.setProperty('--shri-nav-h', `${target.getBoundingClientRect().height}px`)
+      }
     }
 
     updateNavHeight()
     const observer = new ResizeObserver(updateNavHeight)
-    observer.observe(header)
+    if (headerRef.current) observer.observe(headerRef.current)
+    if (mobileStickyRef.current) observer.observe(mobileStickyRef.current)
     window.addEventListener('resize', updateNavHeight)
     return () => {
       observer.disconnect()
@@ -371,7 +373,11 @@ export function Navbar() {
       const qs = params.toString()
       router.replace(qs ? `/collection?${qs}` : '/collection', { scroll: false })
     }
-    desktopSearchRef.current?.focus()
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      desktopSearchRef.current?.focus()
+    } else {
+      mobileSearchRef.current?.focus()
+    }
   }, [pathname, router, setSearchQuery])
 
   const renderSuggestionsDropdown = () => {
@@ -576,7 +582,7 @@ export function Navbar() {
 
   return (
     <>
-      <header ref={headerRef} className="sticky inset-x-0 top-0 z-40 w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 shadow-[0_1px_0_rgba(184,138,59,0.08)] backdrop-blur-md">
+      <header ref={headerRef} className="sticky inset-x-0 top-0 z-40 hidden w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 shadow-[0_1px_0_rgba(184,138,59,0.08)] backdrop-blur-md lg:block">
         {/* ================= DESKTOP HEADER (two spacious rows, Nirmalaya-inspired) ================= */}
         <div className="hidden lg:block">
           {/* Row 1: Brand, large search bar, Account menu + Cart */}
@@ -986,49 +992,47 @@ export function Navbar() {
             </div>
           </nav>
         </div>
+      </header>
 
-        {/* ================= MOBILE & TABLET HEADER ================= */}
-        <div className="lg:hidden">
-          {/* Row 1: Compact menu and brand */}
-          <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+      {/* ================= MOBILE & TABLET HEADER ================= */}
+      {/* Row 1: Top bar scrolls off naturally when scrolling down */}
+      <div className={`relative w-full bg-[#FBF7F0]/95 lg:hidden ${mobileAccountOpen ? 'z-[60]' : 'z-40'}`}>
+        <div className="mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-2 px-2.5 sm:px-4">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
                 title="Open menu"
-                className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DAC4] bg-white px-3 text-sm font-semibold text-[#5E121B] transition-colors hover:bg-[#B88A3B]/10"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#5E121B] transition-colors hover:bg-[#5E121B]/5 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs sm:font-semibold"
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-[18px] w-[18px]" />
                 <span className="hidden sm:inline">Menu</span>
               </button>
 
               <Link
                 href="/"
                 onClick={closeOverlayForNav}
-                className="flex min-w-0 shrink items-center gap-2"
+                className="flex min-w-0 shrink items-center gap-1.5"
                 aria-label="Shri Fragrance Home"
               >
                 <Image
                   src={BRAND_LOGO_URL}
                   alt="Shri Fragrance"
-                  width={44}
-                  height={36}
+                  width={36}
+                  height={30}
                   priority
-                  className="h-10 w-auto shrink-0 object-contain sm:h-11"
+                  className="h-7 w-auto shrink-0 object-contain sm:h-8"
                 />
                 <span className="flex min-w-0 flex-col leading-none">
-                  <span className="truncate text-[14px] font-semibold tracking-[0.05em] text-[#5E121B] sm:text-[16px]">
+                  <span className="truncate text-[13px] font-semibold tracking-[0.04em] text-[#5E121B] sm:text-[15px]">
                     SHRI FRAGRANCE
-                  </span>
-                  <span className="mt-1 hidden text-[8.5px] font-semibold uppercase tracking-[0.2em] text-[#9A6B2E] sm:block">
-                    Since 2025
                   </span>
                 </span>
               </Link>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-0.5">
               <div className="relative" data-account-menu>
                 <button
                   type="button"
@@ -1036,17 +1040,17 @@ export function Navbar() {
                   aria-label="Account menu"
                   aria-haspopup="menu"
                   aria-expanded={mobileAccountOpen}
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E6DAC4] bg-white text-[#5E121B]"
+                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5E121B] transition-colors hover:bg-[#5E121B]/5"
                 >
-                  <User className="h-5 w-5" />
+                  <User className="h-[18px] w-[18px]" />
                   {displayWishlistCount > 0 && (
-                    <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B88A3B] px-1 text-[9px] font-bold text-white">
+                    <span className="absolute right-0 top-0 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#B88A3B] px-1 text-[8px] font-bold text-white">
                       {displayWishlistCount}
                     </span>
                   )}
                 </button>
                 {mobileAccountOpen && (
-                  <div className="absolute right-0 top-full z-[70] mt-2 w-64 overflow-hidden rounded-xl border border-[#E6DAC4] bg-[#FBF7F0] shadow-2xl">
+                  <div className="absolute right-0 top-full z-[70] mt-1.5 w-64 overflow-hidden rounded-xl border border-[#E6DAC4] bg-[#FBF7F0] shadow-2xl">
                     <div role="menu" aria-label="Account options">{renderAccountMenuItems(true)}</div>
                   </div>
                 )}
@@ -1056,23 +1060,27 @@ export function Navbar() {
                 href="/cart"
                 onClick={closeOverlayForNav}
                 aria-label="Shopping Cart"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E6DAC4] bg-white text-[#5E121B]"
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5E121B] transition-colors hover:bg-[#5E121B]/5"
               >
-                <ShoppingBag className="h-5 w-5" />
+                <ShoppingBag className="h-[18px] w-[18px]" />
                 {displayCartCount > 0 && (
-                  <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5E121B] px-1 text-[9px] font-bold text-[#FAF6EE]">
+                  <span className="absolute right-0 top-0 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#5E121B] px-1 text-[8px] font-bold text-[#FAF6EE]">
                     {displayCartCount}
                   </span>
                 )}
               </Link>
             </div>
           </div>
+      </div>
 
-          {/* Mobile Live Search Bar */}
-          <div
-            ref={mobileSearchContainerRef}
-            className="relative z-50 border-t border-[#E6DAC4] bg-[#FBF7F0] px-3 pb-2.5 pt-2.5 sm:px-5"
-          >
+      {/* Row 2: Search bar stays sticky at top-0 when scrolling down */}
+      <div
+        ref={(node) => {
+          mobileStickyRef.current = node
+          mobileSearchContainerRef.current = node
+        }}
+        className="sticky inset-x-0 top-0 z-50 w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 px-2.5 py-1.5 backdrop-blur-md sm:px-4 lg:hidden"
+      >
             <div className="relative">
               <form
                 onSubmit={handleSearchSubmit}
@@ -1082,7 +1090,7 @@ export function Navbar() {
               >
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#8A6A45]"
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A6A45]"
                 />
                 <Input
                   ref={mobileSearchRef}
@@ -1109,7 +1117,7 @@ export function Navbar() {
                   aria-label="Search fragrances and categories"
                   aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
                   aria-autocomplete="list"
-                  className="h-12 rounded-full border-2 border-[#D4A853]/45 bg-white pl-11 pr-24 text-[15px] text-[#2D1410] shadow-[0_6px_18px_-14px_rgba(94,18,27,0.4)] transition-colors placeholder:text-[#7A5C38]/70 focus:border-[#5E121B]"
+                  className="h-9 rounded-full border border-[#E6DAC4] bg-white pl-8.5 pr-16 text-[13px] text-[#2D1410] shadow-none transition-colors placeholder:text-[#7A5C38]/65 focus:border-[#5E121B]"
                 />
                 {searchQuery && (
                   <button
@@ -1117,29 +1125,31 @@ export function Navbar() {
                     onClick={handleClearSearch}
                     aria-label="Clear search"
                     title="Clear search"
-                    className="absolute right-[50px] top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#7A5C38] transition-colors hover:bg-[#B88A3B]/10 hover:text-[#5E121B]"
+                    className="absolute right-8.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#7A5C38] transition-colors hover:bg-[#B88A3B]/10 hover:text-[#5E121B]"
                   >
-                    <X className="h-[18px] w-[18px]" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
                 <button
                   type="submit"
                   aria-label="Search"
                   title="Search products"
-                  className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#5E121B] text-[#FAF6EE] transition-colors hover:bg-[#450B12]"
+                  className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#5E121B] text-[#FAF6EE] transition-colors hover:bg-[#450B12]"
                 >
-                  <Search className="h-[17px] w-[17px]" />
+                  <Search className="h-3.5 w-3.5" />
                 </button>
               </form>
               {renderSuggestionsDropdown()}
             </div>
+      </div>
 
-            {/* Shop-by-category shortcuts directly under the search bar */}
+      {/* Row 3: Category shortcuts scroll away with content, leaving only the search bar pinned */}
+      <div className="w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 px-2.5 pb-2 pt-1.5 sm:px-4 lg:hidden">
             <nav
               aria-label="Shop by category"
-              className="-mx-3 mt-2.5 overflow-x-auto overscroll-x-contain px-3 pb-0.5 [scrollbar-width:none] sm:-mx-5 sm:px-5 [&::-webkit-scrollbar]:hidden"
+              className="-mx-2.5 overflow-x-auto overscroll-x-contain px-2.5 [scrollbar-width:none] sm:-mx-4 sm:px-4 [&::-webkit-scrollbar]:hidden"
             >
-              <div className="flex w-max items-center gap-1.5">
+              <div className="flex w-max items-center gap-1">
                 {MOBILE_SHOP_LINKS.map((link) => {
                   const isActive = link.href === '/blog'
                     ? pathname.startsWith('/blog')
@@ -1150,10 +1160,10 @@ export function Navbar() {
                       href={link.href}
                       onClick={closeOverlayForNav}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex h-[26px] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
                         isActive
                           ? 'border-[#5E121B] bg-[#5E121B] text-[#FAF6EE]'
-                          : 'border-[#E6DAC4] bg-white/85 text-[#5E121B] hover:border-[#D4A853]/70 hover:bg-white'
+                          : 'border-[#E6DAC4]/80 bg-white/80 text-[#5E121B] hover:border-[#D4A853]/70 hover:bg-white'
                       }`}
                     >
                       {link.label}
@@ -1162,9 +1172,7 @@ export function Navbar() {
                 })}
               </div>
             </nav>
-          </div>
-        </div>
-      </header>
+      </div>
 
       <MobileCategoryNav
         open={mobileMenuOpen}

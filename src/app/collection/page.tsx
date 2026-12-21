@@ -216,16 +216,18 @@ function CollectionInner({
 
   useEffect(() => {
     const onScroll = () => {
-      const currentY = window.scrollY
+      const currentY = Math.max(0, window.scrollY)
       const delta = currentY - lastScrollY.current
       if (currentY < 180) {
         setFiltersVisible(true)
+        lastScrollY.current = currentY
       } else if (delta > 12) {
         setFiltersVisible(false)
+        lastScrollY.current = currentY
       } else if (delta < -8) {
         setFiltersVisible(true)
+        lastScrollY.current = currentY
       }
-      lastScrollY.current = Math.max(0, currentY)
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -384,7 +386,7 @@ function CollectionInner({
       <PromoHero slides={heroSlides} ariaLabel="Collection hero" />
 
       {/* ===== Filter & Category Bar (Search lives only in Navbar) ===== */}
-      <section className={`sticky top-[var(--shri-nav-h)] z-30 border-b border-[#B88A3B]/20 bg-[#FAF6EE]/95 backdrop-blur-md transition-transform duration-300 ${filtersVisible ? 'translate-y-0' : '-translate-y-[calc(100%+var(--shri-nav-h))]'}`}>
+      <section className={`z-30 border-b border-[#B88A3B]/20 bg-[#FAF6EE]/95 backdrop-blur-md transition-transform duration-300 lg:sticky lg:top-[var(--shri-nav-h)] ${filtersVisible ? 'lg:translate-y-0' : 'lg:-translate-y-[calc(100%+var(--shri-nav-h))]'}`}>
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3">
           {/* Breadcrumbs + Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -423,9 +425,19 @@ function CollectionInner({
             </nav>
 
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-              <SelectTrigger className="h-9 w-[132px] shrink-0 border-[#B88A3B]/30 bg-white text-xs text-[#2D0F13] sm:w-48">
-                <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5 text-[#7A5C38]" />
-                <SelectValue placeholder="Sort" />
+              <SelectTrigger className="h-8 w-auto min-w-[125px] max-w-[180px] shrink-0 gap-1.5 border-[#B88A3B]/30 bg-white px-2.5 text-xs text-[#2D0F13] sm:h-9 sm:w-48 sm:px-3">
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#7A5C38]" />
+                <SelectValue placeholder="Sort">
+                  <span className="truncate">
+                    {sort === 'featured'
+                      ? 'Featured Order'
+                      : sort === 'price-asc'
+                        ? 'Price: Low to High'
+                        : sort === 'price-desc'
+                          ? 'Price: High to Low'
+                          : 'Top Rated'}
+                  </span>
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="featured">Featured Order</SelectItem>

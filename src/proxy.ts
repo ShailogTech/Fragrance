@@ -10,7 +10,12 @@ export function proxy(request: NextRequest) {
     const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '')
       .split(',')[0]
       .trim()
-    if (host && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)) {
+    if (
+      host &&
+      !/^(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[^:/]+\.local)(:\d+)?$/i.test(
+        host,
+      )
+    ) {
       const { pathname, search } = new URL(request.url)
       return NextResponse.redirect(`https://${host}${pathname}${search}`, 308)
     }

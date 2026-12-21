@@ -77,7 +77,7 @@ function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
 
 const HOME_HERO_SLIDES: PromoHeroSlide[] = [
   {
-    badge: 'Sacred Agarbathis · Since 1948',
+    badge: 'Sacred Agarbathis · Since 2025',
     headline: 'Divine fragrance for every moment',
     subtext: 'Handcrafted from temple-blessed flowers · Charcoal-free',
     highlights: ['CHAMPA', 'JASMINE', 'LAVENDER', 'ROSE'],
@@ -121,7 +121,7 @@ const HOME_HERO_SLIDES: PromoHeroSlide[] = [
   {
     badge: 'Temple Collection',
     headline: 'Mukthi · Bhakthi · Sakthi',
-    subtext: 'Sacred temple fragrances crafted since 1948',
+    subtext: 'Sacred temple fragrances crafted since 2025',
     highlights: ['Mukthi', 'Bhakthi', 'Sakthi'],
     ctaLabel: 'View Best Sellers',
     ctaHref: '/collection?category=Best+Sellers',
