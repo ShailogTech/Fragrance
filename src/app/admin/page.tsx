@@ -53,6 +53,7 @@ import {
   TrendingUp,
   IndianRupee,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Eye,
   ArrowLeft,
@@ -283,6 +284,7 @@ export default function AdminDashboard() {
   // Filters & interactive state
   const [productCategoryFilter, setProductCategoryFilter] = useState('All')
   const [productStatusFilter, setProductStatusFilter] = useState('All')
+  const [productPage, setProductPage] = useState(1)
   const [orderStatusFilter, setOrderStatusFilter] = useState('All')
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30d')
 
@@ -985,6 +987,18 @@ export default function AdminDashboard() {
     })
   }, [products, productCategoryFilter, productStatusFilter, searchLower])
 
+  const PRODUCTS_PER_PAGE = 15
+  const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE))
+  const safeProductPage = Math.min(productPage, totalProductPages)
+  const paginatedProducts = useMemo(() => {
+    const start = (safeProductPage - 1) * PRODUCTS_PER_PAGE
+    return filteredProducts.slice(start, start + PRODUCTS_PER_PAGE)
+  }, [filteredProducts, safeProductPage])
+
+  useEffect(() => {
+    setProductPage(1)
+  }, [productCategoryFilter, productStatusFilter, globalSearch])
+
   const filteredOrders = useMemo(() => {
     return adminOrders.filter((o) => {
       if (orderStatusFilter !== 'All' && o.status !== orderStatusFilter) return false
@@ -1605,7 +1619,7 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.map((product) => (
+                {paginatedProducts.map((product) => (
                   <tr
                     key={product.id}
                     className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors"
@@ -1699,6 +1713,68 @@ export default function AdminDashboard() {
               </tbody>
             </table>
           </div>
+          {filteredProducts.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-t border-[#E6DAC4] bg-[#FAF6EE]/60">
+              <p className="text-xs text-[#7A5C38] tabular-nums">
+                Showing{' '}
+                <span className="font-semibold text-[#5E121B]">
+                  {(safeProductPage - 1) * PRODUCTS_PER_PAGE + 1}–
+                  {Math.min(safeProductPage * PRODUCTS_PER_PAGE, filteredProducts.length)}
+                </span>{' '}
+                of <span className="font-semibold text-[#5E121B]">{filteredProducts.length}</span> products
+                {' · '}Page {safeProductPage} of {totalProductPages}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={safeProductPage <= 1}
+                  onClick={() => {
+                    setProductPage((p) => Math.max(1, p - 1))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  className="h-8 px-2.5 text-xs border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] disabled:opacity-45"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
+                  Prev
+                </Button>
+                {Array.from({ length: totalProductPages }, (_, i) => i + 1).map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => {
+                      setProductPage(pageNum)
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    aria-label={`Page ${pageNum}`}
+                    aria-current={pageNum === safeProductPage ? 'page' : undefined}
+                    className={`h-8 min-w-8 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      pageNum === safeProductPage
+                        ? 'bg-[#5E121B] text-[#FAF6EE] shadow-xs'
+                        : 'bg-white text-[#5E121B] border border-[#E6DAC4] hover:border-[#B88A3B] hover:bg-[#FAF6EE]'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={safeProductPage >= totalProductPages}
+                  onClick={() => {
+                    setProductPage((p) => Math.min(totalProductPages, p + 1))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  className="h-8 px-2.5 text-xs border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] disabled:opacity-45"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
