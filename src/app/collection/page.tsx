@@ -207,31 +207,10 @@ function CollectionInner({
   const [activeSub, setActiveSub] = useState<string>(initialSub)
   const [sort, setSort] = useState<SortKey>('featured')
   const [justAdded, setJustAdded] = useState<number | null>(null)
-  const [filtersVisible, setFiltersVisible] = useState(true)
-  const lastScrollY = useRef(0)
 
   useEffect(() => {
     setSearchQuery(initialQuery)
   }, [initialQuery, setSearchQuery])
-
-  useEffect(() => {
-    const onScroll = () => {
-      const currentY = Math.max(0, window.scrollY)
-      const delta = currentY - lastScrollY.current
-      if (currentY < 180) {
-        setFiltersVisible(true)
-        lastScrollY.current = currentY
-      } else if (delta > 12) {
-        setFiltersVisible(false)
-        lastScrollY.current = currentY
-      } else if (delta < -8) {
-        setFiltersVisible(true)
-        lastScrollY.current = currentY
-      }
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -386,7 +365,7 @@ function CollectionInner({
       <PromoHero slides={heroSlides} ariaLabel="Collection hero" />
 
       {/* ===== Filter & Category Bar (Search lives only in Navbar) ===== */}
-      <section className={`z-30 border-b border-[#B88A3B]/20 bg-[#FAF6EE]/95 backdrop-blur-md transition-transform duration-300 lg:sticky lg:top-[var(--shri-nav-h)] ${filtersVisible ? 'lg:translate-y-0' : 'lg:-translate-y-[calc(100%+var(--shri-nav-h))]'}`}>
+      <section className="relative z-20 border-b border-[#B88A3B]/20 bg-[#FAF6EE]">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3">
           {/* Breadcrumbs + Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3">

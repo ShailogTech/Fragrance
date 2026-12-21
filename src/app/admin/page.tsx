@@ -310,6 +310,7 @@ export default function AdminDashboard() {
     supportEmail: '',
   })
   const [savingStoreConfig, setSavingStoreConfig] = useState(false)
+  const [storeConfigMsg, setStoreConfigMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const [shiprocket, setShiprocket] = useState({
     email: '',
@@ -714,10 +715,12 @@ export default function AdminDashboard() {
   const saveStoreConfig = useCallback(async () => {
     const parsedMin = Number.parseInt(minOrderValue, 10)
     if (!Number.isFinite(parsedMin) || parsedMin < 0) {
+      setStoreConfigMsg({ ok: false, text: 'Enter a valid minimum order value (0 or greater).' })
       toast({ title: 'Invalid minimum order amount', variant: 'destructive' })
       return
     }
     setSavingStoreConfig(true)
+    setStoreConfigMsg(null)
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
@@ -735,8 +738,10 @@ export default function AdminDashboard() {
       } catch {
         /* ignore */
       }
+      setStoreConfigMsg({ ok: true, text: 'Store settings saved.' })
       toast({ title: 'Store settings saved', description: 'Checkout minimum order value and preferences updated.' })
     } catch (e) {
+      setStoreConfigMsg({ ok: false, text: (e as Error).message })
       toast({ title: 'Save failed', description: (e as Error).message, variant: 'destructive' })
     } finally {
       setSavingStoreConfig(false)
@@ -2180,11 +2185,17 @@ export default function AdminDashboard() {
               />
             </div>
           </div>
+          {storeConfigMsg && (
+            <p className={`text-xs ${storeConfigMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+              {storeConfigMsg.text}
+            </p>
+          )}
           <Button
+            type="button"
             size="sm"
             onClick={() => void saveStoreConfig()}
             disabled={savingStoreConfig}
-            className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9"
+            className="text-xs gap-1.5 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] h-9 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{savingStoreConfig ? 'Saving...' : 'Save Store Settings'}</span>
@@ -2565,7 +2576,7 @@ export default function AdminDashboard() {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar (Warm Champagne Header) */}
-        <header className="sticky top-0 z-30 bg-[#F4EBDC]/95 backdrop-blur-md border-b border-[#D9C7A8] px-3 sm:px-6 py-3 flex items-center gap-2.5 sm:gap-4">
+        <header className="sticky top-0 z-30 bg-[#F4EBDC] border-b border-[#D9C7A8] px-3 sm:px-6 py-3 flex items-center gap-2.5 sm:gap-4">
           <Button
             variant="outline"
             size="sm"
@@ -2700,6 +2711,7 @@ export default function AdminDashboard() {
                       onClick={() => {
                         setProfileOpen(false)
                         setActiveNav('settings')
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
                       }}
                       className="w-full text-left px-4 py-2 text-xs font-medium text-[#3D0D14] hover:bg-[#FAF6EE] flex items-center gap-2 cursor-pointer"
                     >

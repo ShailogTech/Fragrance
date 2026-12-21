@@ -51,6 +51,14 @@ export function ProductDetailsView({ productId }: { productId: number }) {
   const [justAdded, setJustAdded] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const [recentlyViewed, setRecentlyViewed] = useState<AdminProduct[]>([])
+  const [ratingSummary, setRatingSummary] = useState<{
+    rating: number
+    ratingCount: number
+    userRating: number | null
+  } | null>(null)
+  const [hoverStar, setHoverStar] = useState<number>(0)
+  const [ratingBusy, setRatingBusy] = useState(false)
+  const [ratingFeedback, setRatingFeedback] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -112,11 +120,71 @@ export function ProductDetailsView({ productId }: { productId: number }) {
     }
   }, [product, rawCatalog])
 
+  useEffect(() => {
+    let active = true
+    fetch(`/api/products/${productId}/rating`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; rating?: number; ratingCount?: number; userRating?: number | null } | null) => {
+        if (!active || !data?.ok || typeof data.rating !== 'number') return
+        setRatingSummary({
+          rating: data.rating,
+          ratingCount: data.ratingCount ?? 0,
+          userRating: data.userRating ?? null,
+        })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [productId, session?.email])
+
   const isWished = product ? wishlist.includes(product.id) : false
   const images = product?.images ?? []
   const safeImageIdx = images.length > 0 ? selectedImageIdx % images.length : 0
   const activeImage = images[safeImageIdx] || product?.image || ''
   const maxQty = product ? Math.max(1, Math.min(99, product.stock || 99)) : 1
+
+  const displayedRating = ratingSummary ? ratingSummary.rating : (product?.rating ?? 0)
+  const displayedRatingCount = ratingSummary?.ratingCount ?? 0
+  const currentUserRating = ratingSummary?.userRating ?? null
+
+  const handleRateProduct = useCallback(
+    async (star: number) => {
+      if (!product || ratingBusy) return
+      setRatingBusy(true)
+      setRatingFeedback(null)
+      try {
+        const res = await fetch(`/api/products/${product.id}/rating`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rating: star }),
+        })
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean
+          rating?: number
+          ratingCount?: number
+          userRating?: number | null
+          error?: string
+        } | null
+        if (!res.ok || !data?.ok || typeof data.rating !== 'number') {
+          setRatingFeedback(data?.error || 'Could not save rating. Please try again.')
+          return
+        }
+        setRatingSummary({
+          rating: data.rating,
+          ratingCount: data.ratingCount ?? 0,
+          userRating: data.userRating ?? star,
+        })
+        setRatingFeedback(`Rated ${star}/5 — thank you!`)
+        void fetchCatalog().then((list) => setRawCatalog(list))
+      } catch {
+        setRatingFeedback('Network error while saving your rating.')
+      } finally {
+        setRatingBusy(false)
+      }
+    },
+    [product, ratingBusy],
+  )
 
   const handleAdd = useCallback(() => {
     if (!product || !product.inStock) return
@@ -218,13 +286,17 @@ export function ProductDetailsView({ productId }: { productId: number }) {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} className={`h-4 w-4 ${i < Math.floor(product.rating) ? 'fill-[#B88A3B] text-[#B88A3B]' : 'text-[#B88A3B]/25'}`} />
+                  <Star key={i} className={`h-4 w-4 ${i < Math.round(displayedRating) ? 'fill-[#B88A3B] text-[#B88A3B]' : 'text-[#B88A3B]/25'}`} />
                 ))}
-                <span className="ml-1 text-xs font-semibold text-[#5E121B]">{product.rating.toFixed(1)}</span>
+                <span className="ml-1 text-xs font-semibold text-[#5E121B]">{displayedRating.toFixed(1)}</span>
               </div>
-              {product.reviews > 0 && (
+              {displayedRatingCount > 0 ? (
+                <span className="text-xs text-[#7A5C38]">
+                  ({displayedRatingCount} {displayedRatingCount === 1 ? 'rating' : 'ratings'})
+                </span>
+              ) : product.reviews > 0 ? (
                 <span className="text-xs text-[#7A5C38]">({product.reviews} orders)</span>
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -352,20 +424,24 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                       <Star
                         key={i}
                         className={`w-4 h-4 ${
-                          i < Math.floor(product.rating)
+                          i < Math.round(displayedRating)
                             ? 'fill-[#B88A3B] text-[#B88A3B]'
                             : 'text-[#B88A3B]/25'
                         }`}
                       />
                     ))}
                     <span className="text-xs font-semibold text-[#5E121B] ml-1.5 tabular-nums">
-                      {product.rating.toFixed(1)}
+                      {displayedRating.toFixed(1)}
                     </span>
-                    {product.reviews > 0 && (
+                    {displayedRatingCount > 0 ? (
+                      <span className="text-xs text-[#7A5C38] ml-1 tabular-nums">
+                        ({displayedRatingCount} {displayedRatingCount === 1 ? 'rating' : 'ratings'})
+                      </span>
+                    ) : product.reviews > 0 ? (
                       <span className="text-xs text-[#7A5C38] ml-1 tabular-nums">
                         ({product.reviews} orders)
                       </span>
-                    )}
+                    ) : null}
                   </div>
 
                   <span
@@ -410,6 +486,52 @@ export function ProductDetailsView({ productId }: { productId: number }) {
                 <p className="text-sm sm:text-base text-[#3D1D17] leading-relaxed">
                   {product.description}
                 </p>
+              </div>
+
+              {/* Interactive Customer Rating */}
+              <div className="rounded-xl bg-white border border-[#E6DAC4] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#5E121B]">
+                    {currentUserRating ? `Your Rating: ${currentUserRating}/5` : 'Rate This Product'}
+                  </p>
+                  <p className="text-[11px] text-[#7A5C38] mt-0.5">
+                    {ratingFeedback
+                      ? ratingFeedback
+                      : currentUserRating
+                        ? 'Tap a star to update your rating'
+                        : 'Tap a star to share your experience'}
+                  </p>
+                </div>
+                <div
+                  className="flex items-center gap-1"
+                  role="group"
+                  aria-label="Rate this product from 1 to 5 stars"
+                  onMouseLeave={() => setHoverStar(0)}
+                >
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const activeStar = hoverStar > 0 ? star <= hoverStar : star <= (currentUserRating ?? 0)
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        disabled={ratingBusy}
+                        onMouseEnter={() => setHoverStar(star)}
+                        onClick={() => void handleRateProduct(star)}
+                        aria-label={`Rate ${star} out of 5 stars`}
+                        aria-pressed={currentUserRating === star}
+                        className="p-1 rounded-md transition-transform hover:scale-110 active:scale-95 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Star
+                          className={`w-6 h-6 transition-colors ${
+                            activeStar
+                              ? 'fill-[#B88A3B] text-[#B88A3B]'
+                              : 'text-[#B88A3B]/35 hover:text-[#B88A3B]'
+                          }`}
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
               {/* Available Offers */}
