@@ -304,7 +304,7 @@ export default function AdminDashboard() {
     numberOfSticks: '',
     status: 'Auto',
     description: '',
-    image: '',
+    images: [] as string[],
   })
 
   // Order & Customer detail modals
@@ -530,13 +530,19 @@ export default function AdminDashboard() {
       description: '',
       // No product photo is pre-selected: defaulting to another product's
       // image would immediately create an image/name mismatch.
-      image: '',
+      images: [],
     })
     setProductDialogOpen(true)
   }, [])
 
   const openEditProduct = useCallback((p: AdminProduct) => {
     setEditingProduct(p)
+    const initialImages =
+      Array.isArray(p.images) && p.images.length > 0
+        ? p.images.filter(Boolean).slice(0, 4)
+        : p.image
+          ? [p.image]
+          : []
     setProductDraft({
       name: p.name,
       category: p.category || 'Agarbathis',
@@ -547,37 +553,45 @@ export default function AdminDashboard() {
       numberOfSticks: p.numberOfSticks ? String(p.numberOfSticks) : '',
       status: p.status || 'Auto',
       description: p.description || '',
-      image: p.image || '',
+      images: initialImages,
     })
     setProductDialogOpen(true)
   }, [])
 
   const handleImageUpload = useCallback(
-    (file: File | undefined) => {
-      if (!file) return
-      if (!file.type.startsWith('image/')) {
-        toast({ title: 'Invalid file', description: 'Please select an image file.', variant: 'destructive' })
+    (files: FileList | null) => {
+      if (!files || files.length === 0) return
+      const list = Array.from(files)
+      const invalid = list.find((f) => !f.type.startsWith('image/'))
+      if (invalid) {
+        toast({ title: 'Invalid file', description: 'Please select image files only.', variant: 'destructive' })
         return
       }
-      const reader = new FileReader()
-      reader.onload = () => {
-        const img = new window.Image()
-        img.onload = () => {
-          const max = 480
-          const scale = Math.min(1, max / Math.max(img.width, img.height))
-          const w = Math.max(1, Math.round(img.width * scale))
-          const h = Math.max(1, Math.round(img.height * scale))
-          const canvas = document.createElement('canvas')
-          canvas.width = w
-          canvas.height = h
-          const ctx = canvas.getContext('2d')
-          if (!ctx) return
-          ctx.drawImage(img, 0, 0, w, h)
-          setProductDraft((d) => ({ ...d, image: canvas.toDataURL('image/jpeg', 0.85) }))
+      for (const file of list) {
+        const reader = new FileReader()
+        reader.onload = () => {
+          const img = new window.Image()
+          img.onload = () => {
+            const max = 480
+            const scale = Math.min(1, max / Math.max(img.width, img.height))
+            const w = Math.max(1, Math.round(img.width * scale))
+            const h = Math.max(1, Math.round(img.height * scale))
+            const canvas = document.createElement('canvas')
+            canvas.width = w
+            canvas.height = h
+            const ctx = canvas.getContext('2d')
+            if (!ctx) return
+            ctx.drawImage(img, 0, 0, w, h)
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+            setProductDraft((d) => {
+              if (d.images.length >= 4) return d
+              return { ...d, images: [...d.images, dataUrl].slice(0, 4) }
+            })
+          }
+          img.src = String(reader.result || '')
         }
-        img.src = String(reader.result || '')
+        reader.readAsDataURL(file)
       }
-      reader.readAsDataURL(file)
     },
     [toast],
   )
@@ -618,11 +632,13 @@ export default function AdminDashboard() {
             ? 'Low Stock'
             : 'Active'
 
+    const cleanedImages = productDraft.images.filter(Boolean).slice(0, 4)
+
     let nextCatalog: AdminProduct[]
     if (editingProduct) {
       nextCatalog = products.map((p) => {
         if (p.id !== editingProduct.id) return p
-        const nextImage = productDraft.image || p.image
+        const nextImage = cleanedImages[0] ?? ''
         const nextProduct: AdminProduct = {
           ...p,
           name,
@@ -635,9 +651,7 @@ export default function AdminDashboard() {
           status: computedStatus,
           description: productDraft.description.trim() || p.description,
           image: nextImage,
-          // Keep the gallery tied to this product only. The admin editor
-          // manages a single image, so stale secondary slides are removed.
-          images: nextImage ? [nextImage] : [],
+          images: cleanedImages,
         }
         if (!formattedMrp) delete nextProduct.mrp
         return nextProduct
@@ -657,8 +671,8 @@ export default function AdminDashboard() {
         sales: 0,
         rating: 4.8,
         description: productDraft.description.trim() || undefined,
-        ...(productDraft.image
-          ? { image: productDraft.image, images: [productDraft.image] }
+        ...(cleanedImages.length > 0
+          ? { image: cleanedImages[0], images: cleanedImages }
           : {}),
         visible: true,
       }
@@ -3018,50 +3032,91 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Product Image</label>
-              <div className="flex items-center gap-3">
-                {productDraft.image ? (
-                  <div className="relative w-16 h-16 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
-                    <ProductImage src={productDraft.image} alt="Preview" sizes="64px" />
-                  </div>
-                ) : (
-                  <div className="w-16 h-16 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] flex items-center justify-center">
-                    <Package className="w-6 h-6 text-[#B88A3B]" />
-                  </div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-[#7A5C38]">
+                  Product Images ({productDraft.images.length}/4)
+                </label>
+                {productDraft.images.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setProductDraft((d) => ({ ...d, images: [] }))}
+                    className="text-[11px] font-medium text-red-600 hover:underline cursor-pointer"
+                  >
+                    Clear all
+                  </button>
                 )}
-                <div className="space-y-1.5">
-                  <input
-                    id="admin-product-upload"
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => handleImageUpload(e.target.files?.[0])}
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => document.getElementById('admin-product-upload')?.click()}
-                      className="text-xs gap-1 border-[#E6DAC4] text-[#5E121B] h-8"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Upload Image</span>
-                    </Button>
-                    {productDraft.image && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setProductDraft((d) => ({ ...d, image: '' }))}
-                        className="text-xs text-red-600 hover:bg-red-50 h-8"
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </div>
-                </div>
               </div>
+
+              <div className="grid grid-cols-4 gap-2.5">
+                {productDraft.images.map((imgSrc, idx) => (
+                  <div
+                    key={`${idx}-${imgSrc.slice(0, 24)}`}
+                    className="group relative aspect-square rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden"
+                  >
+                    <ProductImage src={imgSrc} alt={`Preview ${idx + 1}`} sizes="80px" />
+                    {idx === 0 ? (
+                      <span className="absolute bottom-1 left-1 z-10 px-1.5 py-0.5 rounded bg-[#5E121B]/90 text-[#FAF6EE] text-[9px] font-semibold">
+                        Main
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductDraft((d) => {
+                            const next = [...d.images]
+                            const [picked] = next.splice(idx, 1)
+                            return { ...d, images: [picked, ...next] }
+                          })
+                        }
+                        title="Set as main image"
+                        className="absolute bottom-1 left-1 z-10 px-1.5 py-0.5 rounded bg-white/95 text-[#5E121B] border border-[#E6DAC4] text-[9px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        Set Main
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProductDraft((d) => ({
+                          ...d,
+                          images: d.images.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      aria-label={`Remove image ${idx + 1}`}
+                      title="Remove image"
+                      className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-white/95 text-red-600 border border-[#E6DAC4] flex items-center justify-center shadow-xs hover:bg-red-50 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+
+                {productDraft.images.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('admin-product-upload')?.click()}
+                    className="aspect-square rounded-lg bg-[#FAF6EE] border border-dashed border-[#B88A3B]/60 hover:border-[#5E121B] hover:bg-[#F4EBDC]/60 flex flex-col items-center justify-center gap-1 text-[#5E121B] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4 text-[#9E6822]" />
+                    <span className="text-[10px] font-semibold">Add Photo</span>
+                  </button>
+                )}
+              </div>
+
+              <input
+                id="admin-product-upload"
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  handleImageUpload(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+              <p className="text-[10px] text-[#7A5C38] mt-1.5">
+                Upload up to 4 images. The first image is used as the main product photo.
+              </p>
             </div>
           </div>
 
