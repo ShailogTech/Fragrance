@@ -1011,7 +1011,7 @@ export default function AdminDashboard() {
   }, [filteredProducts, safeProductPage])
 
   useEffect(() => {
-    setProductPage(1)
+    queueMicrotask(() => setProductPage(1))
   }, [productCategoryFilter, productStatusFilter, globalSearch])
 
   const filteredOrders = useMemo(() => {

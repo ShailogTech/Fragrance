@@ -22,7 +22,12 @@ export function proxy(request: NextRequest) {
   }
 
   const { pathname, search } = request.nextUrl
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+  if (
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
+    pathname === '/analytics' ||
+    pathname.startsWith('/analytics/')
+  ) {
     const token = request.cookies.get(SESSION_COOKIE)?.value
     const claims = token ? verifyToken(token) : null
     const isAdmin =

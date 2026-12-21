@@ -26,6 +26,7 @@ import { Separator } from '@/components/ui/separator'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
 import { useClientState } from '@/lib/client-state'
+import { trackAnalyticsEvent } from '@/lib/analytics-client'
 import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
 import {
   adminProductsSeed,
@@ -118,6 +119,12 @@ export function ProductDetailsView({ productId }: { productId: number }) {
     } catch {
       queueMicrotask(() => setRecentlyViewed([]))
     }
+    trackAnalyticsEvent({
+      type: 'product_view',
+      productId: product.id,
+      productName: product.name,
+      value: product.price,
+    })
   }, [product, rawCatalog])
 
   useEffect(() => {

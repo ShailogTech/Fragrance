@@ -31,7 +31,7 @@ export function ProductImage({
       fill
       sizes={sizes}
       priority={priority}
-      loading={priority ? undefined : 'eager'}
+      loading={priority ? undefined : 'lazy'}
       unoptimized={src.startsWith('data:')}
       placeholder="blur"
       blurDataURL={BLUR_DATA_URL}

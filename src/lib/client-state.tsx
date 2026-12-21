@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
+import { trackAnalyticsEvent } from '@/lib/analytics-client'
 import { loadCart, saveCart, fetchCart, normalizeCart, addLine, type CartLine } from '@/lib/cart'
 import {
   fetchWishlist,
@@ -309,6 +310,13 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
           quantity: addQty,
         }),
       )
+      trackAnalyticsEvent({
+        type: 'add_to_cart',
+        productId: product.id,
+        productName: product.name,
+        quantity: addQty,
+        value: product.price * addQty,
+      })
       if (!silent) {
         toast({
           title: 'Added to Bag',

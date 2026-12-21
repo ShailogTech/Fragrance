@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 
@@ -137,6 +138,7 @@ export function PromoHero({
   const transitionRef = useRef(0)
   const suppressClickUntilRef = useRef(0)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const [videoReady, setVideoReady] = useState(false)
 
   const safeIndex = count > 0 ? ((activeIndex % count) + count) % count : 0
   const current = slides[safeIndex] ?? slides[0]
@@ -198,19 +200,32 @@ export function PromoHero({
     }
   }, [])
 
+  // Defer heavy hero video download until after initial paint/LCP so the
+  // lightweight poster image renders immediately.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setVideoReady(true), { timeout: 1200 })
+      return () => win.cancelIdleCallback?.(id)
+    }
+    const id = window.setTimeout(() => setVideoReady(true), 600)
+    return () => window.clearTimeout(id)
+  }, [])
+
   // The film has no audio track; keep it muted and start playback reliably on
   // every browser, while respecting reduced-motion preferences.
   useEffect(() => {
+    if (!videoReady) return
     const video = videoRef.current
     if (!video) return
     video.muted = true
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      video.pause()
-      return
-    }
     const playPromise = video.play()
     if (playPromise) playPromise.catch(() => {})
-  }, [])
+  }, [videoReady])
 
   if (!current) return null
 
@@ -266,19 +281,29 @@ export function PromoHero({
     >
       {/* Full-bleed, silent product film shared across every hero */}
       <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden bg-[#24110E]">
-        <video
-          ref={videoRef}
-          className="h-full w-full object-cover object-center"
-          src={HERO_VIDEO_SRC}
-          poster={HERO_VIDEO_POSTER}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          disablePictureInPicture
-          tabIndex={-1}
+        <Image
+          src={HERO_VIDEO_POSTER}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center"
         />
+        {videoReady && (
+          <video
+            ref={videoRef}
+            className="absolute inset-0 h-full w-full object-cover object-center"
+            src={HERO_VIDEO_SRC}
+            poster={HERO_VIDEO_POSTER}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="none"
+            disablePictureInPicture
+            tabIndex={-1}
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-r from-[#1C0908]/90 via-[#1C0908]/55 to-[#1C0908]/25" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_50%,transparent_25%,rgba(0,0,0,0.16)_100%)]" />

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/hooks/use-toast'
 import { type CartLine } from '@/lib/cart'
 import { submitOrder } from '@/lib/orders'
+import { trackAnalyticsEvent } from '@/lib/analytics-client'
 import { MIN_ORDER_VALUE, SHIPPING_EXPRESS, SHIPPING_STANDARD } from '@/lib/constants'
 import { ensureAdminSeed, getSession, logout, subscribeAuth, type Session } from '@/lib/auth'
 import { authHeaders } from '@/lib/client-auth'
@@ -93,6 +94,16 @@ function CheckoutContent() {
   }, [router, toast])
 
   const items = cart
+  const checkoutTrackedRef = useRef(false)
+  useEffect(() => {
+    if (!hydrated || !session || items.length === 0 || checkoutTrackedRef.current) return
+    checkoutTrackedRef.current = true
+    trackAnalyticsEvent({
+      type: 'checkout_start',
+      quantity: items.reduce((s, i) => s + i.quantity, 0),
+      value: items.reduce((s, i) => s + i.price * i.quantity, 0),
+    })
+  }, [hydrated, session, items])
 
   const [form, setForm] = useState({
     name: '', email: '', phone: '',
@@ -230,6 +241,13 @@ function CheckoutContent() {
       return
     }
 
+    trackAnalyticsEvent({
+      type: 'purchase',
+      orderId: result.order.id,
+      value: total,
+      quantity: items.reduce((s, i) => s + i.quantity, 0),
+      dedupeKey: `purchase:${result.order.id}`,
+    })
     setOrderId(result.order.id)
     setStep('confirmation')
     clearCart()

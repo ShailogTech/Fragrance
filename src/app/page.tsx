@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {
   ShoppingBag,
@@ -10,10 +11,8 @@ import {
   Package,
   Leaf,
 } from 'lucide-react'
-import { loadAdminCatalog, fetchCatalog } from '@/lib/catalog'
 import {
   BRAND_LOGO_URL,
-  adminProductsSeed,
   isProductBestSeller,
   isProductOnHomepage,
   isProductVisible,
@@ -27,12 +26,15 @@ import {
   type AdminProduct,
 } from '@/lib/catalog-data'
 import Image from 'next/image'
-import { BestsellerCarousel3D } from '@/components/BestsellerCarousel3D'
 import { ProductImage } from '@/components/ProductImage'
 import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
+
+const BestsellerCarousel3D = dynamic(
+  () => import('@/components/BestsellerCarousel3D').then((m) => m.BestsellerCarousel3D),
+)
 
 interface StoreProduct {
   id: number
@@ -244,37 +246,17 @@ function HomeContent() {
     wishlist,
     addToCart,
     handleToggleWishlist,
+    catalogProducts: rawCatalog,
     searchQuery,
     setSearchQuery,
   } = useClientState()
 
-  const [rawCatalog, setRawCatalog] = useState<AdminProduct[]>(adminProductsSeed)
   const [justAdded, setJustAdded] = useState<number | null>(null)
-
-  useEffect(() => {
-    let active = true
-    const refresh = () => {
-      if (!active) return
-      setRawCatalog(loadAdminCatalog())
-    }
-    queueMicrotask(refresh)
-    void fetchCatalog().then((list) => {
-      if (!active) return
-      setRawCatalog(list)
-    })
-    window.addEventListener('storage', refresh)
-    window.addEventListener('shri:catalog-change', refresh)
-    return () => {
-      active = false
-      window.removeEventListener('storage', refresh)
-      window.removeEventListener('shri:catalog-change', refresh)
-    }
-  }, [])
 
   const allVisibleProducts = useMemo(() => mapCatalogProducts(rawCatalog), [rawCatalog])
 
   const handleAddProduct = useCallback(
-    (product: StoreProduct) => {
+    (product: Pick<StoreProduct, 'id' | 'name' | 'price' | 'image'>) => {
       const ok = addToCart(product)
       if (ok) {
         setJustAdded(product.id)
@@ -421,7 +403,6 @@ function HomeContent() {
                   <ProductShowcaseCard
                     key={product.id}
                     product={product}
-                    eager
                     isWished={wishlist.includes(product.id)}
                     justAdded={justAdded === product.id}
                     onToggleWishlist={(p) =>

@@ -3,6 +3,7 @@ import { Inter, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { WhatsAppEngagement } from "@/components/WhatsAppEngagement";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -14,6 +15,7 @@ const inter = Inter({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const playfairDisplay = Playfair_Display({
@@ -83,6 +85,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${geistMono.variable} ${playfairDisplay.variable} antialiased bg-background text-foreground`}
       >
+        <AnalyticsTracker />
         {children}
         <WhatsAppEngagement />
         <Toaster />
