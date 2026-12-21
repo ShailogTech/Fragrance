@@ -116,7 +116,7 @@ export async function GET(req: Request) {
     const ordersCol = db.collection<OrderRecord>('orders')
 
     // Fetch current + previous window events & orders in parallel
-    const [currEvents, prevEvents, currOrders, prevOrders, priorVisitorIds] = await Promise.all([
+    const [currEvents, prevEvents, currOrders, prevOrders, priorVisitorIds, earliestOrder, earliestEvent] = await Promise.all([
       eventsCol
         .find({ createdAt: { $gte: startMs, $lte: endMs } })
         .project<AnalyticsEventDoc>({
@@ -151,6 +151,8 @@ export async function GET(req: Request) {
         .project<Pick<OrderRecord, 'total' | 'status'>>({ total: 1, status: 1 })
         .toArray(),
       eventsCol.distinct('visitorId', { createdAt: { $lt: startMs } }),
+      ordersCol.find({}).sort({ createdAt: 1 }).limit(1).project<Pick<OrderRecord, 'createdAt'>>({ createdAt: 1 }).toArray(),
+      eventsCol.find({}).sort({ createdAt: 1 }).limit(1).project<Pick<AnalyticsEventDoc, 'createdAt'>>({ createdAt: 1 }).toArray(),
     ])
 
     // Authoritative paid/active orders (exclude Cancelled, Failed, Refunded)
@@ -427,6 +429,20 @@ export async function GET(req: Request) {
       }
     })
 
+    // Order Status Breakdown (all orders in range, including Cancelled/Refunded for visibility)
+    const statusOrder = ['Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
+    const statusMap = new Map<string, { status: string; count: number; revenue: number }>(
+      statusOrder.map((s) => [s, { status: s, count: 0, revenue: 0 }]),
+    )
+    for (const o of currOrders) {
+      const st = String(o.status || 'Processing')
+      const cur = statusMap.get(st) ?? { status: st, count: 0, revenue: 0 }
+      cur.count += 1
+      cur.revenue += Math.round(Number(o.total) || 0)
+      statusMap.set(st, cur)
+    }
+    const orderStatusBreakdown = Array.from(statusMap.values())
+
     return NextResponse.json({
       ok: true,
       meta: {
@@ -437,6 +453,8 @@ export async function GET(req: Request) {
         toIst: formatIstYmd(endMs),
         timezone: 'IST (Asia/Kolkata)',
         currency: 'INR',
+        earliestOrderIst: earliestOrder[0]?.createdAt ? formatIstYmd(Number(earliestOrder[0].createdAt)) : null,
+        earliestTrafficIst: earliestEvent[0]?.createdAt ? formatIstYmd(Number(earliestEvent[0].createdAt)) : null,
       },
       kpis: {
         revenue: { value: Math.round(currRevenue), prev: Math.round(prevRevenue), changePct: pctChange(currRevenue, prevRevenue) },
@@ -468,6 +486,7 @@ export async function GET(req: Request) {
         productConversionRate,
         bestSellingProducts,
       },
+      orderStatusBreakdown,
       recentActivity: {
         items: recentActivity,
         page: safePage,
