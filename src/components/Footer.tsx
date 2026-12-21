@@ -344,10 +344,10 @@ export function Footer() {
 
       {/* Band 3: Deep Plum Copyright Bar */}
       <div className="bg-[#2E0810] text-[#F3EAD8]/85 border-t border-[#D4A853]/25">
-        {/* Keep the mobile copyright line clear of the fixed WhatsApp CTA. */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-16 sm:pt-4 sm:pb-24 min-[1440px]:pb-4 flex flex-col sm:flex-row items-center justify-between gap-1 sm:gap-2 text-[11px] sm:text-xs">
+        {/* Reserve a right gutter for the fixed WhatsApp CTA instead of tall bottom padding. */}
+        <div className="footer-copyright max-w-7xl mx-auto py-2.5 sm:py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-0.5 sm:gap-2 text-[10px] sm:text-[11px] lg:text-xs leading-snug">
           <p>© 2026 Shri Fragrance. All rights reserved.</p>
-          <p className="text-[#E5C16C]/85 text-center sm:text-right">
+          <p className="text-[#E5C16C]/85 sm:text-right">
             Authentic South Indian Fragrances · Craftsmanship Since 2025
           </p>
         </div>
