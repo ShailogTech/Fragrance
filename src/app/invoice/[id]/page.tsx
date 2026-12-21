@@ -5,10 +5,12 @@
 // or an admin. Print / save-as-PDF via the browser dialog.
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { Flame, Printer, ArrowLeft, Loader2 } from 'lucide-react'
+import { Printer, ArrowLeft, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BRAND_LOGO_URL } from '@/lib/catalog-data'
 
 interface InvoiceOrder {
   id: string
@@ -102,8 +104,15 @@ export default function InvoicePage() {
             {/* Header */}
             <div className="flex items-start justify-between border-b border-temple-gold/20 pb-6">
               <div className="flex items-center gap-3">
-                <span className="w-12 h-12 rounded-full saffron-gradient flex items-center justify-center shadow-md">
-                  <Flame className="w-6 h-6 text-white" />
+                <span className="w-12 h-12 shrink-0 rounded-full border border-temple-gold/25 bg-white p-0.5 flex items-center justify-center shadow-md print:shadow-none">
+                  <Image
+                    src={BRAND_LOGO_URL}
+                    alt="Shri Fragrance official logo"
+                    width={48}
+                    height={48}
+                    priority
+                    className="w-full h-full object-contain"
+                  />
                 </span>
                 <div>
                   <h1 className="text-xl font-bold text-temple-deep tracking-wide">{STORE.name}</h1>
