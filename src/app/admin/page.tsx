@@ -23,6 +23,7 @@ import {
   BRAND_LOGO_URL,
   MAIN_CATEGORIES,
   adminProductsSeed as productsList,
+  resolveProductImage,
   type AdminProduct,
 } from '@/lib/catalog-data'
 import { fetchCatalog, saveCatalogToServer } from '@/lib/catalog'
@@ -155,6 +156,13 @@ function OrderStatusBadge({ status }: { status: string }) {
         <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs">
           <Clock className="w-3 h-3 mr-1" />
           Processing
+        </Badge>
+      )
+    case 'Confirmed':
+      return (
+        <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 text-xs">
+          <CheckCircle2 className="w-3 h-3 mr-1" />
+          Confirmed
         </Badge>
       )
     case 'Cancelled':
@@ -392,7 +400,10 @@ export default function AdminDashboard() {
 
   // ====== DATA LOADERS ======
   const loadCustomersFromServer = useCallback(async (): Promise<AdminCustomer[]> => {
-    const res = await fetch('/api/admin/customers', { headers: await authHeaders() })
+    const res = await fetch('/api/admin/customers', {
+      headers: await authHeaders(),
+      cache: 'no-store',
+    })
     const data = (await res.json()) as { ok?: boolean; error?: string; customers?: AdminCustomer[] }
     if (!res.ok || !data.ok) {
       throw new Error(data.error || 'Could not load registered customers.')
@@ -1011,13 +1022,16 @@ export default function AdminDashboard() {
   }, [customers, searchLower])
 
   const overviewMetrics = useMemo(() => {
-    const activeProducts = products.filter((p) => p.status === 'Active').length
+    const activeProducts = products.filter(
+      (p) => p.status !== 'Out of Stock' && p.stock > 0,
+    ).length
     const lowStockProducts = products.filter(
       (p) => p.status === 'Low Stock' || p.status === 'Out of Stock' || p.stock < lowStockThreshold,
     ).length
     const nonCancelledOrders = adminOrders.filter((o) => o.status !== 'Cancelled')
     const totalRevenue = nonCancelledOrders.reduce((s, o) => s + (Number(o.total) || 0), 0)
     const processingCount = adminOrders.filter((o) => o.status === 'Processing').length
+    const confirmedCount = adminOrders.filter((o) => o.status === 'Confirmed').length
     const shippedCount = adminOrders.filter((o) => o.status === 'Shipped').length
     const deliveredCount = adminOrders.filter((o) => o.status === 'Delivered').length
 
@@ -1029,6 +1043,7 @@ export default function AdminDashboard() {
       totalCustomers: customers.length,
       totalRevenue,
       processingCount,
+      confirmedCount,
       shippedCount,
       deliveredCount,
     }
@@ -1148,6 +1163,8 @@ export default function AdminDashboard() {
         value: String(overviewMetrics.totalProducts),
         hint: 'Items in catalog',
         icon: Boxes,
+        accent: 'bg-[#5E121B]',
+        iconBg: 'bg-[#5E121B]/10 text-[#5E121B] border-[#5E121B]/20',
         target: 'products' as AdminSection,
       },
       {
@@ -1155,13 +1172,17 @@ export default function AdminDashboard() {
         value: String(overviewMetrics.activeProducts),
         hint: 'Available for purchase',
         icon: CheckCircle2,
+        accent: 'bg-emerald-600',
+        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
         target: 'products' as AdminSection,
       },
       {
         label: 'Total Orders',
         value: String(overviewMetrics.totalOrders),
-        hint: `${overviewMetrics.processingCount} processing`,
+        hint: `${overviewMetrics.processingCount} processing · ${overviewMetrics.confirmedCount} confirmed`,
         icon: ShoppingCart,
+        accent: 'bg-sky-600',
+        iconBg: 'bg-sky-50 text-sky-700 border-sky-200',
         target: 'orders' as AdminSection,
       },
       {
@@ -1169,6 +1190,8 @@ export default function AdminDashboard() {
         value: String(overviewMetrics.totalCustomers),
         hint: 'Registered accounts',
         icon: Users,
+        accent: 'bg-[#B88A3B]',
+        iconBg: 'bg-[#B88A3B]/15 text-[#8A5A19] border-[#B88A3B]/30',
         target: 'customers' as AdminSection,
       },
       {
@@ -1176,6 +1199,8 @@ export default function AdminDashboard() {
         value: formatCurrency(overviewMetrics.totalRevenue),
         hint: 'Completed & active orders',
         icon: IndianRupee,
+        accent: 'bg-emerald-700',
+        iconBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
         target: 'analytics' as AdminSection,
       },
       {
@@ -1183,6 +1208,11 @@ export default function AdminDashboard() {
         value: String(overviewMetrics.lowStockProducts),
         hint: `Below ${lowStockThreshold} units`,
         icon: AlertCircle,
+        accent: overviewMetrics.lowStockProducts > 0 ? 'bg-amber-600' : 'bg-[#7A5C38]',
+        iconBg:
+          overviewMetrics.lowStockProducts > 0
+            ? 'bg-amber-50 text-amber-700 border-amber-200'
+            : 'bg-[#F4EBDC] text-[#7A5C38] border-[#E6DAC4]',
         target: 'products' as AdminSection,
       },
     ]
@@ -1215,32 +1245,29 @@ export default function AdminDashboard() {
           </Button>
         </div>
 
-        {/* 6 Real Database KPI Cards on Contrasting Champagne Panel */}
-        <div className="rounded-2xl bg-[#EFE4D2]/60 border border-[#E6DAC4] p-3.5 sm:p-4">
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-            {kpiCards.map((card, idx) => (
-              <button
-                key={card.label}
-                type="button"
-                onClick={() => setActiveNav(card.target)}
-                className={`text-left rounded-2xl border border-[#E6DAC4] hover:border-[#B88A3B] p-4 shadow-xs hover:shadow-md transition-all cursor-pointer ${
-                  idx % 2 === 0 ? 'bg-white' : 'bg-[#FBF7F0]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="w-9 h-9 rounded-xl bg-[#F4EBDC] border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
-                    <card.icon className="w-4 h-4" />
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
-                </div>
-                <p className="mt-3 text-xl font-bold text-[#3D0D14] tabular-nums truncate">
-                  {card.value}
-                </p>
-                <p className="text-xs font-semibold text-[#5E121B] mt-0.5">{card.label}</p>
-                <p className="text-[11px] text-[#7A5C38] mt-0.5 truncate">{card.hint}</p>
-              </button>
-            ))}
-          </div>
+        {/* 6 Real Database KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          {kpiCards.map((card) => (
+            <button
+              key={card.label}
+              type="button"
+              onClick={() => setActiveNav(card.target)}
+              className="group relative overflow-hidden text-left rounded-2xl border border-[#E6DAC4] bg-white hover:border-[#B88A3B] p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
+            >
+              <span className={`absolute inset-x-0 top-0 h-1 ${card.accent}`} aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                  <card.icon className="w-4.5 h-4.5" />
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#B88A3B] transition-transform group-hover:translate-x-0.5" />
+              </div>
+              <p className="mt-3.5 text-2xl font-bold text-[#3D0D14] tabular-nums tracking-tight truncate">
+                {card.value}
+              </p>
+              <p className="text-xs font-semibold text-[#5E121B] mt-1">{card.label}</p>
+              <p className="text-[11px] text-[#7A5C38] mt-0.5 truncate">{card.hint}</p>
+            </button>
+          ))}
         </div>
 
         {/* Sales Overview + Inventory Summary */}
@@ -1585,15 +1612,9 @@ export default function AdminDashboard() {
                   >
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3 min-w-[200px]">
-                        {product.image ? (
-                          <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
-                            <ProductImage src={product.image} alt={product.name} sizes="40px" />
-                          </div>
-                        ) : (
-                          <span className="w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] flex items-center justify-center shrink-0">
-                            <Package className="w-4 h-4 text-[#B88A3B]" />
-                          </span>
-                        )}
+                        <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
+                          <ProductImage src={resolveProductImage(product)} alt={product.name} sizes="40px" />
+                        </div>
                         <div className="min-w-0">
                           <p className="font-semibold text-[#3D0D14] truncate max-w-[240px]">
                             {product.name}
@@ -1732,7 +1753,7 @@ export default function AdminDashboard() {
 
       {/* Status Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {['All', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((status) => (
+        {['All', 'Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((status) => (
           <button
             key={status}
             type="button"
@@ -1794,7 +1815,7 @@ export default function AdminDashboard() {
                         aria-label={`Update status for ${order.id}`}
                         className="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-[#3D0D14] font-medium cursor-pointer disabled:opacity-50"
                       >
-                        {['Processing', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                        {['Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
                           <option key={s} value={s}>
                             {s}
                           </option>
@@ -3148,7 +3169,7 @@ export default function AdminDashboard() {
                     onChange={(e) => void handleUpdateOrderStatus(orderDetail.id, e.target.value)}
                     className="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-[#3D0D14] font-medium"
                   >
-                    {['Processing', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                    {['Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>

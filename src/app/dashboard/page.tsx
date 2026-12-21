@@ -324,7 +324,11 @@ function DashboardContent() {
       const s = getSession()
       setSession(s)
       setAuthChecked(true)
-      if (!s) router.replace('/login?next=/dashboard')
+      if (!s) {
+        router.replace('/login?next=/dashboard')
+      } else if (s.role === 'admin') {
+        router.replace('/admin')
+      }
     }
     refresh()
     return subscribeAuth(refresh)

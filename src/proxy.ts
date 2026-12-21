@@ -44,6 +44,18 @@ export function proxy(request: NextRequest) {
     }
   }
 
+  if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+    const token = request.cookies.get(SESSION_COOKIE)?.value
+    const claims = token ? verifyToken(token) : null
+    const isAdmin =
+      Boolean(claims) &&
+      claims!.role === 'admin' &&
+      ADMIN_EMAILS.has(claims!.email.toLowerCase())
+    if (isAdmin) {
+      return NextResponse.redirect(new URL('/admin', request.url))
+    }
+  }
+
   return NextResponse.next()
 }
 
