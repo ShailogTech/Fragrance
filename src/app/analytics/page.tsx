@@ -161,6 +161,9 @@ const STATUS_STYLE: Record<string, string> = {
   Cancelled: 'bg-red-50 text-red-700 border-red-200',
 }
 
+// Chart font size multiplier - increase this to make all chart text larger
+const CHART_FONT_SIZE = 13 // default was 11
+
 function formatInr(n: number): string {
   return `₹${Math.round(n).toLocaleString('en-IN')}`
 }
@@ -185,16 +188,16 @@ function formatIstDateTime(ms: number): string {
 
 function DeltaBadge({ pct }: { pct: number | null }) {
   if (pct === null) {
-    return <span className="text-[11px] font-medium text-[#7A5C38]/75">No prior data</span>
+    return <span className="text-xs font-medium text-[#7A5C38]/75">No prior data</span>
   }
   const positive = pct >= 0
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
         positive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'
       }`}
     >
-      {positive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+      {positive ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
       {Math.abs(pct)}%
     </span>
   )
@@ -608,10 +611,10 @@ export default function StandaloneAnalyticsPage() {
                     <ResponsiveContainer width="100%" height={280}>
                       <ComposedChart data={data.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" vertical={false} />
-                        <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
+                        <XAxis dataKey="label" tick={{ fontSize: CHART_FONT_SIZE, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
                         <YAxis
                           yAxisId="rev"
-                          tick={{ fontSize: 11, fill: '#7A5C38' }}
+                          tick={{ fontSize: CHART_FONT_SIZE, fill: '#7A5C38' }}
                           axisLine={false}
                           tickLine={false}
                           tickFormatter={(v) => `₹${v}`}
@@ -620,7 +623,7 @@ export default function StandaloneAnalyticsPage() {
                           yAxisId="ord"
                           orientation="right"
                           allowDecimals={false}
-                          tick={{ fontSize: 11, fill: '#7A5C38' }}
+                          tick={{ fontSize: CHART_FONT_SIZE, fill: '#7A5C38' }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -733,9 +736,9 @@ export default function StandaloneAnalyticsPage() {
                     <ResponsiveContainer width="100%" height={250}>
                       <AreaChart data={data.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" vertical={false} />
-                        <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
-                        <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E6DAC4', backgroundColor: '#FFFDF5', fontSize: '12px' }} />
+                        <XAxis dataKey="label" tick={{ fontSize: CHART_FONT_SIZE, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: CHART_FONT_SIZE, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
+                        <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E6DAC4', backgroundColor: '#FFFDF5', fontSize: CHART_FONT_SIZE }} />
                         <Area type="monotone" dataKey="pageViews" name="Page Views" stroke="#B88A3B" fill="#D4A853" fillOpacity={0.22} strokeWidth={2.5} />
                         <Area type="monotone" dataKey="visitors" name="Unique Visitors" stroke="#5E121B" fill="#5E121B" fillOpacity={0.12} strokeWidth={2} />
                       </AreaChart>
@@ -773,7 +776,7 @@ export default function StandaloneAnalyticsPage() {
                               <Cell key={d.name} fill={DEVICE_COLORS[d.name] || '#7A5C38'} />
                             ))}
                           </Pie>
-                          <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E6DAC4', backgroundColor: '#FFFDF5', fontSize: '12px' }} />
+                          <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E6DAC4', backgroundColor: '#FFFDF5', fontSize: CHART_FONT_SIZE }} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
@@ -781,9 +784,9 @@ export default function StandaloneAnalyticsPage() {
                       {data.devices.map((d) => {
                         const Icon = d.name === 'Mobile' ? Smartphone : d.name === 'Tablet' ? Tablet : Laptop
                         return (
-                          <div key={d.name} className="flex items-center justify-between text-xs">
+                          <div key={d.name} className="flex items-center justify-between text-sm">
                             <span className="flex items-center gap-2 text-[#5A3A1E] font-medium">
-                              <Icon className="w-3.5 h-3.5 text-[#9E6822]" />
+                              <Icon className="w-4 h-4 text-[#9E6822]" />
                               {d.name}
                             </span>
                             <span className="tabular-nums text-[#7A5C38]">
@@ -809,15 +812,15 @@ export default function StandaloneAnalyticsPage() {
                   <div className="h-64 w-full min-h-[256px]">
                     <ResponsiveContainer width="100%" height={256}>
                       <BarChart
-                        data={data.topPages}
+                        data={data.topPages.map(p => ({ ...p, displayPath: p.path === '/' ? 'Home' : p.path }))}
                         layout="vertical"
                         margin={{ top: 0, right: 16, left: 10, bottom: 0 }}
                       >
                         <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" horizontal={false} />
-                        <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
-                        <YAxis type="category" dataKey="path" width={120} tick={{ fontSize: 11, fill: '#3D0D14' }} axisLine={false} tickLine={false} />
+                        <XAxis type="number" allowDecimals={false} tick={{ fontSize: CHART_FONT_SIZE, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
+                        <YAxis type="category" dataKey="displayPath" width={120} tick={{ fontSize: CHART_FONT_SIZE, fill: '#3D0D14' }} axisLine={false} tickLine={false} />
                         <Tooltip
-                          contentStyle={{ borderRadius: '10px', border: '1px solid #E6DAC4', backgroundColor: '#FFFDF5', fontSize: '12px' }}
+                          contentStyle={{ borderRadius: '10px', border: '1px solid #E6DAC4', backgroundColor: '#FFFDF5', fontSize: CHART_FONT_SIZE }}
                           formatter={(val: number, _name: string, item: { payload?: { uniqueVisitors: number; share: number } }) => [
                             `${val} views · ${item.payload?.uniqueVisitors ?? 0} unique (${item.payload?.share ?? 0}%)`,
                             'Traffic',
@@ -843,7 +846,7 @@ export default function StandaloneAnalyticsPage() {
                 <div className="space-y-3.5">
                   {data.sources.map((src) => (
                     <div key={src.name} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center justify-between text-sm">
                         <span className="font-semibold text-[#3D0D14]">{src.name}</span>
                         <span className="tabular-nums text-[#7A5C38]">
                           <strong className="text-[#5E121B]">{src.sessions}</strong> sessions ({src.share}%)
@@ -881,17 +884,17 @@ export default function StandaloneAnalyticsPage() {
                   { label: 'Product Conversion', val: `${data.ecommerce.productConversionRate}%` },
                 ].map((m) => (
                   <div key={m.label} className="rounded-xl border border-[#E6DAC4]/80 bg-[#FAF6EE] p-3">
-                    <p className="text-[11px] text-[#7A5C38]">{m.label}</p>
+                    <p className="text-xs text-[#7A5C38]">{m.label}</p>
                     <p className="text-lg font-bold text-[#5E121B] mt-0.5 tabular-nums">{m.val}</p>
                   </div>
-                ))}
+                ))}
               </div>
 
               {data.ecommerce.bestSellingProducts.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
+                  <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-[#E6DAC4] bg-[#F4EBDC]/65 text-left text-[11px] font-semibold uppercase tracking-wider text-[#5E121B]">
+                      <tr className="border-b border-[#E6DAC4] bg-[#F4EBDC]/65 text-left text-xs font-semibold uppercase tracking-wider text-[#5E121B]">
                         <th className="py-2.5 px-3">Product</th>
                         <th className="py-2.5 px-3 text-right">Views</th>
                         <th className="py-2.5 px-3 text-right">Units Sold</th>
@@ -902,7 +905,7 @@ export default function StandaloneAnalyticsPage() {
                       {data.ecommerce.bestSellingProducts.map((p) => (
                         <tr key={`${p.id}-${p.name}`} className="hover:bg-[#FAF6EE]/80">
                           <td className="py-2.5 px-3 font-semibold text-[#3D0D14] flex items-center gap-2">
-                            <Package className="w-3.5 h-3.5 text-[#9E6822] shrink-0" />
+                            <Package className="w-4 h-4 text-[#9E6822] shrink-0" />
                             <span className="truncate max-w-[260px]">{p.name}</span>
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums text-[#7A5C38]">{p.views}</td>
@@ -940,9 +943,9 @@ export default function StandaloneAnalyticsPage() {
               {data.recentActivity.items.length > 0 ? (
                 <>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-[#E6DAC4] bg-[#F4EBDC]/65 text-left text-[11px] font-semibold uppercase tracking-wider text-[#5E121B]">
+                        <tr className="border-b border-[#E6DAC4] bg-[#F4EBDC]/65 text-left text-xs font-semibold uppercase tracking-wider text-[#5E121B]">
                           <th className="py-2.5 px-3">Order Ref</th>
                           <th className="py-2.5 px-3">Region</th>
                           <th className="py-2.5 px-3 text-right">Items</th>
@@ -961,7 +964,7 @@ export default function StandaloneAnalyticsPage() {
                             <td className="py-2.5 px-3 text-[#7A5C38]">{item.payment}</td>
                             <td className="py-2.5 px-3">
                               <span
-                                className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${
                                   STATUS_STYLE[item.status] || 'bg-[#FAF6EE] text-[#5E121B] border-[#E6DAC4]'
                                 }`}
                               >
