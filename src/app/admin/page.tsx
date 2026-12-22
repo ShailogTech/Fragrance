@@ -27,6 +27,16 @@ import {
 } from '@/lib/catalog-data'
 import { fetchCatalog, saveCatalogToServer } from '@/lib/catalog'
 import { MIN_ORDER_VALUE } from '@/lib/constants'
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -209,51 +219,63 @@ function RevenueBarChart({
     )
   }
 
-  const maxVal = Math.max(1, ...buckets.map((b) => b.value))
-  const chartW = 700
-  const chartH = 220
-  const barW = Math.min(48, Math.max(20, Math.floor((chartW - 60) / Math.max(1, buckets.length) - 14)))
-  const gap = (chartW - buckets.length * barW) / (buckets.length + 1)
-
   return (
-    <svg viewBox={`0 0 ${chartW} ${chartH + 38}`} className="w-full h-auto" role="img" aria-label="Revenue trend chart">
-      {[0, 0.25, 0.5, 0.75, 1].map((pct, i) => {
-        const y = chartH - pct * (chartH - 16)
-        const val = Math.round(maxVal * pct)
-        return (
-          <g key={i}>
-            <line x1={0} y1={y} x2={chartW} y2={y} stroke="#E6DAC4" strokeWidth={0.8} strokeDasharray="4,4" />
-            <text x={2} y={y - 4} fontSize={10} fill="#7A5C38" textAnchor="start">
-              {val >= 1000 ? `₹${(val / 1000).toFixed(1)}k` : `₹${val}`}
-            </text>
-          </g>
-        )
-      })}
-      {buckets.map((b, i) => {
-        const x = gap + i * (barW + gap)
-        const barH = Math.max(4, (b.value / maxVal) * (chartH - 16))
-        const y = chartH - barH
-        return (
-          <g key={b.label}>
-            <rect
-              x={x}
-              y={y}
-              width={barW}
-              height={barH}
-              rx={5}
-              fill="#5E121B"
-              className="transition-opacity duration-200 hover:opacity-85"
-            >
-              <title>{`${b.label}: ${formatCurrency(b.value)} (${b.orders} orders)`}</title>
-            </rect>
-            <rect x={x} y={y} width={barW} height={Math.min(4, barH)} rx={2} fill="#B88A3B" />
-            <text x={x + barW / 2} y={chartH + 18} fontSize={10} fill="#5A3A1E" textAnchor="middle">
-              {b.label}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+    <div className="h-64 w-full min-h-[256px]" role="img" aria-label="Revenue and orders trend chart">
+      <ResponsiveContainer width="100%" height={256}>
+        <ComposedChart data={buckets} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 11, fill: '#7A5C38' }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            yAxisId="rev"
+            tick={{ fontSize: 11, fill: '#7A5C38' }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v: number) => (v >= 1000 ? `₹${(v / 1000).toFixed(1)}k` : `₹${v}`)}
+          />
+          <YAxis
+            yAxisId="ord"
+            orientation="right"
+            allowDecimals={false}
+            tick={{ fontSize: 11, fill: '#7A5C38' }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Tooltip
+            contentStyle={{
+              borderRadius: '12px',
+              border: '1px solid #E6DAC4',
+              backgroundColor: '#FFFDF5',
+              fontSize: '12px',
+            }}
+            formatter={(val: number, name: string) =>
+              name === 'Revenue' ? [formatCurrency(val), name] : [val, name]
+            }
+          />
+          <Bar
+            yAxisId="rev"
+            dataKey="value"
+            name="Revenue"
+            fill="#5E121B"
+            radius={[6, 6, 0, 0]}
+            maxBarSize={42}
+          />
+          <Line
+            yAxisId="ord"
+            type="monotone"
+            dataKey="orders"
+            name="Orders"
+            stroke="#B88A3B"
+            strokeWidth={2.5}
+            dot={{ r: 3.5, fill: '#B88A3B' }}
+          />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
 
