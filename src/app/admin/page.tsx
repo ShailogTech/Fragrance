@@ -3650,74 +3650,160 @@ export default function AdminDashboard() {
 
       {/* Customer Details & Order History Dialog */}
       <Dialog open={Boolean(selectedCustomer)} onOpenChange={(open) => { if (!open) setSelectedCustomer(null) }}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E6DAC4] max-w-2xl p-0 overflow-hidden shadow-2xl">
           {selectedCustomer && (() => {
             const custStats = customerOrderMap.get(selectedCustomer.email.toLowerCase())
             const custOrders = custStats?.orders ?? []
+            const memberSince = new Date(selectedCustomer.createdAt).toLocaleDateString('en-IN', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            })
+
             return (
-              <>
-                <DialogTitle className="text-base font-bold text-[#5E121B]">
-                  {selectedCustomer.name}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-[#7A5C38]">
-                  Registered customer · Member since{' '}
-                  {new Date(selectedCustomer.createdAt).toLocaleDateString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </DialogDescription>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2 text-xs">
-                  <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4]">
-                    <p className="text-[#7A5C38] flex items-center gap-1">
-                      <Mail className="w-3 h-3" /> Email
-                    </p>
-                    <p className="font-semibold text-[#3D0D14] mt-0.5 truncate">{selectedCustomer.email}</p>
+              <div className="flex flex-col max-h-[88vh]">
+                {/* Champagne Header Band */}
+                <div className="bg-[#FAF6EE] border-b border-[#E6DAC4] px-5 py-4 sm:px-6 pr-12 flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center text-sm font-bold shrink-0 shadow-xs">
+                    {deriveInitials(selectedCustomer.name)}
                   </div>
-                  <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4]">
-                    <p className="text-[#7A5C38] flex items-center gap-1">
-                      <Phone className="w-3 h-3" /> Mobile
-                    </p>
-                    <p className="font-semibold text-[#3D0D14] mt-0.5">{selectedCustomer.phone || '—'}</p>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4]">
-                    <p className="text-[#7A5C38]">Total Spent</p>
-                    <p className="font-bold text-[#5E121B] mt-0.5 tabular-nums">
-                      {formatCurrency(custStats?.spent ?? 0)} ({custOrders.length} orders)
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 space-y-2">
-                  <p className="text-xs font-semibold text-[#5E121B]">Order History</p>
-                  {custOrders.length === 0 ? (
-                    <p className="text-xs text-[#7A5C38] py-4 text-center border border-dashed border-[#E6DAC4] rounded-xl">
-                      No orders placed by this customer yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {custOrders.map((o) => (
-                        <div
-                          key={o.id}
-                          className="p-3 rounded-xl border border-[#E6DAC4] flex items-center justify-between gap-2 text-xs"
-                        >
-                          <div>
-                            <p className="font-semibold text-[#5E121B]">{o.id}</p>
-                            <p className="text-[#7A5C38]">{o.date} · {o.items.length} item(s)</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <OrderStatusBadge status={o.status} />
-                            <span className="font-bold text-[#3D0D14] tabular-nums">
-                              {formatCurrency(o.total)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DialogTitle className="text-lg font-bold text-[#5E121B] truncate">
+                        {selectedCustomer.name}
+                      </DialogTitle>
+                      <span className="inline-flex items-center rounded-full bg-white border border-[#D4A853]/60 px-2 py-0.5 text-[10px] font-semibold text-[#7A5C38]">
+                        {custOrders.length} {custOrders.length === 1 ? 'order' : 'orders'}
+                      </span>
                     </div>
-                  )}
+                    <DialogDescription className="text-xs text-[#7A5C38] mt-0.5">
+                      Registered customer · Member since {memberSince}
+                    </DialogDescription>
+                  </div>
                 </div>
-              </>
+
+                {/* Scrollable Body */}
+                <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
+                  {/* 2x2 Contact & Summary Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-[#FAF6EE]/70 border border-[#E6DAC4] flex items-start gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-white border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
+                        <Mail className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-[#7A5C38]">Email Address</p>
+                        <p className="font-semibold text-[#3D0D14] mt-0.5 break-all">{selectedCustomer.email}</p>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#FAF6EE]/70 border border-[#E6DAC4] flex items-start gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-white border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
+                        <Phone className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-[#7A5C38]">Mobile Number</p>
+                        <p className="font-semibold text-[#3D0D14] mt-0.5 tabular-nums">
+                          {selectedCustomer.phone || 'Not provided'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#FAF6EE]/70 border border-[#E6DAC4] flex items-start gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-white border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
+                        <IndianRupee className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] text-[#7A5C38]">Total Spent</p>
+                        <p className="text-sm font-bold text-[#5E121B] mt-0.5 tabular-nums">
+                          {formatCurrency(custStats?.spent ?? 0)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#FAF6EE]/70 border border-[#E6DAC4] flex items-start gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-white border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
+                        <ShoppingCart className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] text-[#7A5C38]">Orders &amp; Addresses</p>
+                        <p className="text-sm font-bold text-[#3D0D14] mt-0.5 tabular-nums">
+                          {custOrders.length} {custOrders.length === 1 ? 'order' : 'orders'} · {selectedCustomer.addressCount} saved
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Order History */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#5E121B]">
+                        Order History
+                      </p>
+                      {custOrders.length > 0 && (
+                        <span className="text-[11px] text-[#7A5C38]">Click an order to inspect</span>
+                      )}
+                    </div>
+                    {custOrders.length === 0 ? (
+                      <p className="text-xs text-[#7A5C38] py-6 text-center border border-dashed border-[#E6DAC4] rounded-xl bg-[#FAF6EE]/40">
+                        No orders placed by this customer yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {custOrders.map((o) => {
+                          const orderDate =
+                            o.date ||
+                            (o.createdAt
+                              ? new Date(o.createdAt).toLocaleDateString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })
+                              : 'Recent')
+                          const itemQty = o.items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0)
+                          return (
+                            <button
+                              key={o.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCustomer(null)
+                                setOrderDetail(o)
+                              }}
+                              className="w-full text-left p-3.5 rounded-xl border border-[#E6DAC4] bg-white hover:border-[#B88A3B] hover:bg-[#FAF6EE]/50 transition-colors flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer"
+                            >
+                              <div>
+                                <p className="font-bold text-[#5E121B]">{o.id}</p>
+                                <p className="text-[11px] text-[#7A5C38] mt-0.5">
+                                  {orderDate} · {itemQty} {itemQty === 1 ? 'item' : 'items'}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2.5">
+                                <OrderStatusBadge status={o.status} />
+                                <span className="font-bold text-sm text-[#3D0D14] tabular-nums">
+                                  {formatCurrency(o.total)}
+                                </span>
+                                <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Footer Bar */}
+                <div className="bg-[#FAF6EE]/80 border-t border-[#E6DAC4] px-5 py-3 sm:px-6 flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedCustomer(null)}
+                    className="text-xs h-8 px-4 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE]"
+                  >
+                    Close
+                  </Button>
+                </div>
+              </div>
             )
           })()}
         </DialogContent>
