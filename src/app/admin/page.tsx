@@ -3502,62 +3502,149 @@ export default function AdminDashboard() {
 
       {/* View Product Details Dialog */}
       <Dialog open={Boolean(viewingProduct)} onOpenChange={(open) => { if (!open) setViewingProduct(null) }}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-lg">
-          {viewingProduct && (
-            <>
-              <DialogTitle className="text-base font-bold text-[#5E121B]">{viewingProduct.name}</DialogTitle>
-              <DialogDescription className="text-xs text-[#7A5C38]">
-                {viewingProduct.category}
-                {viewingProduct.subcategory ? ` · ${viewingProduct.subcategory}` : ''}
-              </DialogDescription>
-              <div className="flex gap-4 mt-2">
-                {viewingProduct.image && (
-                  <div className="relative w-28 h-28 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
-                    <ProductImage src={viewingProduct.image} alt={viewingProduct.name} sizes="112px" />
+        <DialogContent className="bg-white border-[#E6DAC4] max-w-xl p-5 sm:p-6">
+          {viewingProduct && (() => {
+            const primaryImg = resolveProductImage(viewingProduct)
+            const galleryImgs = Array.from(
+              new Set([
+                primaryImg,
+                ...(Array.isArray(viewingProduct.images) ? viewingProduct.images.filter(Boolean) : []),
+              ]),
+            ).slice(0, 4)
+            const sellNum = parsePriceNum(viewingProduct.price)
+            const mrpNum = parsePriceNum(viewingProduct.mrp || '')
+            const discountPct = mrpNum > sellNum ? Math.round(((mrpNum - sellNum) / mrpNum) * 100) : 0
+
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DialogTitle className="text-lg font-bold text-[#5E121B] leading-snug">
+                        {viewingProduct.name}
+                      </DialogTitle>
+                      <ProductStatusBadge status={viewingProduct.status} />
+                    </div>
+                    <DialogDescription className="text-xs text-[#7A5C38] mt-1">
+                      ID #{viewingProduct.id} · {viewingProduct.category || 'Uncategorized'}
+                      {viewingProduct.subcategory ? ` · ${viewingProduct.subcategory}` : ''}
+                      {' · '}
+                      {viewingProduct.visible === false ? 'Hidden from Storefront' : 'Visible on Storefront'}
+                    </DialogDescription>
                   </div>
-                )}
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex items-baseline gap-2">
-                    <p className="text-lg font-bold text-[#5E121B] tabular-nums">{viewingProduct.price}</p>
-                    {parsePriceNum(viewingProduct.mrp || '') > parsePriceNum(viewingProduct.price) && (
-                      <span className="text-xs text-[#7A5C38] line-through tabular-nums">{viewingProduct.mrp}</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+                  {/* Image & Gallery Thumbnails */}
+                  <div className="sm:col-span-5 space-y-2">
+                    <div className="relative aspect-square w-full rounded-xl bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden">
+                      <ProductImage src={primaryImg} alt={viewingProduct.name} sizes="220px" />
+                    </div>
+                    {galleryImgs.length > 1 && (
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {galleryImgs.map((imgUrl, idx) => (
+                          <div
+                            key={`${idx}-${imgUrl.slice(0, 20)}`}
+                            className="relative aspect-square rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden"
+                          >
+                            <ProductImage src={imgUrl} alt={`${viewingProduct.name} ${idx + 1}`} sizes="60px" />
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  <p className="text-[#3D0D14]">Stock: <strong>{viewingProduct.stock}</strong></p>
-                  <p className="text-[#3D0D14]">Sales: <strong>{viewingProduct.sales}</strong></p>
-                  <p className="flex items-center gap-1 text-[#7A5C38]">
-                    <Star className="w-3.5 h-3.5 fill-[#B88A3B] text-[#B88A3B]" />
-                    <span>{viewingProduct.rating}</span>
-                  </p>
-                  <ProductStatusBadge status={viewingProduct.status} />
+
+                  {/* Pricing & Metrics Grid */}
+                  <div className="sm:col-span-7 space-y-3">
+                    <div className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/70 p-3 flex flex-wrap items-baseline gap-2.5">
+                      <span className="text-2xl font-bold text-[#5E121B] tabular-nums">
+                        {viewingProduct.price}
+                      </span>
+                      {mrpNum > sellNum && (
+                        <>
+                          <span className="text-sm text-[#7A5C38] line-through tabular-nums">
+                            {viewingProduct.mrp}
+                          </span>
+                          <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            {discountPct}% OFF
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="rounded-xl border border-[#E6DAC4] bg-white p-2.5">
+                        <p className="text-[11px] text-[#7A5C38]">Stock Available</p>
+                        <p className="text-sm font-bold text-[#3D0D14] mt-0.5 tabular-nums">
+                          {viewingProduct.stock} units
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E6DAC4] bg-white p-2.5">
+                        <p className="text-[11px] text-[#7A5C38]">Total Sales</p>
+                        <p className="text-sm font-bold text-[#3D0D14] mt-0.5 tabular-nums">
+                          {viewingProduct.sales ?? 0} sold
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E6DAC4] bg-white p-2.5">
+                        <p className="text-[11px] text-[#7A5C38]">Rating</p>
+                        <p className="text-sm font-bold text-[#3D0D14] mt-0.5 flex items-center gap-1 tabular-nums">
+                          <Star className="w-3.5 h-3.5 fill-[#B88A3B] text-[#B88A3B]" />
+                          {Number(viewingProduct.rating || 0).toFixed(1)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E6DAC4] bg-white p-2.5">
+                        <p className="text-[11px] text-[#7A5C38]">Sticks / Pack</p>
+                        <p className="text-sm font-bold text-[#3D0D14] mt-0.5 tabular-nums">
+                          {viewingProduct.numberOfSticks ? `${viewingProduct.numberOfSticks} sticks` : 'Standard'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/40 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A5C38] mb-1">
+                        Description
+                      </p>
+                      <p className="text-xs text-[#3D0D14] leading-relaxed">
+                        {viewingProduct.description?.trim() || 'No product description added yet.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E6DAC4]/70">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setViewingProduct(null)}
+                    className="text-xs h-9 border-[#E6DAC4] text-[#5A3A1E]"
+                  >
+                    Close
+                  </Button>
+                  <Link
+                    href={`/products/${viewingProduct.id}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 px-3 h-9 rounded-md border border-[#E6DAC4] text-xs font-semibold text-[#5E121B] hover:bg-[#FAF6EE]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open on Storefront</span>
+                  </Link>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const p = viewingProduct
+                      setViewingProduct(null)
+                      openEditProduct(p)
+                    }}
+                    className="bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs h-9 cursor-pointer"
+                  >
+                    Edit Product
+                  </Button>
                 </div>
               </div>
-              {viewingProduct.description && (
-                <p className="text-xs text-[#5A3A1E] leading-relaxed mt-2">{viewingProduct.description}</p>
-              )}
-              <div className="flex justify-end gap-2 mt-4">
-                <Link
-                  href={`/products/${viewingProduct.id}`}
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-md border border-[#E6DAC4] text-xs font-semibold text-[#5E121B] hover:bg-[#FAF6EE]"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Open on Storefront</span>
-                </Link>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    const p = viewingProduct
-                    setViewingProduct(null)
-                    openEditProduct(p)
-                  }}
-                  className="bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs h-9"
-                >
-                  Edit Product
-                </Button>
-              </div>
-            </>
-          )}
+            )
+          })()}
         </DialogContent>
       </Dialog>
 
