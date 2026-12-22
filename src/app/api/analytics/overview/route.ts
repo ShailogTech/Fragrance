@@ -20,6 +20,7 @@ const VALID_RANGES = new Set<AnalyticsRangeKey>([
   'today',
   'yesterday',
   '7d',
+  '14d',
   '30d',
   '90d',
   'this_month',

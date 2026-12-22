@@ -9,6 +9,7 @@ export type AnalyticsRangeKey =
   | 'today'
   | 'yesterday'
   | '7d'
+  | '14d'
   | '30d'
   | '90d'
   | 'this_month'
@@ -111,6 +112,11 @@ export function resolveIstRange(
       startMs = todayStart - 6 * DAY_MS
       endMs = todayEnd
       label = 'Last 7 Days'
+      break
+    case '14d':
+      startMs = todayStart - 13 * DAY_MS
+      endMs = todayEnd
+      label = 'Last 14 Days'
       break
     case '30d':
       startMs = todayStart - 29 * DAY_MS

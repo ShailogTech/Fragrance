@@ -31,7 +31,9 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  Legend,
   Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -103,7 +105,28 @@ interface AdminCustomer {
 }
 
 type AdminSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'analytics' | 'settings'
-type AnalyticsRange = '7d' | '30d' | '90d' | 'all'
+type AnalyticsRange = '7d' | '14d' | '30d' | '90d' | 'custom' | 'all'
+
+interface AdminAnalyticsOverview {
+  ok: boolean
+  dataMode: 'real' | 'demo'
+  kpis: {
+    revenue: { value: number }
+    orders: { value: number }
+    aov: { value: number }
+    pageViews: { value: number }
+    uniqueVisitors: { value: number }
+  }
+  series: Array<{
+    key: string
+    label: string
+    revenue: number
+    orders: number
+    pageViews: number
+    visitors: number
+  }>
+  topPages: Array<{ path: string; views: number; uniqueVisitors: number; share: number }>
+}
 
 const NAV_ITEMS: Array<{
   key: AdminSection
@@ -309,6 +332,11 @@ export default function AdminDashboard() {
   const [productPage, setProductPage] = useState(1)
   const [orderStatusFilter, setOrderStatusFilter] = useState('All')
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30d')
+  const [analyticsCustomFrom, setAnalyticsCustomFrom] = useState('')
+  const [analyticsCustomTo, setAnalyticsCustomTo] = useState('')
+  const [analyticsShowDatePicker, setAnalyticsShowDatePicker] = useState(false)
+  const [analyticsOverview, setAnalyticsOverview] = useState<AdminAnalyticsOverview | null>(null)
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
 
   // Product dialogs
   const [productDialogOpen, setProductDialogOpen] = useState(false)
@@ -467,6 +495,43 @@ export default function AdminDashboard() {
       cancelled = true
     }
   }, [session, loadAllDashboardData])
+
+  const loadAdminAnalytics = useCallback(async () => {
+    if (!session || session.role !== 'admin') return
+    if (analyticsRange === 'custom' && (!analyticsCustomFrom || !analyticsCustomTo)) return
+    setAnalyticsLoading(true)
+    try {
+      const apiRange = analyticsRange === 'all' ? '90d' : analyticsRange
+      const params = new URLSearchParams({ range: apiRange, granularity: 'daily', mode: 'auto' })
+      if (analyticsRange === 'custom') {
+        params.set('from', analyticsCustomFrom)
+        params.set('to', analyticsCustomTo)
+      }
+      const res = await fetch(`/api/analytics/overview?${params.toString()}`, {
+        headers: await authHeaders(),
+        cache: 'no-store',
+      })
+      if (res.ok) {
+        const json = (await res.json()) as AdminAnalyticsOverview
+        if (json.ok) setAnalyticsOverview(json)
+      }
+    } catch {
+      /* ignore transient fetch errors */
+    } finally {
+      setAnalyticsLoading(false)
+    }
+  }, [analyticsCustomFrom, analyticsCustomTo, analyticsRange, session])
+
+  useEffect(() => {
+    if (activeNav !== 'analytics') return
+    let active = true
+    queueMicrotask(() => {
+      if (active) void loadAdminAnalytics()
+    })
+    return () => {
+      active = false
+    }
+  }, [activeNav, loadAdminAnalytics])
 
   // Load Store Settings from /api/admin/settings & local preference defaults
   useEffect(() => {
@@ -1130,10 +1195,18 @@ export default function AdminDashboard() {
 
   const analyticsFilteredOrders = useMemo(() => {
     if (analyticsRange === 'all') return adminOrders
-    const days = analyticsRange === '7d' ? 7 : analyticsRange === '30d' ? 30 : 90
+    if (analyticsRange === 'custom') {
+      const fromMs = analyticsCustomFrom ? Date.parse(analyticsCustomFrom) : 0
+      const toMs = analyticsCustomTo ? Date.parse(analyticsCustomTo) + 86400000 - 1 : Number.MAX_SAFE_INTEGER
+      return adminOrders.filter((o) => {
+        const t = o.createdAt || 0
+        return t >= fromMs && t <= toMs
+      })
+    }
+    const days = analyticsRange === '7d' ? 7 : analyticsRange === '14d' ? 14 : analyticsRange === '30d' ? 30 : 90
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000
     return adminOrders.filter((o) => (o.createdAt || 0) >= cutoff)
-  }, [adminOrders, analyticsRange])
+  }, [adminOrders, analyticsCustomFrom, analyticsCustomTo, analyticsRange])
 
   const analyticsMetrics = useMemo(() => {
     const valid = analyticsFilteredOrders.filter((o) => o.status !== 'Cancelled')
@@ -2098,139 +2171,373 @@ export default function AdminDashboard() {
     </div>
   )
 
-  const renderAnalytics = () => (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Analytics</h2>
-          <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
-            Computed directly from live MongoDB orders and inventory
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {(
-            [
-              { key: '7d', label: '7 Days' },
-              { key: '30d', label: '30 Days' },
-              { key: '90d', label: '90 Days' },
-              { key: 'all', label: 'All Time' },
-            ] as const
-          ).map((r) => (
-            <button
-              key={r.key}
+  const renderAnalytics = () => {
+    const periodLabel =
+      analyticsRange === '7d'
+        ? 'Last 7 days'
+        : analyticsRange === '14d'
+          ? 'Last 14 days'
+          : analyticsRange === '30d'
+            ? 'Last 30 days'
+            : analyticsRange === '90d'
+              ? 'Last 90 days'
+              : analyticsRange === 'custom' && analyticsCustomFrom && analyticsCustomTo
+                ? `${analyticsCustomFrom} to ${analyticsCustomTo}`
+                : 'Selected range'
+
+    const revVal = analyticsOverview?.kpis.revenue.value ?? analyticsMetrics.revenue
+    const ordVal = analyticsOverview?.kpis.orders.value ?? analyticsMetrics.orderCount
+    const aovVal = analyticsOverview?.kpis.aov.value ?? analyticsMetrics.aov
+    const viewsVal = analyticsOverview?.kpis.pageViews.value ?? 0
+    const visitorsVal = analyticsOverview?.kpis.uniqueVisitors.value ?? 0
+    const topPagePath = analyticsOverview?.topPages[0]?.path || '/'
+    const series = analyticsOverview?.series ?? []
+    const topPages = analyticsOverview?.topPages ?? []
+
+    return (
+      <div className="space-y-5">
+        {/* Header & Range Controls (matching reference layout) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Analytics</h2>
+            {analyticsOverview && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                  analyticsOverview.dataMode === 'demo'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                {analyticsOverview.dataMode === 'demo' ? 'Demo Data' : 'Live Data'}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
               type="button"
-              onClick={() => setAnalyticsRange(r.key)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                analyticsRange === r.key
+              variant="outline"
+              size="sm"
+              disabled={analyticsLoading}
+              onClick={() => void loadAdminAnalytics()}
+              className="h-8 px-3 text-xs border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </Button>
+            {(
+              [
+                { key: '7d', label: '7d' },
+                { key: '14d', label: '14d' },
+                { key: '30d', label: '30d' },
+                { key: '90d', label: '90d' },
+              ] as const
+            ).map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                onClick={() => {
+                  setAnalyticsRange(r.key)
+                  setAnalyticsShowDatePicker(false)
+                }}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  analyticsRange === r.key
+                    ? 'bg-[#D4A853] text-[#3D0D14] shadow-2xs'
+                    : 'bg-white text-[#5A3A1E] border border-[#E6DAC4] hover:border-[#B88A3B]'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setAnalyticsRange('custom')
+                setAnalyticsShowDatePicker((v) => !v)
+              }}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                analyticsRange === 'custom'
                   ? 'bg-[#5E121B] text-[#FAF6EE]'
                   : 'bg-white text-[#5A3A1E] border border-[#E6DAC4] hover:border-[#B88A3B]'
               }`}
             >
-              {r.label}
+              <span>Pick date(s)</span>
             </button>
+          </div>
+        </div>
+
+        {analyticsShowDatePicker && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E6DAC4] bg-white p-3">
+            <span className="text-xs font-medium text-[#7A5C38]">Date range:</span>
+            <input
+              type="date"
+              value={analyticsCustomFrom}
+              onChange={(e) => setAnalyticsCustomFrom(e.target.value)}
+              aria-label="Analytics from date"
+              className="h-8 px-2.5 rounded-lg border border-[#E6DAC4] text-xs text-[#3D0D14] bg-[#FAF6EE]"
+            />
+            <span className="text-xs text-[#7A5C38]">to</span>
+            <input
+              type="date"
+              value={analyticsCustomTo}
+              onChange={(e) => setAnalyticsCustomTo(e.target.value)}
+              aria-label="Analytics to date"
+              className="h-8 px-2.5 rounded-lg border border-[#E6DAC4] text-xs text-[#3D0D14] bg-[#FAF6EE]"
+            />
+          </div>
+        )}
+
+        {/* Row 1: Revenue, Orders, Avg Order Value */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { label: 'Revenue', value: formatCurrency(revVal), sub: periodLabel, icon: IndianRupee },
+            { label: 'Orders', value: String(ordVal), sub: periodLabel, icon: ShoppingCart },
+            { label: 'Avg Order Value', value: formatCurrency(aovVal), sub: periodLabel, icon: TrendingUp },
+          ].map((item) => (
+            <Card key={item.label} className="border-[#E6DAC4] bg-white shadow-xs">
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#5A3A1E]">{item.label}</span>
+                  <item.icon className="w-4 h-4 text-[#7A5C38]" />
+                </div>
+                <p className="mt-3 text-2xl font-bold text-[#3D0D14] tabular-nums">{item.value}</p>
+                <p className="mt-1 text-[11px] text-[#7A5C38]">{item.sub}</p>
+              </CardContent>
+            </Card>
           ))}
         </div>
-      </div>
 
-      {/* Period Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {[
-          { label: 'Period Revenue', value: formatCurrency(analyticsMetrics.revenue), icon: IndianRupee },
-          { label: 'Orders in Period', value: String(analyticsMetrics.orderCount), icon: ShoppingCart },
-          { label: 'Total Units Sold', value: String(analyticsMetrics.totalUnits), icon: Package },
-          { label: 'Avg. Order Value', value: formatCurrency(analyticsMetrics.aov), icon: TrendingUp },
-        ].map((item) => (
-          <Card key={item.label} className="border-[#E6DAC4] bg-white shadow-xs">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FAF6EE] border border-[#E6DAC4] text-[#5E121B] flex items-center justify-center shrink-0">
-                <item.icon className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-lg sm:text-xl font-bold text-[#3D0D14] tabular-nums">{item.value}</p>
-                <p className="text-xs text-[#7A5C38]">{item.label}</p>
-              </div>
+        {/* Graph 1: Revenue & Orders */}
+        <Card className="border-[#E6DAC4] bg-white shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#B88A3B]" />
+              <span>Revenue &amp; Orders</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64 w-full min-h-[256px]">
+              <ResponsiveContainer width="100%" height={256}>
+                <ComposedChart data={series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#7A5C38' }} />
+                  <YAxis
+                    yAxisId="ord"
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fill: '#7A5C38' }}
+                  />
+                  <YAxis
+                    yAxisId="rev"
+                    orientation="right"
+                    tick={{ fontSize: 11, fill: '#7A5C38' }}
+                    tickFormatter={(v: number) => `₹${v}`}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '10px',
+                      border: '1px solid #E6DAC4',
+                      backgroundColor: '#FFFDF5',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val: number, name: string) =>
+                      name === 'revenue' ? [formatCurrency(val), 'Revenue'] : [val, 'Orders']
+                    }
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Bar
+                    yAxisId="ord"
+                    dataKey="orders"
+                    name="orders"
+                    fill="#5E121B"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={24}
+                  />
+                  <Line
+                    yAxisId="rev"
+                    type="monotone"
+                    dataKey="revenue"
+                    name="revenue"
+                    stroke="#10b981"
+                    strokeWidth={2.5}
+                    dot={{ r: 3, fill: '#10b981' }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Row 2: Total Page Views, Unique Visitors, Most Visited Page */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { label: 'Total Page Views', value: viewsVal.toLocaleString('en-IN'), sub: periodLabel, icon: Eye },
+            { label: 'Unique Visitors', value: visitorsVal.toLocaleString('en-IN'), sub: periodLabel, icon: Users },
+            { label: 'Most Visited Page', value: topPagePath, sub: periodLabel, icon: Globe },
+          ].map((item) => (
+            <Card key={item.label} className="border-[#E6DAC4] bg-white shadow-xs">
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#5A3A1E]">{item.label}</span>
+                  <item.icon className="w-4 h-4 text-[#7A5C38]" />
+                </div>
+                <p className="mt-3 text-xl sm:text-2xl font-bold text-[#3D0D14] tabular-nums truncate">
+                  {item.value}
+                </p>
+                <p className="mt-1 text-[11px] text-[#7A5C38]">{item.sub}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Graph 2: Daily Page Views */}
+        <Card className="border-[#E6DAC4] bg-white shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-[#5E121B]">Daily Page Views</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64 w-full min-h-[256px]">
+              <ResponsiveContainer width="100%" height={256}>
+                <LineChart data={series} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#7A5C38' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#7A5C38' }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '10px',
+                      border: '1px solid #E6DAC4',
+                      backgroundColor: '#FFFDF5',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val: number) => [val, 'views']}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="pageViews"
+                    name="views"
+                    stroke="#D4A853"
+                    strokeWidth={2.5}
+                    dot={false}
+                    activeDot={{ r: 5, fill: '#D4A853' }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Graph 3: Top Pages */}
+        <Card className="border-[#E6DAC4] bg-white shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-[#5E121B]">Top Pages</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-72 w-full min-h-[280px]">
+              <ResponsiveContainer width="100%" height={280}>
+                <ComposedChart
+                  data={topPages}
+                  layout="vertical"
+                  margin={{ top: 4, right: 20, left: 16, bottom: 4 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" horizontal={false} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#7A5C38' }} />
+                  <YAxis
+                    type="category"
+                    dataKey="path"
+                    width={130}
+                    tick={{ fontSize: 11, fill: '#3D0D14' }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '10px',
+                      border: '1px solid #E6DAC4',
+                      backgroundColor: '#FFFDF5',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val: number) => [val, 'views']}
+                  />
+                  <Bar
+                    dataKey="views"
+                    name="views"
+                    fill="#D4A853"
+                    radius={[0, 6, 6, 0]}
+                    barSize={18}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Product Sales & Category Breakdown */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card className="border-[#E6DAC4] bg-white shadow-xs">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-semibold text-[#5E121B]">
+                Product Sales in Period
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {analyticsMetrics.topSellingFromOrders.length === 0 ? (
+                <p className="text-xs text-[#7A5C38] py-4 text-center">
+                  No product sales recorded in this date window.
+                </p>
+              ) : (
+                analyticsMetrics.topSellingFromOrders.map((p) => (
+                  <div
+                    key={p.name}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE]/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#3D0D14] truncate">{p.name}</p>
+                      <p className="text-[11px] text-[#7A5C38] tabular-nums">{p.units} units sold</p>
+                    </div>
+                    <span className="text-sm font-bold text-[#5E121B] tabular-nums shrink-0">
+                      {formatCurrency(p.revenue)}
+                    </span>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
-        ))}
-      </div>
 
-      <Card className="border-[#E6DAC4] bg-white shadow-xs">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold text-[#5E121B]">Revenue Trend</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <RevenueBarChart buckets={analyticsMetrics.buckets} />
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="border-[#E6DAC4] bg-white shadow-xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-[#5E121B]">
-              Product Sales in Period
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {analyticsMetrics.topSellingFromOrders.length === 0 ? (
-              <p className="text-xs text-[#7A5C38] py-4 text-center">
-                No product sales recorded in this date window.
-              </p>
-            ) : (
-              analyticsMetrics.topSellingFromOrders.map((p) => (
-                <div
-                  key={p.name}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE]/40"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#3D0D14] truncate">{p.name}</p>
-                    <p className="text-[11px] text-[#7A5C38] tabular-nums">{p.units} units sold</p>
-                  </div>
-                  <span className="text-sm font-bold text-[#5E121B] tabular-nums shrink-0">
-                    {formatCurrency(p.revenue)}
-                  </span>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#E6DAC4] bg-white shadow-xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-[#5E121B]">
-              Category Revenue Breakdown
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {analyticsMetrics.categories.length === 0 ? (
-              <p className="text-xs text-[#7A5C38] py-4 text-center">
-                Category performance will display once orders arrive.
-              </p>
-            ) : (
-              analyticsMetrics.categories.map((cat) => {
-                const share =
-                  analyticsMetrics.revenue > 0
-                    ? Math.round((cat.revenue / analyticsMetrics.revenue) * 100)
-                    : 0
-                return (
-                  <div key={cat.category} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#3D0D14]">{cat.category}</span>
-                      <span className="text-[#5E121B] font-semibold tabular-nums">
-                        {formatCurrency(cat.revenue)} ({share}%)
-                      </span>
+          <Card className="border-[#E6DAC4] bg-white shadow-xs">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-semibold text-[#5E121B]">
+                Category Revenue Breakdown
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {analyticsMetrics.categories.length === 0 ? (
+                <p className="text-xs text-[#7A5C38] py-4 text-center">
+                  Category performance will display once orders arrive.
+                </p>
+              ) : (
+                analyticsMetrics.categories.map((cat) => {
+                  const share =
+                    analyticsMetrics.revenue > 0
+                      ? Math.round((cat.revenue / analyticsMetrics.revenue) * 100)
+                      : 0
+                  return (
+                    <div key={cat.category} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-[#3D0D14]">{cat.category}</span>
+                        <span className="text-[#5E121B] font-semibold tabular-nums">
+                          {formatCurrency(cat.revenue)} ({share}%)
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden">
+                        <div className="h-full rounded-full bg-[#B88A3B]" style={{ width: `${share}%` }} />
+                      </div>
                     </div>
-                    <div className="h-2 rounded-full bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden">
-                      <div className="h-full rounded-full bg-[#B88A3B]" style={{ width: `${share}%` }} />
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </CardContent>
-        </Card>
+                  )
+                })
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   const renderSettings = () => (
     <div className="space-y-5 max-w-4xl">
