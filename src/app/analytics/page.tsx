@@ -632,7 +632,7 @@ export default function StandaloneAnalyticsPage() {
                             borderRadius: '12px',
                             border: '1px solid #E6DAC4',
                             backgroundColor: '#FFFDF5',
-                            fontSize: '12px',
+                            fontSize: CHART_FONT_SIZE,
                           }}
                           formatter={(value: number, name: string) =>
                             name === 'Revenue' ? [formatInr(value), name] : [value, name]
