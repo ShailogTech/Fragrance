@@ -1386,28 +1386,45 @@ export default function AdminDashboard() {
         </div>
 
         {/* 6 Real Database KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-          {kpiCards.map((card) => (
-            <button
-              key={card.label}
-              type="button"
-              onClick={() => setActiveNav(card.target)}
-              className="group relative overflow-hidden text-left rounded-2xl border border-[#E6DAC4] bg-white hover:border-[#B88A3B] p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
-            >
-              <span className={`absolute inset-x-0 top-0 h-1 ${card.accent}`} aria-hidden="true" />
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${card.iconBg}`}>
-                  <card.icon className="w-4.5 h-4.5" />
-                </span>
-                <ChevronRight className="w-4 h-4 text-[#B88A3B] transition-transform group-hover:translate-x-0.5" />
-              </div>
-              <p className="mt-3.5 text-2xl font-bold text-[#3D0D14] tabular-nums tracking-tight truncate">
-                {card.value}
-              </p>
-              <p className="text-xs font-semibold text-[#5E121B] mt-1">{card.label}</p>
-              <p className="text-[11px] text-[#7A5C38] mt-0.5 truncate">{card.hint}</p>
-            </button>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {kpiCards.map((card) => {
+            const isWarning = card.label === 'Low Stock Products' && overviewMetrics.lowStockProducts > 0
+            return (
+              <button
+                key={card.label}
+                type="button"
+                onClick={() => setActiveNav(card.target)}
+                className="group text-left rounded-2xl border border-[#E6DAC4] bg-white hover:border-[#B88A3B] p-5 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A5C38]">
+                    {card.label}
+                  </span>
+                  <span
+                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
+                      isWarning
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-[#FAF6EE] text-[#5E121B] border-[#E6DAC4] group-hover:bg-[#5E121B] group-hover:text-[#FAF6EE] group-hover:border-[#5E121B]'
+                    }`}
+                  >
+                    <card.icon className="w-4 h-4" />
+                  </span>
+                </div>
+
+                <p className="mt-3 text-2xl sm:text-[28px] font-bold text-[#3D0D14] tabular-nums tracking-tight truncate">
+                  {card.value}
+                </p>
+
+                <div className="mt-3 pt-2.5 border-t border-[#E6DAC4]/60 flex items-center justify-between gap-2">
+                  <span className="text-xs text-[#7A5C38] truncate">{card.hint}</span>
+                  <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#5E121B] shrink-0 group-hover:translate-x-0.5 transition-transform">
+                    View
+                    <ChevronRight className="w-3.5 h-3.5 text-[#B88A3B]" />
+                  </span>
+                </div>
+              </button>
+            )
+          })}
         </div>
 
         {/* Sales Overview + Inventory Summary */}
