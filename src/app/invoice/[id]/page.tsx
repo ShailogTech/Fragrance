@@ -28,7 +28,7 @@ const STORE = {
   name: 'Shri Fragrance',
   tagline: 'Sacred South Indian Agarbathi & Pooja Essentials',
   address: 'Shri Fragrance, Tamil Nadu, India',
-  phone: '+91 98765 43210',
+  phone: '+91 90803 21831',
   email: 'info@shrifragrance.com',
   gstin: '33XXXXXXXXXXX', // ← replace with the real GSTIN before printing for filing
 }
