@@ -59,6 +59,7 @@ type RangeKey =
   | 'custom'
 
 type Granularity = 'daily' | 'weekly' | 'monthly'
+type DataMode = 'auto' | 'real' | 'demo'
 
 interface KpiMetric {
   value: number
@@ -68,6 +69,8 @@ interface KpiMetric {
 
 interface OverviewResponse {
   ok: boolean
+  dataMode: 'real' | 'demo'
+  realSummary: { orders: number; revenue: number; pageViews: number } | null
   meta: {
     range: RangeKey
     granularity: Granularity
@@ -216,6 +219,7 @@ export default function StandaloneAnalyticsPage() {
 
   const [range, setRange] = useState<RangeKey>('30d')
   const [granularity, setGranularity] = useState<Granularity>('daily')
+  const [mode, setMode] = useState<DataMode>('auto')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [activityPage, setActivityPage] = useState(1)
@@ -248,6 +252,7 @@ export default function StandaloneAnalyticsPage() {
       const params = new URLSearchParams({
         range,
         granularity,
+        mode,
         page: String(activityPage),
       })
       if (range === 'custom') {
@@ -272,7 +277,7 @@ export default function StandaloneAnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [activityPage, customFrom, customTo, granularity, range, router, session])
+  }, [activityPage, customFrom, customTo, granularity, mode, range, router, session])
 
   useEffect(() => {
     let active = true
@@ -378,7 +383,45 @@ export default function StandaloneAnalyticsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {data && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider border ${
+                  data.dataMode === 'demo'
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    data.dataMode === 'demo' ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                />
+                {data.dataMode === 'demo' ? 'Demo Data' : 'Live Data'}
+              </span>
+            )}
+            <div className="inline-flex rounded-lg border border-[#D9C7A8] bg-white p-0.5">
+              {(
+                [
+                  { key: 'auto', label: 'Auto' },
+                  { key: 'real', label: 'Live' },
+                  { key: 'demo', label: 'Demo' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setMode(m.key)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    mode === m.key
+                      ? 'bg-[#5E121B] text-[#FAF6EE]'
+                      : 'text-[#5A3A1E] hover:text-[#5E121B]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <Button
               type="button"
               variant="outline"
@@ -452,8 +495,27 @@ export default function StandaloneAnalyticsPage() {
           )}
         </section>
 
-        {/* Honest Historical Coverage Notice */}
-        {data && !hasTrafficData && (
+        {/* Demo / Historical Coverage Notice */}
+        {data && data.dataMode === 'demo' ? (
+          <div className="rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+            <div className="flex items-start gap-2">
+              <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>DEMO DATA:</strong> Showing synthetic sample analytics across all 3 graphs because live storefront traffic events are not yet sufficient.
+                {data.realSummary
+                  ? ` Actual database records (${data.realSummary.orders} orders · ${formatInr(data.realSummary.revenue)}) are kept separate and never mixed.`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMode('real')}
+              className="text-xs font-semibold text-[#5E121B] underline underline-offset-2 cursor-pointer shrink-0"
+            >
+              View Live Only
+            </button>
+          </div>
+        ) : data && !hasTrafficData ? (
           <div className="rounded-xl border border-[#D4A853]/50 bg-[#F4EBDC]/75 px-4 py-2.5 flex items-start gap-2.5 text-xs text-[#5A3A1E]">
             <Info className="w-4 h-4 text-[#9E6822] shrink-0 mt-0.5" />
             <span>
@@ -462,7 +524,7 @@ export default function StandaloneAnalyticsPage() {
                 : 'No live storefront traffic events are recorded in this range yet (localhost, bots, and admin traffic are excluded). Order & revenue metrics reflect actual MongoDB orders.'}
             </span>
           </div>
-        )}
+        ) : null}
 
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center justify-between gap-3 text-xs text-red-700">
@@ -542,8 +604,8 @@ export default function StandaloneAnalyticsPage() {
                 </div>
 
                 {hasOrderSeries ? (
-                  <div className="h-72 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
+                  <div className="h-72 w-full min-h-[280px]">
+                    <ResponsiveContainer width="100%" height={280}>
                       <ComposedChart data={data.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" vertical={false} />
                         <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
@@ -667,8 +729,8 @@ export default function StandaloneAnalyticsPage() {
                 </div>
 
                 {hasTrafficData ? (
-                  <div className="h-56 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
+                  <div className="h-64 w-full min-h-[250px]">
+                    <ResponsiveContainer width="100%" height={250}>
                       <AreaChart data={data.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" vertical={false} />
                         <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#7A5C38' }} axisLine={false} tickLine={false} />
@@ -744,8 +806,8 @@ export default function StandaloneAnalyticsPage() {
                 <h2 className="text-sm font-bold text-[#5E121B]">Top Pages</h2>
                 <p className="text-xs text-[#7A5C38] mb-4">Most visited pages ranked by page views</p>
                 {data.topPages.length > 0 ? (
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
+                  <div className="h-64 w-full min-h-[256px]">
+                    <ResponsiveContainer width="100%" height={256}>
                       <BarChart
                         data={data.topPages}
                         layout="vertical"

@@ -12,6 +12,7 @@ import {
   type DeviceCategory,
   type TrafficSourceCategory,
 } from '@/lib/analytics'
+import { buildDemoAnalyticsOverview } from '@/lib/analytics-demo'
 
 export const dynamic = 'force-dynamic'
 
@@ -101,9 +102,18 @@ export async function GET(req: Request) {
     const range: AnalyticsRangeKey = VALID_RANGES.has(rawRange) ? rawRange : '30d'
     const rawGran = (url.searchParams.get('granularity') || 'daily') as AnalyticsGranularity
     const granularity: AnalyticsGranularity = VALID_GRANULARITIES.has(rawGran) ? rawGran : 'daily'
+    const rawMode = url.searchParams.get('mode') || 'auto'
+    const mode = rawMode === 'real' || rawMode === 'demo' ? rawMode : 'auto'
     const fromParam = url.searchParams.get('from')
     const toParam = url.searchParams.get('to')
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1)
+
+    if (mode === 'demo') {
+      return NextResponse.json({
+        ...buildDemoAnalyticsOverview({ range, granularity, fromParam, toParam, page }),
+        realSummary: null,
+      })
+    }
 
     const { startMs, endMs, prevStartMs, prevEndMs, label } = resolveIstRange(
       range,
@@ -172,6 +182,20 @@ export async function GET(req: Request) {
 
     // Traffic metrics
     const currPageViewsList = currEvents.filter((e) => e.type === 'page_view')
+
+    // Automatic Demo Fallback: when real traffic data is insufficient, return
+    // isolated synthetic demo data so all 3 graphs render immediately without
+    // mixing demo revenue into real orders.
+    if (mode === 'auto' && currPageViewsList.length === 0) {
+      return NextResponse.json({
+        ...buildDemoAnalyticsOverview({ range, granularity, fromParam, toParam, page }),
+        realSummary: {
+          orders: currOrdersCount,
+          revenue: Math.round(currRevenue),
+          pageViews: 0,
+        },
+      })
+    }
     const prevPageViewsCount = prevEvents.filter((e) => e.type === 'page_view').length
     const currVisitorsSet = new Set(currEvents.map((e) => e.visitorId))
     const prevVisitorsCount = new Set(prevEvents.map((e) => e.visitorId)).size
@@ -445,6 +469,12 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       ok: true,
+      dataMode: 'real' as const,
+      realSummary: {
+        orders: currOrdersCount,
+        revenue: Math.round(currRevenue),
+        pageViews: currPageViewsList.length,
+      },
       meta: {
         range,
         granularity,
