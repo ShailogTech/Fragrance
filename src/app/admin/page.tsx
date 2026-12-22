@@ -246,11 +246,17 @@ function RevenueBarChart({
     <div className="h-64 w-full min-h-[256px]" role="img" aria-label="Revenue and orders trend chart">
       <ResponsiveContainer width="100%" height={256}>
         <ComposedChart data={buckets} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="adminRevGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#5E121B" stopOpacity={0.95} />
+              <stop offset="100%" stopColor="#8A2430" stopOpacity={0.75} />
+            </linearGradient>
+          </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="#E6DAC4" vertical={false} />
           <XAxis
             dataKey="label"
             tick={{ fontSize: 11, fill: '#7A5C38' }}
-            axisLine={false}
+            axisLine={{ stroke: '#E6DAC4' }}
             tickLine={false}
           />
           <YAxis
@@ -273,19 +279,21 @@ function RevenueBarChart({
               borderRadius: '12px',
               border: '1px solid #E6DAC4',
               backgroundColor: '#FFFDF5',
+              boxShadow: '0 8px 24px -6px rgba(94, 18, 27, 0.12)',
               fontSize: '12px',
             }}
             formatter={(val: number, name: string) =>
               name === 'Revenue' ? [formatCurrency(val), name] : [val, name]
             }
           />
+          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '6px' }} />
           <Bar
             yAxisId="rev"
             dataKey="value"
             name="Revenue"
-            fill="#5E121B"
+            fill="url(#adminRevGrad)"
             radius={[6, 6, 0, 0]}
-            maxBarSize={42}
+            maxBarSize={26}
           />
           <Line
             yAxisId="ord"
@@ -294,7 +302,8 @@ function RevenueBarChart({
             name="Orders"
             stroke="#B88A3B"
             strokeWidth={2.5}
-            dot={{ r: 3.5, fill: '#B88A3B' }}
+            dot={{ r: 3.5, fill: '#B88A3B', stroke: '#FFFDF5', strokeWidth: 1.5 }}
+            activeDot={{ r: 5, fill: '#B88A3B' }}
           />
         </ComposedChart>
       </ResponsiveContainer>
@@ -1171,6 +1180,12 @@ export default function AdminDashboard() {
       const valid = orders.filter((o) => o.status !== 'Cancelled')
       if (valid.length === 0) return []
       const byBucket = new Map<string, { value: number; orders: number; sortKey: number }>()
+      const today = new Date()
+      for (let i = 9; i >= 0; i--) {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
+        const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+        byBucket.set(label, { value: 0, orders: 0, sortKey: d.getTime() })
+      }
       for (const o of valid) {
         const ts = o.createdAt || Date.parse(o.date) || Date.now()
         const d = new Date(ts)
