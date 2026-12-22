@@ -33,6 +33,16 @@ const INVALID_ORDER_STATUSES = new Set(['Cancelled', 'Failed', 'Refunded'])
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000
 const ACTIVITY_PAGE_SIZE = 10
 
+interface CatalogProductRecord {
+  id?: number
+  name?: string
+  category?: string
+  price?: string
+  stock?: number
+  status?: string
+  sales?: number
+}
+
 interface OrderRecord {
   _id: string
   id?: string
@@ -127,7 +137,7 @@ export async function GET(req: Request) {
     const ordersCol = db.collection<OrderRecord>('orders')
 
     // Fetch current + previous window events & orders in parallel
-    const [currEvents, prevEvents, currOrders, prevOrders, priorVisitorIds, earliestOrder, earliestEvent] = await Promise.all([
+    const [currEvents, prevEvents, currOrders, prevOrders, priorVisitorIds, earliestOrder, earliestEvent, catalogProducts] = await Promise.all([
       eventsCol
         .find({ createdAt: { $gte: startMs, $lte: endMs } })
         .project<AnalyticsEventDoc>({
@@ -164,6 +174,19 @@ export async function GET(req: Request) {
       eventsCol.distinct('visitorId', { createdAt: { $lt: startMs } }),
       ordersCol.find({}).sort({ createdAt: 1 }).limit(1).project<Pick<OrderRecord, 'createdAt'>>({ createdAt: 1 }).toArray(),
       eventsCol.find({}).sort({ createdAt: 1 }).limit(1).project<Pick<AnalyticsEventDoc, 'createdAt'>>({ createdAt: 1 }).toArray(),
+      db
+        .collection<CatalogProductRecord>('products')
+        .find({})
+        .project<CatalogProductRecord>({
+          id: 1,
+          name: 1,
+          category: 1,
+          price: 1,
+          stock: 1,
+          status: 1,
+          sales: 1,
+        })
+        .toArray(),
     ])
 
     // Authoritative paid/active orders (exclude Cancelled, Failed, Refunded)
@@ -425,11 +448,79 @@ export async function GET(req: Request) {
       }
     }
 
+    const catalogById = new Map<number, CatalogProductRecord>()
+    const catalogByName = new Map<string, CatalogProductRecord>()
+    const soldOutProducts: Array<{
+      id: number
+      name: string
+      category: string
+      price: string
+      stock: number
+      sales: number
+      status: string
+    }> = []
+    const lowStockProducts: Array<{
+      id: number
+      name: string
+      category: string
+      price: string
+      stock: number
+      sales: number
+      status: string
+    }> = []
+
+    for (const cp of catalogProducts) {
+      const pid = Number(cp.id) || 0
+      const pname = String(cp.name || `Product #${pid}`)
+      const stock = Math.max(0, Number(cp.stock ?? 0))
+      const rawStatus = String(cp.status || '')
+      if (pid > 0) catalogById.set(pid, cp)
+      catalogByName.set(pname.toLowerCase(), cp)
+
+      const isSoldOut = stock <= 0 || rawStatus === 'Out of Stock'
+      const isLowStock = !isSoldOut && (stock < 20 || rawStatus === 'Low Stock')
+      const summary = {
+        id: pid,
+        name: pname,
+        category: String(cp.category || 'Agarbathis'),
+        price: String(cp.price || '₹0'),
+        stock,
+        sales: Number(cp.sales ?? 0),
+        status: isSoldOut ? 'Sold Out' : isLowStock ? 'Low Stock' : 'In Stock',
+      }
+      if (isSoldOut) soldOutProducts.push(summary)
+      else if (isLowStock) lowStockProducts.push(summary)
+    }
+
+    const totalCatalogProducts = catalogProducts.length
+    const soldOutCount = soldOutProducts.length
+    const lowStockCount = lowStockProducts.length
+    const inStockCount = Math.max(0, totalCatalogProducts - soldOutCount - lowStockCount)
+
     const bestSellingProducts = Array.from(productPerfMap.values())
       .filter((p) => p.units > 0 || p.revenue > 0)
       .sort((a, b) => b.revenue - a.revenue || b.units - a.units)
       .slice(0, 8)
-      .map((p) => ({ ...p, revenue: Math.round(p.revenue) }))
+      .map((p) => {
+        const match =
+          (p.id > 0 ? catalogById.get(p.id) : undefined) ??
+          catalogByName.get(p.name.toLowerCase())
+        const stock = match ? Math.max(0, Number(match.stock ?? 0)) : null
+        const stockStatus =
+          stock === null
+            ? 'Unknown'
+            : stock <= 0 || match?.status === 'Out of Stock'
+              ? 'Sold Out'
+              : stock < 20 || match?.status === 'Low Stock'
+                ? 'Low Stock'
+                : 'In Stock'
+        return {
+          ...p,
+          revenue: Math.round(p.revenue),
+          stock,
+          stockStatus,
+        }
+      })
 
     // Recent Analytics Activity (paginated, anonymized — no customer PII)
     const totalActivity = currOrders.length
@@ -516,6 +607,14 @@ export async function GET(req: Request) {
         cartAbandonmentRate,
         productConversionRate,
         bestSellingProducts,
+        inventory: {
+          totalProducts: totalCatalogProducts,
+          inStockCount,
+          lowStockCount,
+          soldOutCount,
+          soldOutProducts: soldOutProducts.slice(0, 10),
+          lowStockProducts: lowStockProducts.slice(0, 10),
+        },
       },
       orderStatusBreakdown,
       recentActivity: {

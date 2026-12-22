@@ -157,12 +157,26 @@ export function buildDemoAnalyticsOverview(params: {
     productViews > 0 ? Math.round((totalOrders / productViews) * 1000) / 10 : 0
 
   const bestSellingProducts = [
-    { id: 1, name: 'Shri Champa Divine Agarbathi', units: Math.max(2, Math.round(totalOrders * 0.42)), revenue: Math.round(totalRevenue * 0.26), views: Math.round(productViews * 0.24) },
-    { id: 2, name: 'Shri Jasmine Divine Agarbathi', units: Math.max(2, Math.round(totalOrders * 0.34)), revenue: Math.round(totalRevenue * 0.21), views: Math.round(productViews * 0.19) },
-    { id: 3, name: 'Shri Chandanmala Sambrani Cup', units: Math.max(1, Math.round(totalOrders * 0.28)), revenue: Math.round(totalRevenue * 0.19), views: Math.round(productViews * 0.17) },
-    { id: 4, name: 'BLR Temple Flower Combo', units: Math.max(1, Math.round(totalOrders * 0.2)), revenue: Math.round(totalRevenue * 0.18), views: Math.round(productViews * 0.14) },
-    { id: 5, name: 'Shri Rose Divine Agarbathi', units: Math.max(1, Math.round(totalOrders * 0.18)), revenue: Math.round(totalRevenue * 0.16), views: Math.round(productViews * 0.12) },
+    { id: 1, name: 'Shri Champa Divine Agarbathi', units: Math.max(2, Math.round(totalOrders * 0.42)), revenue: Math.round(totalRevenue * 0.26), views: Math.round(productViews * 0.24), stock: 120, stockStatus: 'In Stock' },
+    { id: 2, name: 'Shri Jasmine Divine Agarbathi', units: Math.max(2, Math.round(totalOrders * 0.34)), revenue: Math.round(totalRevenue * 0.21), views: Math.round(productViews * 0.19), stock: 85, stockStatus: 'In Stock' },
+    { id: 3, name: 'Shri Chandanmala Sambrani Cup', units: Math.max(1, Math.round(totalOrders * 0.28)), revenue: Math.round(totalRevenue * 0.19), views: Math.round(productViews * 0.17), stock: 12, stockStatus: 'Low Stock' },
+    { id: 4, name: 'BLR Temple Flower Combo', units: Math.max(1, Math.round(totalOrders * 0.2)), revenue: Math.round(totalRevenue * 0.18), views: Math.round(productViews * 0.14), stock: 0, stockStatus: 'Sold Out' },
+    { id: 5, name: 'Shri Rose Divine Agarbathi', units: Math.max(1, Math.round(totalOrders * 0.18)), revenue: Math.round(totalRevenue * 0.16), views: Math.round(productViews * 0.12), stock: 64, stockStatus: 'In Stock' },
   ]
+
+  const inventory = {
+    totalProducts: 12,
+    inStockCount: 9,
+    lowStockCount: 2,
+    soldOutCount: 1,
+    soldOutProducts: [
+      { id: 4, name: 'BLR Temple Flower Combo', category: 'Combos', price: '₹399', stock: 0, sales: 142, status: 'Sold Out' },
+    ],
+    lowStockProducts: [
+      { id: 3, name: 'Shri Chandanmala Sambrani Cup', category: 'Sambrani', price: '₹249', stock: 12, sales: 96, status: 'Low Stock' },
+      { id: 8, name: 'Sacred Temple Dhoop Cones', category: 'Dhoop', price: '₹199', stock: 9, sales: 74, status: 'Low Stock' },
+    ],
+  }
 
   const delivered = Math.max(1, Math.round(totalOrders * 0.52))
   const shipped = Math.max(1, Math.round(totalOrders * 0.2))
@@ -228,6 +242,7 @@ export function buildDemoAnalyticsOverview(params: {
       cartAbandonmentRate,
       productConversionRate,
       bestSellingProducts,
+      inventory,
     },
     orderStatusBreakdown,
     recentActivity: {

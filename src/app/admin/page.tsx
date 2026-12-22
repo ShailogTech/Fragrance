@@ -1774,7 +1774,11 @@ export default function AdminDashboard() {
                 {paginatedProducts.map((product) => (
                   <tr
                     key={product.id}
-                    className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors"
+                    onClick={() => {
+                      setViewingImageIdx(0)
+                      setViewingProduct(product)
+                    }}
+                    className="group cursor-pointer border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors"
                   >
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3 min-w-[200px]">
@@ -1782,7 +1786,7 @@ export default function AdminDashboard() {
                           <ProductImage src={resolveProductImage(product)} alt={product.name} sizes="40px" />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#3D0D14] truncate max-w-[240px]">
+                          <p className="font-semibold text-[#3D0D14] group-hover:text-[#5E121B] truncate max-w-[240px] transition-colors">
                             {product.name}
                           </p>
                           {product.subcategory && (
@@ -1824,7 +1828,8 @@ export default function AdminDashboard() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation()
                             setViewingImageIdx(0)
                             setViewingProduct(product)
                           }}
@@ -1837,7 +1842,10 @@ export default function AdminDashboard() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => openEditProduct(product)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openEditProduct(product)
+                          }}
                           title={`Edit ${product.name}`}
                           className="h-8 px-2.5 gap-1 text-xs text-[#9E6822] hover:bg-[#FAF6EE]"
                         >
@@ -1847,7 +1855,10 @@ export default function AdminDashboard() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => setDeletingProduct(product)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setDeletingProduct(product)
+                          }}
                           title={`Delete ${product.name}`}
                           className="h-8 px-2.5 gap-1 text-xs text-red-600 hover:bg-red-50"
                         >

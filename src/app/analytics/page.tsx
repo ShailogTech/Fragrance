@@ -117,7 +117,39 @@ interface OverviewResponse {
     purchases: number
     cartAbandonmentRate: number
     productConversionRate: number
-    bestSellingProducts: Array<{ id: number; name: string; units: number; revenue: number; views: number }>
+    bestSellingProducts: Array<{
+      id: number
+      name: string
+      units: number
+      revenue: number
+      views: number
+      stock?: number | null
+      stockStatus?: string
+    }>
+    inventory?: {
+      totalProducts: number
+      inStockCount: number
+      lowStockCount: number
+      soldOutCount: number
+      soldOutProducts: Array<{
+        id: number
+        name: string
+        category: string
+        price: string
+        stock: number
+        sales: number
+        status: string
+      }>
+      lowStockProducts: Array<{
+        id: number
+        name: string
+        category: string
+        price: string
+        stock: number
+        sales: number
+        status: string
+      }>
+    }
   }
   orderStatusBreakdown: Array<{ status: string; count: number; revenue: number }>
   recentActivity: {
@@ -890,12 +922,136 @@ export default function StandaloneAnalyticsPage() {
                 ))}
               </div>
 
+              {/* Product Inventory & Sold-Out Analytics */}
+              {data.ecommerce.inventory && (
+                <div className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/65 p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#5E121B]">
+                        Product Stock &amp; Sold-Out Breakdown
+                      </h3>
+                      <p className="text-xs text-[#7A5C38]">
+                        Live catalog availability across all products
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                        data.ecommerce.inventory.soldOutCount > 0
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {data.ecommerce.inventory.soldOutCount} Sold Out
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="rounded-xl border border-[#E6DAC4]/80 bg-white p-3">
+                      <p className="text-xs text-[#7A5C38]">Total Products</p>
+                      <p className="text-lg font-bold text-[#5E121B] mt-0.5 tabular-nums">
+                        {data.ecommerce.inventory.totalProducts}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200/80 bg-white p-3">
+                      <p className="text-xs text-[#7A5C38]">In Stock</p>
+                      <p className="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">
+                        {data.ecommerce.inventory.inStockCount}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-amber-200/80 bg-white p-3">
+                      <p className="text-xs text-[#7A5C38]">Low Stock (&lt; 20)</p>
+                      <p className="text-lg font-bold text-amber-700 mt-0.5 tabular-nums">
+                        {data.ecommerce.inventory.lowStockCount}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-red-200/80 bg-white p-3">
+                      <p className="text-xs text-[#7A5C38]">Sold Out</p>
+                      <p
+                        className={`text-lg font-bold mt-0.5 tabular-nums ${
+                          data.ecommerce.inventory.soldOutCount > 0 ? 'text-red-600' : 'text-[#5E121B]'
+                        }`}
+                      >
+                        {data.ecommerce.inventory.soldOutCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  {data.ecommerce.inventory.soldOutProducts.length > 0 ||
+                  data.ecommerce.inventory.lowStockProducts.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-[#E6DAC4] bg-white p-3.5">
+                        <p className="text-xs font-bold text-red-700 mb-2">
+                          Sold Out Products ({data.ecommerce.inventory.soldOutCount})
+                        </p>
+                        {data.ecommerce.inventory.soldOutProducts.length > 0 ? (
+                          <div className="space-y-2">
+                            {data.ecommerce.inventory.soldOutProducts.map((sp) => (
+                              <div
+                                key={`soldout-${sp.id}-${sp.name}`}
+                                className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[#E6DAC4]/50 last:border-b-0"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-[#3D0D14] truncate">{sp.name}</p>
+                                  <p className="text-[11px] text-[#7A5C38]">
+                                    {sp.category} · {sp.sales} total sold
+                                  </p>
+                                </div>
+                                <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                                  Sold Out
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-emerald-700">
+                            0 products sold out — all items have stock available.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl border border-[#E6DAC4] bg-white p-3.5">
+                        <p className="text-xs font-bold text-amber-800 mb-2">
+                          Low Stock Products ({data.ecommerce.inventory.lowStockCount})
+                        </p>
+                        {data.ecommerce.inventory.lowStockProducts.length > 0 ? (
+                          <div className="space-y-2">
+                            {data.ecommerce.inventory.lowStockProducts.map((lp) => (
+                              <div
+                                key={`lowstock-${lp.id}-${lp.name}`}
+                                className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[#E6DAC4]/50 last:border-b-0"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-[#3D0D14] truncate">{lp.name}</p>
+                                  <p className="text-[11px] text-[#7A5C38]">
+                                    {lp.category} · {lp.sales} total sold
+                                  </p>
+                                </div>
+                                <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+                                  {lp.stock} left
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#7A5C38]">No low-stock products right now.</p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-emerald-700 font-medium">
+                      All {data.ecommerce.inventory.totalProducts} catalog products are currently well stocked (0 sold out).
+                    </p>
+                  )}
+                </div>
+              )}
+
               {data.ecommerce.bestSellingProducts.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-[#E6DAC4] bg-[#F4EBDC]/65 text-left text-xs font-semibold uppercase tracking-wider text-[#5E121B]">
                         <th className="py-2.5 px-3">Product</th>
+                        <th className="py-2.5 px-3">Stock</th>
                         <th className="py-2.5 px-3 text-right">Views</th>
                         <th className="py-2.5 px-3 text-right">Units Sold</th>
                         <th className="py-2.5 px-3 text-right">Revenue</th>
@@ -907,6 +1063,23 @@ export default function StandaloneAnalyticsPage() {
                           <td className="py-2.5 px-3 font-semibold text-[#3D0D14] flex items-center gap-2">
                             <Package className="w-4 h-4 text-[#9E6822] shrink-0" />
                             <span className="truncate max-w-[260px]">{p.name}</span>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {p.stockStatus === 'Sold Out' ? (
+                              <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                                Sold Out
+                              </span>
+                            ) : p.stockStatus === 'Low Stock' ? (
+                              <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+                                Low ({p.stock})
+                              </span>
+                            ) : p.stockStatus === 'In Stock' ? (
+                              <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                                In Stock ({p.stock})
+                              </span>
+                            ) : (
+                              <span className="text-xs text-[#7A5C38]">—</span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums text-[#7A5C38]">{p.views}</td>
                           <td className="py-2.5 px-3 text-right tabular-nums text-[#5A3A1E] font-medium">{p.units}</td>
