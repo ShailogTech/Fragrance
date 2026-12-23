@@ -1,0 +1,83 @@
+/* Scoped Shri Fragrance Suite theme styles for Admin Dashboard UI only */
+
+.suite-float-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: 26px 18px 28px 20px / 20px 28px 18px 26px;
+  border: 1.5px solid rgba(92, 10, 27, 0.24);
+  box-shadow:
+    6px 8px 0px -1px rgba(92, 10, 27, 0.1),
+    12px 18px 30px -10px rgba(31, 18, 21, 0.1),
+    0 2px 6px -1px rgba(31, 18, 21, 0.05);
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.suite-float-card:nth-child(even) {
+  border-radius: 20px 28px 18px 26px / 26px 18px 28px 20px;
+  box-shadow:
+    -6px 8px 0px -1px rgba(234, 179, 8, 0.22),
+    -12px 18px 30px -10px rgba(31, 18, 21, 0.1),
+    0 2px 6px -1px rgba(31, 18, 21, 0.05);
+}
+
+.suite-float-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(92, 10, 27, 0.42);
+  box-shadow:
+    0px 12px 0px -3px rgba(92, 10, 27, 0.13),
+    0px 22px 38px -12px rgba(92, 10, 27, 0.18);
+}
+
+.suite-dark .suite-float-card {
+  border-color: rgba(234, 179, 8, 0.32);
+  box-shadow:
+    6px 8px 0px -1px rgba(234, 179, 8, 0.18),
+    14px 22px 38px -10px rgba(0, 0, 0, 0.65),
+    0 2px 8px -2px rgba(0, 0, 0, 0.45);
+}
+
+.suite-dark .suite-float-card:nth-child(even) {
+  box-shadow:
+    -6px 8px 0px -1px rgba(190, 18, 60, 0.25),
+    -14px 22px 38px -10px rgba(0, 0, 0, 0.65),
+    0 2px 8px -2px rgba(0, 0, 0, 0.45);
+}
+
+.suite-dark .suite-float-card:hover {
+  border-color: rgba(234, 179, 8, 0.55);
+  box-shadow:
+    0px 12px 0px -3px rgba(234, 179, 8, 0.24),
+    0px 24px 42px -12px rgba(0, 0, 0, 0.78);
+}
+
+.suite-caricature-stage {
+  box-shadow: 0 12px 24px -8px rgba(31, 18, 21, 0.16);
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.suite-float-card:hover .suite-caricature-stage {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 18px 30px -10px rgba(92, 10, 27, 0.22);
+}
+
+.suite-caricature-stage img {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.suite-float-card:hover .suite-caricature-stage img {
+  transform: scale(1.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suite-float-card,
+  .suite-caricature-stage,
+  .suite-caricature-stage img {
+    transition: none !important;
+    transform: none !important;
+  }
+}

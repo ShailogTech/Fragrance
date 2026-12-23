@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import './admin-suite.css'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ProductImage } from '@/components/ProductImage'
@@ -90,6 +91,9 @@ import {
   LogOut,
   Boxes,
   ExternalLink,
+  Sparkles,
+  Sun,
+  Moon,
 } from 'lucide-react'
 
 // ====== TYPES ======
@@ -323,6 +327,8 @@ export default function AdminDashboard() {
   // Responsive sidebar state (desktop starts open, mobile starts closed so no overlap on load)
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [suiteTheme, setSuiteTheme] = useState<'light' | 'dark'>('light')
+  const isDark = suiteTheme === 'dark'
   const [activeNav, setActiveNav] = useState<AdminSection>('dashboard')
   const [profileOpen, setProfileOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
@@ -1373,29 +1379,173 @@ export default function AdminDashboard() {
     const activeCount = products.filter((p) => p.status === 'Active' && p.stock >= lowStockThreshold).length
     const lowOnlyCount = Math.max(0, products.length - activeCount - outOfStockCount)
 
+    const pendingDispatches = overviewMetrics.processingCount + overviewMetrics.confirmedCount
+
     return (
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Overview</h2>
-            <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
-              Live store operations for Shri Fragrance
-            </p>
+      <div className="space-y-7">
+        {/* Hero Store Overview Banner */}
+        <section
+          className={`suite-float-card rounded-3xl p-6 lg:p-8 ${
+            isDark ? 'bg-[#1C1014]' : 'bg-white'
+          }`}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+            <div className="lg:col-span-6 flex flex-col gap-4">
+              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#FEF08A] text-[#78350F] text-xs font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Salem Operations Pulse</span>
+              </div>
+              <div>
+                <h2 className={`text-3xl lg:text-4xl font-extrabold tracking-tight ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
+                  Store Overview
+                </h2>
+                <p className={`text-sm lg:text-base mt-2 leading-relaxed ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
+                  Live store operations for Shri Fragrance — monitor catalog inventory, temple &amp; D2C orders, and customer growth in one workspace.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <span className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tabular-nums ${isDark ? 'bg-emerald-400/15 text-emerald-300' : 'bg-[#D1FAE5] text-[#065F46]'}`}>
+                  <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-emerald-400' : 'bg-[#065F46]'}`} />
+                  {formatCurrency(overviewMetrics.totalRevenue)} Revenue ({overviewMetrics.totalOrders} orders)
+                </span>
+                <span className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tabular-nums ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-[#FCE7EC] text-[#5C0A1B]'}`}>
+                  <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-rose-400' : 'bg-[#5C0A1B]'}`} />
+                  {pendingDispatches} Pending Dispatches
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void loadAllDashboardData()}
+                  disabled={dataLoading}
+                  className={`rounded-full text-xs h-8 gap-1.5 ${
+                    isDark
+                      ? 'border-[#3D232B] bg-[#26161B] text-[#FAF6F0] hover:bg-[#3D232B]'
+                      : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#5C0A1B] hover:bg-[#FCE7EC]/60'
+                  }`}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <div
+                className={`suite-caricature-stage w-full rounded-3xl overflow-hidden border ${
+                  isDark ? 'border-[#3D232B] bg-[#26161B]' : 'border-[#E5DDD8] bg-[#FAF8F6]'
+                }`}
+              >
+                <Image
+                  src="/images/admin-theme/image_2.png"
+                  alt="Shri Fragrance store overview illustration"
+                  width={960}
+                  height={540}
+                  className="w-full h-56 lg:h-64 object-cover"
+                  priority
+                />
+              </div>
+            </div>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void loadAllDashboardData()}
-            disabled={dataLoading}
-            className="self-start sm:self-auto border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] text-xs h-9 gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
-            <span>Refresh Data</span>
-          </Button>
-        </div>
+        </section>
+
+        {/* Departments & Feature Highlights */}
+        <section aria-label="Department Highlights" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className={`text-lg sm:text-xl font-bold ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
+              Departments &amp; Feature Highlights
+            </h3>
+            <span className={`text-xs font-semibold ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
+              Select any department to open its workspace
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            {[
+              {
+                tag: 'Catalog',
+                metric: `${overviewMetrics.activeProducts} Active`,
+                title: 'Product Catalog',
+                desc: `${overviewMetrics.totalProducts} total SKUs synced`,
+                img: '/images/admin-theme/image_3.png',
+                target: 'products' as AdminSection,
+                tagCls: isDark ? 'text-rose-300' : 'text-[#5C0A1B]',
+                metricCls: isDark ? 'text-emerald-400' : 'text-[#065F46]',
+              },
+              {
+                tag: 'Orders',
+                metric: formatCurrency(overviewMetrics.totalRevenue),
+                title: 'Orders & Dispatch',
+                desc: `${overviewMetrics.totalOrders} total · ${pendingDispatches} pending`,
+                img: '/images/admin-theme/image_4.png',
+                target: 'orders' as AdminSection,
+                tagCls: isDark ? 'text-yellow-300' : 'text-[#78350F]',
+                metricCls: isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]',
+              },
+              {
+                tag: 'Directory',
+                metric: `${overviewMetrics.totalCustomers} Accounts`,
+                title: 'Customers',
+                desc: 'Registered buyers & order history',
+                img: '/images/admin-theme/image_5.png',
+                target: 'customers' as AdminSection,
+                tagCls: isDark ? 'text-rose-300' : 'text-[#5C0A1B]',
+                metricCls: isDark ? 'text-emerald-400' : 'text-[#065F46]',
+              },
+              {
+                tag: 'Stock Watch',
+                metric: `${overviewMetrics.lowStockProducts} Low`,
+                title: 'Inventory Alerts',
+                desc: `Items below ${lowStockThreshold} units`,
+                img: '/images/admin-theme/image_6.png',
+                target: 'products' as AdminSection,
+                tagCls: isDark ? 'text-rose-400' : 'text-[#991B1B]',
+                metricCls: overviewMetrics.lowStockProducts > 0 ? 'text-[#991B1B]' : isDark ? 'text-emerald-400' : 'text-[#065F46]',
+              },
+            ].map((dept) => (
+              <button
+                key={dept.title}
+                type="button"
+                onClick={() => setActiveNav(dept.target)}
+                className={`suite-float-card text-left rounded-3xl p-4 flex flex-col gap-4 cursor-pointer ${
+                  isDark ? 'bg-[#1C1014]' : 'bg-white'
+                }`}
+              >
+                <div
+                  className={`suite-caricature-stage w-full h-36 rounded-2xl overflow-hidden border ${
+                    isDark ? 'border-[#3D232B] bg-[#26161B]' : 'border-[#E5DDD8] bg-[#FAF8F6]'
+                  }`}
+                >
+                  <Image
+                    src={dept.img}
+                    alt={dept.title}
+                    width={480}
+                    height={280}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex flex-col gap-1 px-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${dept.tagCls}`}>
+                      {dept.tag}
+                    </span>
+                    <span className={`font-mono text-xs font-bold tabular-nums ${dept.metricCls}`}>
+                      {dept.metric}
+                    </span>
+                  </div>
+                  <h4 className={`text-lg font-bold ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
+                    {dept.title}
+                  </h4>
+                  <p className={`text-xs ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
+                    {dept.desc}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* 6 Real Database KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {kpiCards.map((card) => {
             const isWarning = card.label === 'Low Stock Products' && overviewMetrics.lowStockProducts > 0
             return (
@@ -1403,32 +1553,36 @@ export default function AdminDashboard() {
                 key={card.label}
                 type="button"
                 onClick={() => setActiveNav(card.target)}
-                className="group text-left rounded-2xl border border-[#E6DAC4] border-t-[3px] border-t-[#F5C518] bg-white hover:border-[#EAB308] p-5 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
+                className={`suite-float-card group text-left rounded-3xl p-5 cursor-pointer flex flex-col justify-between ${
+                  isDark ? 'bg-[#1C1014]' : 'bg-white'
+                }`}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A5C38]">
+                  <span className={`text-xs font-bold uppercase tracking-[0.08em] ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
                     {card.label}
                   </span>
                   <span
                     className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
                       isWarning
                         ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : 'bg-[#FEF9E7] text-[#8A5A00] border-[#F5C518]/50 group-hover:bg-[#F5C518] group-hover:text-[#3D0D14] group-hover:border-[#F5C518]'
+                        : isDark
+                          ? 'bg-[#26161B] text-[#FEF08A] border-[#3D232B] group-hover:bg-[#5C0A1B]'
+                          : 'bg-[#FEF08A]/60 text-[#78350F] border-[#EAB308]/40 group-hover:bg-[#5C0A1B] group-hover:text-[#FEF08A] group-hover:border-[#5C0A1B]'
                     }`}
                   >
                     <card.icon className="w-4 h-4" />
                   </span>
                 </div>
 
-                <p className="mt-3 text-2xl sm:text-[28px] font-bold text-[#3D0D14] tabular-nums tracking-tight truncate">
+                <p className={`mt-3 text-2xl sm:text-[28px] font-extrabold tabular-nums tracking-tight truncate ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
                   {card.value}
                 </p>
 
-                <div className="mt-3 pt-2.5 border-t border-[#E6DAC4]/60 flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#7A5C38] truncate">{card.hint}</span>
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#5E121B] shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <div className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 ${isDark ? 'border-[#3D232B]' : 'border-[#E5DDD8]'}`}>
+                  <span className={`text-xs truncate ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>{card.hint}</span>
+                  <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold shrink-0 group-hover:translate-x-0.5 transition-transform ${isDark ? 'text-[#FEF08A]' : 'text-[#5C0A1B]'}`}>
                     View
-                    <ChevronRight className="w-3.5 h-3.5 text-[#D99B00]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#EAB308]" />
                   </span>
                 </div>
               </button>
@@ -1437,20 +1591,24 @@ export default function AdminDashboard() {
         </div>
 
         {/* Sales Overview + Inventory Summary */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <Card className="lg:col-span-2 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className={`suite-float-card lg:col-span-2 rounded-3xl ${isDark ? 'bg-[#1C1014] text-[#FAF6F0]' : 'bg-white'}`}>
+            <CardHeader className={`pb-3 border-b flex flex-row items-center justify-between ${isDark ? 'border-[#3D232B]' : 'border-[#E5DDD8]'}`}>
               <div>
-                <CardTitle className="text-base font-bold text-[#5E121B]">Sales Overview</CardTitle>
-                <p className="text-xs text-[#7A5C38] mt-0.5">Daily order revenue &amp; volume</p>
+                <CardTitle className={`text-base font-bold ${isDark ? 'text-[#FAF6F0]' : 'text-[#5C0A1B]'}`}>Sales Overview</CardTitle>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>Daily order revenue &amp; volume</p>
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveNav('analytics')}
-                className="text-xs border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5 h-8"
+                className={`text-xs rounded-full gap-1.5 h-8 ${
+                  isDark
+                    ? 'border-[#3D232B] bg-[#26161B] text-[#FEF08A] hover:bg-[#3D232B]'
+                    : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#5C0A1B] hover:bg-[#FCE7EC]/60'
+                }`}
               >
-                <TrendingUp className="w-3.5 h-3.5 text-[#B88A3B]" />
+                <TrendingUp className="w-3.5 h-3.5 text-[#EAB308]" />
                 <span>Full Analytics</span>
               </Button>
             </CardHeader>
@@ -2764,95 +2922,217 @@ export default function AdminDashboard() {
     )
   }
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#4B0F1A] via-[#430D17] to-[#340811] text-[#FAF6EE]">
-      {/* Official Brand Logo */}
-      <div className="px-4 py-4 border-b border-[#F5C518]/25 flex items-center justify-between gap-2 bg-[#380912]">
-        <Link href="/" className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#FAF6EE] border border-[#F5C518]/75 p-1 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(245,197,24,0.18)]">
-            <Image
-              src={BRAND_LOGO_URL}
-              alt="Shri Fragrance"
-              width={40}
-              height={32}
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-bold tracking-[0.06em] text-[#FAF6EE] truncate">
-              SHRI FRAGRANCE
-            </p>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F5C518]">
-              Admin Suite
-            </p>
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileSidebarOpen(false)}
-          aria-label="Close menu"
-          className="lg:hidden p-1.5 rounded-lg border border-[#D4A853]/40 bg-[#4B0F1A] text-[#FAF6EE]"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+  const pendingNavCount = overviewMetrics.processingCount + overviewMetrics.confirmedCount
 
-      {/* Navigation */}
-      <nav aria-label="Admin Navigation" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F5C518]/75">
-          Management
-        </p>
-        {NAV_ITEMS.map((item) => {
-          const active = activeNav === item.key
-          return (
+  const sidebarContent = (
+    <div
+      className={`flex flex-col justify-between h-full p-5 rounded-3xl border shadow-[0_10px_28px_-8px_rgba(31,18,21,0.08)] transition-colors ${
+        isDark
+          ? 'bg-[#1C1014] border-[#3D232B] text-[#FAF6F0]'
+          : 'bg-white border-[#E5DDD8] text-[#1F1215]'
+      }`}
+    >
+      <div className="flex flex-col gap-5 min-h-0 overflow-y-auto">
+        {/* Brand Card */}
+        <div
+          className={`flex items-center justify-between gap-2 rounded-2xl p-3 border ${
+            isDark
+              ? 'bg-[#26161B] border-[#3D232B]'
+              : 'bg-[#FAF8F6] border-[#E5DDD8]'
+          }`}
+        >
+          <Link href="/" className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#5C0A1B] text-[#FEF08A] p-1 flex items-center justify-center shrink-0 shadow-xs">
+              <Image
+                src={BRAND_LOGO_URL}
+                alt="Shri Fragrance"
+                width={40}
+                height={32}
+                className="w-full h-full object-contain rounded-lg bg-white/95 p-0.5"
+              />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm font-bold leading-tight truncate">Shri Fragrance</span>
+              <span className={`text-xs font-semibold ${isDark ? 'text-emerald-400' : 'text-[#065F46]'}`}>
+                Admin · Salem
+              </span>
+            </div>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Close menu"
+            className={`lg:hidden p-1.5 rounded-full border ${
+              isDark ? 'bg-[#1C1014] border-[#3D232B] text-[#FAF6F0]' : 'bg-white border-[#E5DDD8] text-[#1F1215]'
+            }`}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Suite Navigation */}
+        <nav aria-label="Admin Navigation" className="flex flex-col gap-2">
+          {NAV_ITEMS.map((item) => {
+            const active = activeNav === item.key
+            const badgeVal =
+              item.key === 'orders'
+                ? pendingNavCount
+                : item.key === 'products'
+                  ? products.length
+                  : null
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setActiveNav(item.key)
+                  setMobileSidebarOpen(false)
+                }}
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-sm transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#5C0A1B] text-white font-semibold shadow-xs'
+                    : isDark
+                      ? 'bg-[#26161B] border border-[#3D232B] text-[#FAF6F0] hover:border-[#EAB308]/50 font-medium'
+                      : 'bg-white border border-[#E5DDD8] text-[#1F1215] hover:shadow-sm hover:-translate-y-0.5 font-medium'
+                }`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <item.icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active
+                        ? 'text-[#FEF08A]'
+                        : item.key === 'orders'
+                          ? 'text-[#78350F]'
+                          : item.key === 'products'
+                            ? 'text-[#065F46]'
+                            : item.key === 'analytics'
+                              ? 'text-[#EAB308]'
+                              : 'text-[#5C0A1B]'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {active ? (
+                  <span className="w-2 h-2 rounded-full bg-[#FEF08A] shrink-0" />
+                ) : badgeVal !== null && badgeVal > 0 ? (
+                  <span
+                    className={`inline-flex items-center justify-center min-w-6 h-5 px-2 rounded-full font-mono text-xs font-bold tabular-nums ${
+                      item.key === 'orders'
+                        ? isDark
+                          ? 'bg-yellow-400/20 text-yellow-300'
+                          : 'bg-[#FEF08A] text-[#78350F]'
+                        : isDark
+                          ? 'text-[#C8B6BC]'
+                          : 'text-[#5C4D52]'
+                    }`}
+                  >
+                    {badgeVal}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* Suite Theme Switch Card */}
+        <div
+          className={`p-3.5 rounded-2xl border flex flex-col gap-2 ${
+            isDark ? 'bg-[#26161B] border-[#3D232B]' : 'bg-[#FAF8F6] border-[#E5DDD8]'
+          }`}
+        >
+          <span className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
+            Suite Theme
+          </span>
+          <div className="grid grid-cols-2 gap-2">
             <button
-              key={item.key}
               type="button"
-              onClick={() => {
-                setActiveNav(item.key)
-                setMobileSidebarOpen(false)
-              }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                active
-                  ? 'bg-[#F5C518] text-[#3D0D14] shadow-sm font-bold border border-[#FDE047]/70'
-                  : 'text-[#FAF6EE]/85 hover:bg-white/10 hover:text-white'
+              onClick={() => setSuiteTheme('light')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                !isDark
+                  ? 'bg-[#5C0A1B] text-white shadow-xs'
+                  : 'bg-[#1C1014] border border-[#3D232B] text-[#FAF6F0]'
               }`}
             >
-              <item.icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#3D0D14]' : 'text-[#F5C518]'}`} />
-              <span>{item.label}</span>
+              Light
             </button>
-          )
-        })}
-      </nav>
+            <button
+              type="button"
+              onClick={() => setSuiteTheme('dark')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isDark
+                  ? 'bg-[#5C0A1B] text-white shadow-xs'
+                  : 'bg-white border border-[#E5DDD8] text-[#1F1215]'
+              }`}
+            >
+              Dark
+            </button>
+          </div>
+        </div>
+      </div>
 
-      {/* Storefront & Sign Out */}
-      <div className="px-3 py-3 border-t border-[#D4A853]/25 bg-[#3A0A14] space-y-1.5">
+      {/* Storefront & Admin Profile Card */}
+      <div className="flex flex-col gap-2.5 pt-4">
         <Link
           href="/"
-          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#FAF6EE] bg-white/10 border border-[#D4A853]/35 hover:bg-white/15 transition-colors"
+          className={`px-3.5 py-2 rounded-2xl border flex items-center justify-between transition-colors ${
+            isDark
+              ? 'bg-[#26161B] border-[#3D232B] hover:border-[#EAB308]/40'
+              : 'bg-[#FAF8F6] border-[#E5DDD8] hover:border-[#5C0A1B]/40'
+          }`}
         >
-          <Home className="w-4 h-4 text-[#E5C16C] shrink-0" />
-          <span>View Storefront</span>
-          <ArrowLeft className="w-3.5 h-3.5 ml-auto text-[#E5C16C]" />
+          <span className={`text-xs font-semibold ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
+            shrifragrance.in
+          </span>
+          <ExternalLink className={`w-3.5 h-3.5 ${isDark ? 'text-emerald-400' : 'text-[#065F46]'}`} />
         </Link>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#FAF6EE]/90 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+        <div
+          className={`flex items-center justify-between gap-2 p-2.5 rounded-2xl border shadow-xs ${
+            isDark ? 'bg-[#26161B] border-[#3D232B]' : 'bg-white border-[#E5DDD8]'
+          }`}
         >
-          <LogOut className="w-4 h-4 text-[#E5C16C] shrink-0" />
-          <span>Sign Out</span>
-        </button>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Image
+              src="/images/admin-theme/image_1.png"
+              alt={session.name || 'Admin'}
+              width={44}
+              height={44}
+              className={`w-10 h-10 rounded-xl object-cover border shrink-0 ${
+                isDark ? 'border-[#3D232B]' : 'border-[#E5DDD8]'
+              }`}
+            />
+            <div className="flex flex-col min-w-0">
+              <span className="text-xs font-bold truncate">{session.name || 'Admin'}</span>
+              <span className={`text-[11px] truncate ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
+                Store Manager
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            aria-label="Sign Out"
+            className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+              isDark
+                ? 'border-[#3D232B] text-[#C8B6BC] hover:bg-[#5C0A1B] hover:text-white'
+                : 'border-[#E5DDD8] text-[#5C4D52] hover:bg-[#FCE7EC] hover:text-[#5C0A1B]'
+            }`}
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   )
 
   return (
-    <div className="flex min-h-screen bg-[#FAF6EE] text-[#2D1410]">
-      {/* Desktop Collapsible Sidebar */}
+    <div
+      className={`suite-root ${isDark ? 'suite-dark bg-[#120A0D] text-[#FAF6F0]' : 'bg-[#F4F5F7] text-[#1F1215]'} flex flex-col lg:flex-row min-h-screen lg:gap-6 lg:p-6 transition-colors duration-200`}
+    >
+      {/* Desktop Collapsible Floating Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-0 h-screen border-r border-[#3A0A14] transition-all duration-200 overflow-hidden ${
-          desktopSidebarOpen ? 'w-64' : 'w-0 border-r-0'
+        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-6 h-[calc(100vh-3rem)] transition-all duration-200 overflow-hidden ${
+          desktopSidebarOpen ? 'w-64' : 'w-0'
         }`}
       >
         <div className="w-64 h-full">{sidebarContent}</div>
@@ -2860,8 +3140,8 @@ export default function AdminDashboard() {
 
       {/* Mobile Collapsible Drawer */}
       {mobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-72 max-w-[85vw] h-full border-r border-[#3A0A14] shadow-xl">
+        <div className="fixed inset-0 z-50 lg:hidden flex p-3">
+          <div className="w-72 max-w-[85vw] h-full shadow-2xl">
             {sidebarContent}
           </div>
           <div
@@ -2872,62 +3152,96 @@ export default function AdminDashboard() {
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar (Clean Elevated Header with Logo Yellow Accent) */}
-        <header className="sticky top-0 z-30 bg-white/95 border-b-2 border-[#F5C518]/70 shadow-2xs px-3 sm:px-6 py-3 flex items-center gap-2.5 sm:gap-4">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                setMobileSidebarOpen(true)
-              } else {
-                setDesktopSidebarOpen((v) => !v)
-              }
-            }}
-            aria-label="Toggle sidebar menu"
-            className="h-9 px-2.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5"
-          >
-            <Menu className="w-4 h-4" />
-            <span className="hidden sm:inline text-xs font-semibold">Menu</span>
-          </Button>
-
-          {/* Breadcrumb */}
-          <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-1.5 text-xs shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveNav('dashboard')}
-              className="font-medium text-[#7A5C38] hover:text-[#5E121B] cursor-pointer"
+      <div className="flex-1 flex flex-col min-w-0 gap-6 p-4 lg:p-0">
+        {/* Top Floating Header */}
+        <header
+          className={`sticky top-4 z-30 backdrop-blur-md border rounded-2xl shadow-[0_10px_28px_-8px_rgba(31,18,21,0.08)] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-[#1C1014]/95 border-[#3D232B]'
+              : 'bg-white/95 border-[#E5DDD8]'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                  setMobileSidebarOpen(true)
+                } else {
+                  setDesktopSidebarOpen((v) => !v)
+                }
+              }}
+              aria-label="Toggle sidebar menu"
+              className={`h-9 w-9 p-0 rounded-xl ${
+                isDark
+                  ? 'border-[#3D232B] bg-[#26161B] text-[#FAF6F0] hover:bg-[#3D232B]'
+                  : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#1F1215] hover:bg-[#FCE7EC]/50'
+              }`}
             >
-              Admin
-            </button>
-            <ChevronRight className="w-3.5 h-3.5 text-[#B88A3B]" />
-            <span className="font-semibold text-[#5E121B]">{SECTION_META[activeNav].title}</span>
-          </nav>
+              <Menu className="w-4 h-4" />
+            </Button>
 
-          {/* Global Search */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9E6822]" />
-            <Input
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder={`Search ${activeNav === 'dashboard' ? 'products, orders, customers' : activeNav}...`}
-              aria-label="Search admin dashboard"
-              className="pl-9 pr-8 h-9 text-xs sm:text-sm bg-white border-[#E6DAC4] focus:border-[#5E121B]"
-            />
-            {globalSearch && (
-              <button
-                type="button"
-                onClick={() => setGlobalSearch('')}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A5C38] hover:text-[#5E121B]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+            <span
+              className={`text-[11px] sm:text-xs font-bold uppercase tracking-wider truncate ${
+                isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'
+              }`}
+            >
+              Atelier Command · {SECTION_META[activeNav].title}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 ml-auto shrink-0">
+          <div className="flex items-center gap-2.5 ml-auto flex-wrap">
+            {/* Global Search */}
+            <div className="relative hidden sm:block">
+              <Search
+                className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
+                  isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'
+                }`}
+              />
+              <Input
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder={`Search ${activeNav === 'dashboard' ? 'orders or SKU...' : `${activeNav}...`}`}
+                aria-label="Search admin dashboard"
+                className={`pl-10 pr-8 h-9 w-52 md:w-60 rounded-xl text-xs sm:text-sm ${
+                  isDark
+                    ? 'bg-[#26161B] border-[#3D232B] text-[#FAF6F0] placeholder:text-[#C8B6BC]'
+                    : 'bg-[#FAF8F6] border-[#E5DDD8] text-[#1F1215] placeholder:text-[#5C4D52]'
+                }`}
+              />
+              {globalSearch && (
+                <button
+                  type="button"
+                  onClick={() => setGlobalSearch('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C4D52] hover:text-[#5C0A1B]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Theme Toggle Pill */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSuiteTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              aria-label="Toggle color mode"
+              className={`h-9 px-3 rounded-xl text-xs font-bold gap-1.5 ${
+                isDark
+                  ? 'border-[#3D232B] bg-[#26161B] text-[#FAF6F0] hover:bg-[#3D232B]'
+                  : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#1F1215] hover:bg-[#FEF08A]/40'
+              }`}
+            >
+              {isDark ? (
+                <Sun className="w-3.5 h-3.5 text-yellow-400" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-[#78350F]" />
+              )}
+              <span className="hidden md:inline">Theme</span>
+            </Button>
             {/* Notifications */}
             <Dialog>
               <DialogTrigger asChild>
@@ -2981,6 +3295,17 @@ export default function AdminDashboard() {
                 </div>
               </DialogContent>
             </Dialog>
+
+            {/* Primary Add Product Action */}
+            <Button
+              type="button"
+              size="sm"
+              onClick={openAddProduct}
+              className="h-9 px-3.5 rounded-xl bg-[#5C0A1B] hover:bg-[#450714] text-white text-xs font-semibold shadow-xs gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Add Product</span>
+            </Button>
 
             {/* Profile Menu */}
             <div className="relative">
