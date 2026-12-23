@@ -91,7 +91,6 @@ import {
   LogOut,
   Boxes,
   ExternalLink,
-  Sparkles,
   Sun,
   Moon,
 } from 'lucide-react'
@@ -329,6 +328,29 @@ export default function AdminDashboard() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [suiteTheme, setSuiteTheme] = useState<'light' | 'dark'>('light')
   const isDark = suiteTheme === 'dark'
+  const [greetingText, setGreetingText] = useState<string>(() => {
+    const hour = new Date().getHours()
+    if (hour >= 5 && hour < 12) return 'Good Morning'
+    if (hour >= 12 && hour < 17) return 'Good Afternoon'
+    if (hour >= 17 && hour < 21) return 'Good Evening'
+    return 'Good Night'
+  })
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const hour = new Date().getHours()
+      const next =
+        hour >= 5 && hour < 12
+          ? 'Good Morning'
+          : hour >= 12 && hour < 17
+            ? 'Good Afternoon'
+            : hour >= 17 && hour < 21
+              ? 'Good Evening'
+              : 'Good Night'
+      setGreetingText(next)
+    }, 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [activeNav, setActiveNav] = useState<AdminSection>('dashboard')
   const [profileOpen, setProfileOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
@@ -1379,54 +1401,25 @@ export default function AdminDashboard() {
     const activeCount = products.filter((p) => p.status === 'Active' && p.stock >= lowStockThreshold).length
     const lowOnlyCount = Math.max(0, products.length - activeCount - outOfStockCount)
 
-    const pendingDispatches = overviewMetrics.processingCount + overviewMetrics.confirmedCount
+    const adminDisplayName = session?.name?.trim() || 'Admin'
 
     return (
-      <div className="space-y-7">
-        {/* Hero Store Overview Banner */}
+      <div className="space-y-6">
+        {/* Hero Admin Greeting Banner */}
         <section
           className={`suite-float-card rounded-3xl p-6 lg:p-8 ${
             isDark ? 'bg-[#1C1014]' : 'bg-white'
           }`}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-            <div className="lg:col-span-6 flex flex-col gap-4">
-              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#FEF08A] text-[#78350F] text-xs font-bold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Salem Operations Pulse</span>
-              </div>
-              <div>
-                <h2 className={`text-3xl lg:text-4xl font-extrabold tracking-tight ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
-                  Store Overview
-                </h2>
-                <p className={`text-sm lg:text-base mt-2 leading-relaxed ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-                  Live store operations for Shri Fragrance — monitor catalog inventory, temple &amp; D2C orders, and customer growth in one workspace.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <span className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tabular-nums ${isDark ? 'bg-emerald-400/15 text-emerald-300' : 'bg-[#D1FAE5] text-[#065F46]'}`}>
-                  <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-emerald-400' : 'bg-[#065F46]'}`} />
-                  {formatCurrency(overviewMetrics.totalRevenue)} Revenue ({overviewMetrics.totalOrders} orders)
-                </span>
-                <span className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tabular-nums ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-[#FCE7EC] text-[#5C0A1B]'}`}>
-                  <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-rose-400' : 'bg-[#5C0A1B]'}`} />
-                  {pendingDispatches} Pending Dispatches
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void loadAllDashboardData()}
-                  disabled={dataLoading}
-                  className={`rounded-full text-xs h-8 gap-1.5 ${
-                    isDark
-                      ? 'border-[#3D232B] bg-[#26161B] text-[#FAF6F0] hover:bg-[#3D232B]'
-                      : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#5C0A1B] hover:bg-[#FCE7EC]/60'
-                  }`}
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
-                  <span>Refresh</span>
-                </Button>
-              </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="lg:col-span-6 flex items-center">
+              <h2
+                className={`text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight ${
+                  isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'
+                }`}
+              >
+                {greetingText}, {adminDisplayName}!
+              </h2>
             </div>
 
             <div className="lg:col-span-6">
@@ -1437,110 +1430,14 @@ export default function AdminDashboard() {
               >
                 <Image
                   src="/images/admin-theme/image_2.png"
-                  alt="Shri Fragrance store overview illustration"
+                  alt="Shri Fragrance Tamil heritage illustration"
                   width={960}
                   height={540}
-                  className="w-full h-56 lg:h-64 object-cover"
+                  className="w-full h-52 sm:h-56 lg:h-64 object-cover"
                   priority
                 />
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* Departments & Feature Highlights */}
-        <section aria-label="Department Highlights" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className={`text-lg sm:text-xl font-bold ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
-              Departments &amp; Feature Highlights
-            </h3>
-            <span className={`text-xs font-semibold ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-              Select any department to open its workspace
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-            {[
-              {
-                tag: 'Catalog',
-                metric: `${overviewMetrics.activeProducts} Active`,
-                title: 'Product Catalog',
-                desc: `${overviewMetrics.totalProducts} total SKUs synced`,
-                img: '/images/admin-theme/image_3.png',
-                target: 'products' as AdminSection,
-                tagCls: isDark ? 'text-rose-300' : 'text-[#5C0A1B]',
-                metricCls: isDark ? 'text-emerald-400' : 'text-[#065F46]',
-              },
-              {
-                tag: 'Orders',
-                metric: formatCurrency(overviewMetrics.totalRevenue),
-                title: 'Orders & Dispatch',
-                desc: `${overviewMetrics.totalOrders} total · ${pendingDispatches} pending`,
-                img: '/images/admin-theme/image_4.png',
-                target: 'orders' as AdminSection,
-                tagCls: isDark ? 'text-yellow-300' : 'text-[#78350F]',
-                metricCls: isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]',
-              },
-              {
-                tag: 'Directory',
-                metric: `${overviewMetrics.totalCustomers} Accounts`,
-                title: 'Customers',
-                desc: 'Registered buyers & order history',
-                img: '/images/admin-theme/image_5.png',
-                target: 'customers' as AdminSection,
-                tagCls: isDark ? 'text-rose-300' : 'text-[#5C0A1B]',
-                metricCls: isDark ? 'text-emerald-400' : 'text-[#065F46]',
-              },
-              {
-                tag: 'Stock Watch',
-                metric: `${overviewMetrics.lowStockProducts} Low`,
-                title: 'Inventory Alerts',
-                desc: `Items below ${lowStockThreshold} units`,
-                img: '/images/admin-theme/image_6.png',
-                target: 'products' as AdminSection,
-                tagCls: isDark ? 'text-rose-400' : 'text-[#991B1B]',
-                metricCls: overviewMetrics.lowStockProducts > 0 ? 'text-[#991B1B]' : isDark ? 'text-emerald-400' : 'text-[#065F46]',
-              },
-            ].map((dept) => (
-              <button
-                key={dept.title}
-                type="button"
-                onClick={() => setActiveNav(dept.target)}
-                className={`suite-float-card text-left rounded-3xl p-4 flex flex-col gap-4 cursor-pointer ${
-                  isDark ? 'bg-[#1C1014]' : 'bg-white'
-                }`}
-              >
-                <div
-                  className={`suite-caricature-stage w-full h-36 rounded-2xl overflow-hidden border ${
-                    isDark ? 'border-[#3D232B] bg-[#26161B]' : 'border-[#E5DDD8] bg-[#FAF8F6]'
-                  }`}
-                >
-                  <Image
-                    src={dept.img}
-                    alt={dept.title}
-                    width={480}
-                    height={280}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex flex-col gap-1 px-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${dept.tagCls}`}>
-                      {dept.tag}
-                    </span>
-                    <span className={`font-mono text-xs font-bold tabular-nums ${dept.metricCls}`}>
-                      {dept.metric}
-                    </span>
-                  </div>
-                  <h4 className={`text-lg font-bold ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
-                    {dept.title}
-                  </h4>
-                  <p className={`text-xs ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-                    {dept.desc}
-                  </p>
-                </div>
-              </button>
-            ))}
           </div>
         </section>
 
