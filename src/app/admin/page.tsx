@@ -328,6 +328,13 @@ export default function AdminDashboard() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [suiteTheme, setSuiteTheme] = useState<'light' | 'dark'>('light')
   const isDark = suiteTheme === 'dark'
+
+  useEffect(() => {
+    document.body.classList.toggle('suite-dark', isDark)
+    return () => {
+      document.body.classList.remove('suite-dark')
+    }
+  }, [isDark])
   const [greetingText, setGreetingText] = useState<string>(() => {
     const hour = new Date().getHours()
     if (hour >= 5 && hour < 12) return 'Good Morning'
@@ -1514,14 +1521,14 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+          <Card className={`suite-float-card rounded-3xl ${isDark ? 'bg-[#1C1014] text-[#FAF6F0]' : 'bg-white'}`}>
             <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
               <CardTitle className="text-base font-bold text-[#5E121B]">Inventory Summary</CardTitle>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveNav('products')}
-                className="text-xs border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] h-8"
+                className="text-xs rounded-full border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] h-8"
               >
                 Manage
               </Button>

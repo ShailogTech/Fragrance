@@ -81,3 +81,157 @@
     transform: none !important;
   }
 }
+
+/* ====== Dark Mode Coverage Across Cards, Tables, Inputs, Charts & Dialogs ====== */
+
+.suite-dark .bg-white,
+.suite-dark [class*='bg-white/'] {
+  background-color: #1c1014 !important;
+}
+
+.suite-dark .bg-\[\#FAF6EE\],
+.suite-dark [class*='bg-[#FAF6EE]/'],
+.suite-dark .bg-\[\#FAF8F6\] {
+  background-color: #26161b !important;
+}
+
+.suite-dark .bg-\[\#F4EBDC\],
+.suite-dark [class*='bg-[#F4EBDC]/'],
+.suite-dark .bg-\[\#EFE4D2\],
+.suite-dark [class*='bg-[#EFE4D2]/'] {
+  background-color: #2d1a20 !important;
+}
+
+.suite-dark .bg-\[\#FEF9E7\],
+.suite-dark [class*='bg-[#FEF9E7]/'] {
+  background-color: rgba(234, 179, 8, 0.14) !important;
+}
+
+.suite-dark .bg-\[\#FCE7EC\],
+.suite-dark [class*='bg-[#FCE7EC]/'] {
+  background-color: rgba(190, 18, 60, 0.2) !important;
+}
+
+.suite-dark [class*='border-[#E6DAC4]'],
+.suite-dark [class*='border-[#E5DDD8]'] {
+  border-color: #3d232b !important;
+}
+
+.suite-dark .text-\[\#5E121B\],
+.suite-dark .text-\[\#3D0D14\],
+.suite-dark .text-\[\#2D1410\],
+.suite-dark .text-\[\#1F1215\],
+.suite-dark .text-\[\#5A3A1E\] {
+  color: #faf6f0 !important;
+}
+
+.suite-dark .text-\[\#7A5C38\],
+.suite-dark .text-\[\#5C4D52\] {
+  color: #c8b6bc !important;
+}
+
+.suite-dark .text-\[\#9E6822\],
+.suite-dark .text-\[\#B88A3B\],
+.suite-dark .text-\[\#8A5A00\] {
+  color: #fde047 !important;
+}
+
+/* Preserve dark text on bright gold/yellow pills and white text on maroon buttons */
+.suite-dark .bg-\[\#F5C518\],
+.suite-dark .bg-\[\#FEF08A\] {
+  color: #3d0d14 !important;
+}
+
+.suite-dark .bg-\[\#5C0A1B\],
+.suite-dark .bg-\[\#5E121B\] {
+  background-color: #5c0a1b !important;
+  color: #faf6f0 !important;
+}
+
+/* Form controls */
+.suite-dark input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.suite-dark select,
+.suite-dark textarea {
+  background-color: #26161b !important;
+  border-color: #3d232b !important;
+  color: #faf6f0 !important;
+}
+
+.suite-dark input::placeholder,
+.suite-dark textarea::placeholder {
+  color: #9e8a91 !important;
+}
+
+/* Tables */
+.suite-dark table thead tr {
+  background-color: #26161b !important;
+}
+
+.suite-dark table tbody tr:nth-child(even) {
+  background-color: rgba(38, 22, 27, 0.55) !important;
+}
+
+.suite-dark table tbody tr:hover {
+  background-color: #2d1a20 !important;
+}
+
+/* Status pills & alerts in dark mode */
+.suite-dark .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+.suite-dark .text-emerald-700,
+.suite-dark .text-emerald-800 {
+  color: #6ee7b7 !important;
+}
+.suite-dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+
+.suite-dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+.suite-dark .text-amber-700,
+.suite-dark .text-amber-800 {
+  color: #fde047 !important;
+}
+.suite-dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+
+.suite-dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+.suite-dark .text-red-600,
+.suite-dark .text-red-700 {
+  color: #fca5a5 !important;
+}
+.suite-dark .border-red-200 {
+  border-color: rgba(239, 68, 68, 0.32) !important;
+}
+
+.suite-dark .bg-blue-50 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+.suite-dark .text-blue-700 {
+  color: #93c5fd !important;
+}
+
+.suite-dark .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+.suite-dark .text-purple-700 {
+  color: #d8b4fe !important;
+}
+
+/* Recharts in dark mode */
+.suite-dark .recharts-cartesian-axis-tick-value {
+  fill: #c8b6bc !important;
+}
+
+.suite-dark .recharts-cartesian-grid line {
+  stroke: #3d232b !important;
+}
+
+.suite-dark .recharts-legend-item-text {
+  color: #faf6f0 !important;
+}
