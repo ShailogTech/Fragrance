@@ -25,9 +25,13 @@ import { MobileCategoryNav } from '@/components/MobileCategoryNav'
 import { ProductImage } from '@/components/ProductImage'
 import { useClientState } from '@/lib/client-state'
 import {
-  AGARBATHIS_SUBCATEGORIES,
   BRAND_LOGO_URL,
+  getMegaMenuProducts,
+  parseProductPrice,
+  resolveProductImage,
+  resolveProductOriginalPrice,
   searchCatalogProducts,
+  type CategoryTreeNode,
   type SearchResultItem,
 } from '@/lib/catalog-data'
 
@@ -70,7 +74,8 @@ export function Navbar() {
   const displayWishlistCount = safeHydrated ? wishlistCount : 0
 
   const [shopMenuOpen, setShopMenuOpen] = useState(false)
-  const [agarbathiesMenuOpen, setAgarbathiesMenuOpen] = useState(false)
+  const [activeMegaCategory, setActiveMegaCategory] = useState<CategoryTreeNode['key']>('Agarbathis')
+  const [activeMegaSub, setActiveMegaSub] = useState<string | null>(null)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -89,12 +94,12 @@ export function Navbar() {
   const searchSeqRef = useRef(0)
   const overlayHistoryPushedRef = useRef(false)
   const accountHoverRef = useRef(false)
+  const megaCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Track topmost overlay for mobile/browser Back button closing
   const hasActiveOverlay =
     mobileMenuOpen ||
     shopMenuOpen ||
-    agarbathiesMenuOpen ||
     accountMenuOpen ||
     mobileAccountOpen ||
     (suggestionsOpen && searchQuery.trim().length > 0)
@@ -139,11 +144,6 @@ export function Navbar() {
         setShopMenuOpen(false)
         return
       }
-      if (agarbathiesMenuOpen) {
-        overlayHistoryPushedRef.current = false
-        setAgarbathiesMenuOpen(false)
-        return
-      }
       if (accountMenuOpen || mobileAccountOpen) {
         overlayHistoryPushedRef.current = false
         setAccountMenuOpen(false)
@@ -158,7 +158,32 @@ export function Navbar() {
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [mobileMenuOpen, shopMenuOpen, agarbathiesMenuOpen, accountMenuOpen, mobileAccountOpen, suggestionsOpen])
+  }, [mobileMenuOpen, shopMenuOpen, accountMenuOpen, mobileAccountOpen, suggestionsOpen])
+
+  const openMegaMenu = useCallback((catKey?: CategoryTreeNode['key']) => {
+    if (megaCloseTimerRef.current) {
+      clearTimeout(megaCloseTimerRef.current)
+      megaCloseTimerRef.current = null
+    }
+    if (catKey) {
+      setActiveMegaCategory(catKey)
+      setActiveMegaSub(null)
+    }
+    setShopMenuOpen(true)
+  }, [])
+
+  const scheduleCloseMegaMenu = useCallback(() => {
+    if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current)
+    megaCloseTimerRef.current = setTimeout(() => {
+      setShopMenuOpen(false)
+    }, 140)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current)
+    }
+  }, [])
 
   const closeOverlayWithoutNav = useCallback((closer: () => void) => {
     closer()
@@ -175,10 +200,13 @@ export function Navbar() {
   }, [])
 
   const closeOverlayForNav = useCallback(() => {
+    if (megaCloseTimerRef.current) {
+      clearTimeout(megaCloseTimerRef.current)
+      megaCloseTimerRef.current = null
+    }
     overlayHistoryPushedRef.current = false
     setMobileMenuOpen(false)
     setShopMenuOpen(false)
-    setAgarbathiesMenuOpen(false)
     setAccountMenuOpen(false)
     setMobileAccountOpen(false)
     setSuggestionsOpen(false)
@@ -190,18 +218,22 @@ export function Navbar() {
     setMobileAccountOpen(false)
   }, [])
 
-  // Close account menus on navigation or outside click / Escape
+  // Close account & mega menus on navigation or outside click / Escape
   useEffect(() => {
     queueMicrotask(closeAccountMenus)
   }, [pathname, closeAccountMenus])
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest?.('[data-account-menu]')) return
-      closeAccountMenus()
+      const el = e.target as Element | null
+      if (!el?.closest?.('[data-account-menu]')) closeAccountMenus()
+      if (!el?.closest?.('[data-mega-menu]')) setShopMenuOpen(false)
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeAccountMenus()
+      if (e.key === 'Escape') {
+        closeAccountMenus()
+        setShopMenuOpen(false)
+      }
     }
     document.addEventListener('mousedown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -787,11 +819,17 @@ export function Navbar() {
             </div>
           </div>
 
-          {/* Row 2: Spacious primary navigation */}
-          <nav aria-label="Primary Navigation" className="border-t border-[#E6DAC4]/70">
+          {/* Row 2: Spacious primary navigation + Full-Width Sadhna-Style Mega Menu */}
+          <nav
+            aria-label="Primary Navigation"
+            data-mega-menu
+            onMouseLeave={scheduleCloseMegaMenu}
+            className="relative border-t border-[#E6DAC4]/70"
+          >
             <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-center gap-x-5 px-6 xl:gap-x-7 xl:px-10 2xl:gap-x-8">
               <Link
                 href="/"
+                onMouseEnter={() => setShopMenuOpen(false)}
                 onClick={closeOverlayForNav}
                 className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
                   pathname === '/'
@@ -803,156 +841,93 @@ export function Navbar() {
                 <span>Home</span>
               </Link>
 
-              <div
-                className="relative"
-                onMouseEnter={() => setShopMenuOpen(true)}
-                onMouseLeave={() => setShopMenuOpen(false)}
+              <button
+                type="button"
+                onMouseEnter={() => openMegaMenu('Best Sellers')}
+                onFocus={() => openMegaMenu('Best Sellers')}
+                onClick={() => (shopMenuOpen ? setShopMenuOpen(false) : openMegaMenu('Best Sellers'))}
+                aria-expanded={shopMenuOpen}
+                aria-haspopup="true"
+                className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
+                  shopMenuOpen || pathname === '/collection'
+                    ? 'border-[#B88A3B] text-[#5E121B]'
+                    : 'border-transparent text-[#3D1D17] hover:border-[#B88A3B] hover:text-[#5E121B]'
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setShopMenuOpen((v) => !v)}
-                  aria-expanded={shopMenuOpen}
-                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
-                    pathname === '/collection'
+                <span>Shop</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 opacity-70 transition-transform duration-200 ${
+                    shopMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <div
+                className="inline-flex items-center"
+                onMouseEnter={() => openMegaMenu('Agarbathis')}
+              >
+                <Link
+                  href="/collection?category=Agarbathis"
+                  onFocus={() => openMegaMenu('Agarbathis')}
+                  onClick={closeOverlayForNav}
+                  className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
+                    shopMenuOpen && activeMegaCategory === 'Agarbathis'
                       ? 'border-[#B88A3B] text-[#5E121B]'
                       : 'border-transparent text-[#3D1D17] hover:border-[#B88A3B] hover:text-[#5E121B]'
                   }`}
                 >
-                  <span>Shop</span>
-                  <ChevronDown className="h-4 w-4 shrink-0 opacity-70" />
+                  Agarbathis
+                </Link>
+                <button
+                  type="button"
+                  onClick={() =>
+                    shopMenuOpen && activeMegaCategory === 'Agarbathis'
+                      ? setShopMenuOpen(false)
+                      : openMegaMenu('Agarbathis')
+                  }
+                  aria-label="Toggle Agarbathis mega menu"
+                  aria-expanded={shopMenuOpen && activeMegaCategory === 'Agarbathis'}
+                  className="-ml-1 cursor-pointer p-1.5 text-[#3D1D17] hover:text-[#5E121B]"
+                >
+                  <ChevronDown
+                    className={`h-4 w-4 opacity-70 transition-transform duration-200 ${
+                      shopMenuOpen && activeMegaCategory === 'Agarbathis' ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
-
-                {shopMenuOpen && (
-                  <div className="absolute left-0 top-full z-50 w-64 pt-2">
-                    <div className="overflow-hidden rounded-2xl border border-[#E6DAC4] bg-[#FBF7F0] py-2 shadow-xl">
-                      <Link
-                        href="/collection"
-                        onClick={closeOverlayForNav}
-                        className="block px-5 py-2.5 text-sm font-semibold text-[#5E121B] transition-colors hover:bg-[#5E121B]/5"
-                      >
-                        View All Products
-                      </Link>
-                      <Link
-                        href="/collection?category=Best+Sellers"
-                        onClick={closeOverlayForNav}
-                        className="block px-5 py-2.5 text-sm font-medium text-[#3D1D17] transition-colors hover:bg-[#5E121B]/5 hover:text-[#5E121B]"
-                      >
-                        Best Sellers
-                      </Link>
-
-                      <div className="my-1.5 border-t border-[#E6DAC4]" />
-
-                      <Link
-                        href="/collection?category=Agarbathis"
-                        onClick={closeOverlayForNav}
-                        className="block px-5 py-2.5 text-sm font-semibold text-[#5E121B] transition-colors hover:bg-[#5E121B]/5"
-                      >
-                        Agarbathis
-                      </Link>
-                      <Link
-                        href="/collection?category=Sambrani+Cups"
-                        onClick={closeOverlayForNav}
-                        className="block px-5 py-2.5 text-sm font-medium text-[#3D1D17] transition-colors hover:bg-[#5E121B]/5 hover:text-[#5E121B]"
-                      >
-                        Sambrani Cups
-                      </Link>
-                      <Link
-                        href="/collection?category=Combos"
-                        onClick={closeOverlayForNav}
-                        className="block px-5 py-2.5 text-sm font-medium text-[#3D1D17] transition-colors hover:bg-[#5E121B]/5 hover:text-[#5E121B]"
-                      >
-                        Combos
-                      </Link>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div
-                className="relative"
-                onMouseEnter={() => setAgarbathiesMenuOpen(true)}
-                onMouseLeave={() => setAgarbathiesMenuOpen(false)}
-              >
-                <div className="inline-flex items-center">
-                  <Link
-                    href="/collection?category=Agarbathis"
-                    onClick={closeOverlayForNav}
-                    className="whitespace-nowrap border-b-2 border-transparent px-1 py-2.5 text-[15px] font-medium text-[#3D1D17] transition-colors hover:border-[#B88A3B] hover:text-[#5E121B] xl:text-base"
-                  >
-                    Agarbathis
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setAgarbathiesMenuOpen((v) => !v)}
-                    aria-label="Toggle Agarbathies subcategories"
-                    aria-expanded={agarbathiesMenuOpen}
-                    className="-ml-1 cursor-pointer p-1.5 text-[#3D1D17] hover:text-[#5E121B]"
-                  >
-                    <ChevronDown className="h-4 w-4 opacity-70" />
-                  </button>
-                </div>
-
-                {agarbathiesMenuOpen && (
-                  <div className="absolute left-0 top-full z-50 w-72 pt-2">
-                    <div className="overflow-hidden rounded-2xl border border-[#E6DAC4] bg-[#FBF7F0] py-2 shadow-xl">
-                      <Link
-                        href="/collection?category=Agarbathis"
-                        onClick={closeOverlayForNav}
-                        className="block px-5 py-2.5 text-sm font-semibold text-[#5E121B] transition-colors hover:bg-[#5E121B]/5"
-                      >
-                        All Agarbathis
-                      </Link>
-                      <div className="my-1 border-t border-[#E6DAC4]" />
-                      <div className="space-y-0.5 px-2">
-                        {AGARBATHIS_SUBCATEGORIES.map((sub) => (
-                          <div key={sub.label}>
-                            <Link
-                              href={`/collection?category=Agarbathis&sub=${encodeURIComponent(sub.label)}`}
-                              onClick={closeOverlayForNav}
-                              className="block rounded-lg px-3 py-2 text-sm font-medium text-[#3D1D17] transition-colors hover:bg-[#5E121B]/5 hover:text-[#5E121B]"
-                            >
-                              {sub.label}
-                            </Link>
-                            {sub.children && (
-                              <div className="ml-3 space-y-0.5 border-l border-[#E6DAC4] pl-3">
-                                {sub.children.map((nested) => (
-                                  <Link
-                                    key={nested}
-                                    href={`/collection?category=Agarbathis&sub=${encodeURIComponent(nested)}`}
-                                    onClick={closeOverlayForNav}
-                                    className="block rounded-md px-2.5 py-1.5 text-xs font-medium text-[#6B4A35] transition-colors hover:bg-[#5E121B]/5 hover:text-[#5E121B]"
-                                  >
-                                    {nested}
-                                  </Link>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
 
               <Link
                 href="/collection?category=Sambrani+Cups"
+                onMouseEnter={() => openMegaMenu('Sambrani Cups')}
+                onFocus={() => openMegaMenu('Sambrani Cups')}
                 onClick={closeOverlayForNav}
-                className="whitespace-nowrap border-b-2 border-transparent px-1 py-2.5 text-[15px] font-medium text-[#3D1D17] transition-colors hover:border-[#B88A3B] hover:text-[#5E121B] xl:text-base"
+                className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
+                  shopMenuOpen && activeMegaCategory === 'Sambrani Cups'
+                    ? 'border-[#B88A3B] text-[#5E121B]'
+                    : 'border-transparent text-[#3D1D17] hover:border-[#B88A3B] hover:text-[#5E121B]'
+                }`}
               >
                 Sambrani Cups
               </Link>
 
               <Link
                 href="/collection?category=Combos"
+                onMouseEnter={() => openMegaMenu('Combos')}
+                onFocus={() => openMegaMenu('Combos')}
                 onClick={closeOverlayForNav}
-                className="whitespace-nowrap border-b-2 border-transparent px-1 py-2.5 text-[15px] font-medium text-[#3D1D17] transition-colors hover:border-[#B88A3B] hover:text-[#5E121B] xl:text-base"
+                className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
+                  shopMenuOpen && activeMegaCategory === 'Combos'
+                    ? 'border-[#B88A3B] text-[#5E121B]'
+                    : 'border-transparent text-[#3D1D17] hover:border-[#B88A3B] hover:text-[#5E121B]'
+                }`}
               >
                 Combos
               </Link>
 
               <Link
                 href="/gifts"
+                onMouseEnter={() => setShopMenuOpen(false)}
                 onClick={closeOverlayForNav}
                 className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
                   pathname === '/gifts'
@@ -965,6 +940,7 @@ export function Navbar() {
 
               <Link
                 href="/blog"
+                onMouseEnter={() => setShopMenuOpen(false)}
                 onClick={closeOverlayForNav}
                 className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
                   pathname.startsWith('/blog')
@@ -977,6 +953,7 @@ export function Navbar() {
 
               <Link
                 href="/our-story"
+                onMouseEnter={() => setShopMenuOpen(false)}
                 onClick={closeOverlayForNav}
                 className={`whitespace-nowrap border-b-2 px-1 py-2.5 text-[15px] font-medium transition-colors xl:text-base ${
                   pathname === '/our-story'
@@ -989,6 +966,7 @@ export function Navbar() {
 
               <Link
                 href="/#contact"
+                onMouseEnter={() => setShopMenuOpen(false)}
                 onClick={(e) => {
                   if (pathname === '/') {
                     e.preventDefault()
@@ -1001,6 +979,217 @@ export function Navbar() {
                 Contact
               </Link>
             </div>
+
+            {/* Full-Width Sadhna-Style Interactive Mega Menu */}
+            {shopMenuOpen && (() => {
+              const activeNode =
+                categoryTree.find((n) => n.key === activeMegaCategory) ?? categoryTree[0]
+              const featuredProducts = activeNode
+                ? getMegaMenuProducts(catalogProducts, activeNode.key, activeMegaSub, 4)
+                : []
+
+              return (
+                <div
+                  onMouseEnter={() => openMegaMenu()}
+                  onMouseLeave={scheduleCloseMegaMenu}
+                  role="region"
+                  aria-label="Category Mega Menu"
+                  className="absolute inset-x-0 top-full z-50 border-y border-[#D4A853]/35 bg-gradient-to-b from-[#4F0916] via-[#5E121B] to-[#38060E] text-[#FAF6EE] shadow-[0_24px_60px_-20px_rgba(31,5,10,0.85)] animate-in fade-in-0 slide-in-from-top-1 duration-150"
+                >
+                  <div className="mx-auto max-w-[1440px] px-6 py-7 xl:px-10">
+                    <div className="grid grid-cols-12 gap-6 xl:gap-8">
+                      {/* LEFT: Main Product Categories */}
+                      <div className="col-span-3 border-r border-[#D4A853]/25 pr-5">
+                        <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#E5C16C]">
+                          Categories
+                        </p>
+                        <ul className="space-y-1">
+                          {categoryTree.map((node) => {
+                            const isSelected = activeNode?.key === node.key
+                            return (
+                              <li key={node.key}>
+                                <Link
+                                  href={node.href}
+                                  onMouseEnter={() => {
+                                    setActiveMegaCategory(node.key)
+                                    setActiveMegaSub(null)
+                                  }}
+                                  onFocus={() => {
+                                    setActiveMegaCategory(node.key)
+                                    setActiveMegaSub(null)
+                                  }}
+                                  onClick={closeOverlayForNav}
+                                  className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all ${
+                                    isSelected
+                                      ? 'bg-[#7A2030] text-[#FAF6EE] shadow-xs ring-1 ring-[#D4A853]/50'
+                                      : 'text-[#FAF6EE]/85 hover:bg-white/10 hover:text-white'
+                                  }`}
+                                >
+                                  <span className="truncate">{node.label}</span>
+                                  <span className="inline-flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[11px] font-medium text-[#E5C16C] tabular-nums">
+                                      {node.count}
+                                    </span>
+                                    <ArrowRight className="h-3.5 w-3.5 text-[#E5C16C]" />
+                                  </span>
+                                </Link>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+
+                      {/* CENTER: Related Subcategories & Collections */}
+                      <div className="col-span-4 border-r border-[#D4A853]/25 pr-5">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#E5C16C]">
+                            {activeNode ? `${activeNode.label} Collections` : 'Collections'}
+                          </p>
+                          {activeNode && (
+                            <Link
+                              href={activeNode.href}
+                              onClick={closeOverlayForNav}
+                              className="text-xs font-semibold text-[#E5C16C] hover:underline"
+                            >
+                              Explore all →
+                            </Link>
+                          )}
+                        </div>
+
+                        {activeNode && activeNode.children.length > 0 ? (
+                          <div className="grid grid-cols-1 gap-1.5 max-h-[300px] overflow-y-auto pr-1">
+                            <Link
+                              href={activeNode.href}
+                              onMouseEnter={() => setActiveMegaSub(null)}
+                              onClick={closeOverlayForNav}
+                              className={`flex items-center justify-between rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                                activeMegaSub === null
+                                  ? 'bg-white/12 text-[#E5C16C]'
+                                  : 'text-[#FAF6EE]/85 hover:bg-white/10'
+                              }`}
+                            >
+                              <span>All {activeNode.label}</span>
+                              <span className="tabular-nums text-[#E5C16C]">{activeNode.count}</span>
+                            </Link>
+
+                            {activeNode.children.map((sub) => {
+                              const subActive = activeMegaSub === sub.label
+                              return (
+                                <div key={sub.label} className="space-y-1">
+                                  <Link
+                                    href={sub.href}
+                                    onMouseEnter={() => setActiveMegaSub(sub.label)}
+                                    onFocus={() => setActiveMegaSub(sub.label)}
+                                    onClick={closeOverlayForNav}
+                                    className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                                      subActive
+                                        ? 'bg-white/12 text-white ring-1 ring-[#D4A853]/35'
+                                        : 'text-[#FAF6EE]/90 hover:bg-white/10 hover:text-white'
+                                    }`}
+                                  >
+                                    <span className="truncate">{sub.label}</span>
+                                    {sub.count > 0 && (
+                                      <span className="text-[11px] text-[#E5C16C] tabular-nums">
+                                        {sub.count}
+                                      </span>
+                                    )}
+                                  </Link>
+
+                                  {sub.children && sub.children.length > 0 && (
+                                    <div className="ml-3 flex flex-wrap gap-1.5 border-l border-[#D4A853]/30 pl-3 py-0.5">
+                                      {sub.children.map((nested) => (
+                                        <Link
+                                          key={nested.label}
+                                          href={nested.href}
+                                          onMouseEnter={() => setActiveMegaSub(nested.label)}
+                                          onFocus={() => setActiveMegaSub(nested.label)}
+                                          onClick={closeOverlayForNav}
+                                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                                            activeMegaSub === nested.label
+                                              ? 'border-[#E5C16C] bg-[#E5C16C] text-[#3D0D14]'
+                                              : 'border-[#D4A853]/35 bg-[#440914]/80 text-[#FAF6EE]/90 hover:border-[#E5C16C]'
+                                          }`}
+                                        >
+                                          {nested.label}
+                                        </Link>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-[#D4A853]/25 bg-[#440914]/70 p-4 text-xs text-[#FAF6EE]/85 leading-relaxed">
+                            <p className="font-semibold text-[#E5C16C] mb-1">
+                              Complete Shri Fragrance Catalog
+                            </p>
+                            <p>
+                              Browse all {activeNode?.count ?? catalogProducts.length} handcrafted,
+                              charcoal-free temple agarbathis, sambrani cups, and pooja combos.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* RIGHT: 2-4 Dynamic Product Image Cards */}
+                      <div className="col-span-5">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#E5C16C]">
+                            {activeMegaSub
+                              ? `${activeMegaSub} Highlights`
+                              : activeNode
+                                ? `Featured ${activeNode.label}`
+                                : 'Featured Products'}
+                          </p>
+                          <span className="text-[11px] text-[#FAF6EE]/70">
+                            Click any product to view details
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                          {featuredProducts.map((p, idx) => {
+                            const priceNum = parseProductPrice(p.price)
+                            const mrpNum = resolveProductOriginalPrice(p, priceNum)
+                            return (
+                              <Link
+                                key={p.id}
+                                href={`/products/${p.id}`}
+                                onClick={closeOverlayForNav}
+                                className="group rounded-xl border border-[#D4A853]/35 bg-[#FFFDF8] p-2.5 text-[#2D1410] shadow-md transition-all hover:-translate-y-0.5 hover:border-[#E5C16C] hover:shadow-xl"
+                              >
+                                <div className="relative aspect-square w-full rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden p-1.5 mb-2">
+                                  <ProductImage
+                                    src={resolveProductImage(p, idx)}
+                                    alt={p.name}
+                                    sizes="140px"
+                                    fit="contain"
+                                    className="transition-transform duration-300 group-hover:scale-105"
+                                  />
+                                </div>
+                                <p className="text-xs font-bold text-[#3D0D14] line-clamp-2 leading-snug min-h-[2rem] group-hover:text-[#5E121B]">
+                                  {p.name}
+                                </p>
+                                <div className="mt-1 flex items-baseline gap-1.5">
+                                  <span className="text-xs font-extrabold text-[#5E121B] tabular-nums">
+                                    ₹{priceNum}
+                                  </span>
+                                  {mrpNum > priceNum && (
+                                    <span className="text-[10px] text-[#7A5C38] line-through tabular-nums">
+                                      ₹{mrpNum}
+                                    </span>
+                                  )}
+                                </div>
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
           </nav>
         </div>
       </header>
@@ -1190,6 +1379,7 @@ export function Navbar() {
         onClose={() => closeOverlayWithoutNav(() => setMobileMenuOpen(false))}
         onNavigateCleanup={closeOverlayForNav}
         categoryTree={categoryTree}
+        catalogProducts={catalogProducts}
       />
     </>
   )

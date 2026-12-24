@@ -6,13 +6,21 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { X, ChevronDown, ChevronRight, ArrowRight, Home, Gift } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
-import { BRAND_LOGO_URL, type CategoryTreeNode } from '@/lib/catalog-data'
+import {
+  BRAND_LOGO_URL,
+  getMegaMenuProducts,
+  parseProductPrice,
+  resolveProductImage,
+  type AdminProduct,
+  type CategoryTreeNode,
+} from '@/lib/catalog-data'
 
 interface MobileCategoryNavProps {
   open: boolean
   onClose: () => void
   onNavigateCleanup?: () => void
   categoryTree: CategoryTreeNode[]
+  catalogProducts?: AdminProduct[]
 }
 
 export function MobileCategoryNav({
@@ -20,6 +28,7 @@ export function MobileCategoryNav({
   onClose,
   onNavigateCleanup,
   categoryTree,
+  catalogProducts = [],
 }: MobileCategoryNavProps) {
   const router = useRouter()
   const [expandedKey, setExpandedKey] = useState<string | null>('Agarbathis')
@@ -358,6 +367,44 @@ export function MobileCategoryNav({
                         </div>
                       ))}
                     </div>
+
+                    {/* Featured Products inside Expanded Mobile Category */}
+                    {catalogProducts.length > 0 && (() => {
+                      const featured = getMegaMenuProducts(catalogProducts, node.key, null, 2)
+                      if (featured.length === 0) return null
+                      return (
+                        <div className="mt-2.5 pt-2.5 border-t border-[#D4A853]/25">
+                          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
+                            Featured {node.label}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {featured.map((prod, pIdx) => (
+                              <button
+                                key={prod.id}
+                                type="button"
+                                onClick={() => handleNavigate(`/products/${prod.id}`)}
+                                className="rounded-xl bg-[#FFFDF8] border border-[#E6DAC4] p-2 text-left transition-transform active:scale-[0.98]"
+                              >
+                                <div className="relative aspect-square w-full rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden p-1 mb-1.5">
+                                  <ProductImage
+                                    src={resolveProductImage(prod, pIdx)}
+                                    alt={prod.name}
+                                    sizes="120px"
+                                    fit="contain"
+                                  />
+                                </div>
+                                <p className="text-[11px] font-bold text-[#3D0D14] line-clamp-1">
+                                  {prod.name}
+                                </p>
+                                <p className="text-[11px] font-extrabold text-[#5E121B] tabular-nums mt-0.5">
+                                  ₹{parseProductPrice(prod.price)}
+                                </p>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })()}
                   </div>
                 )}
               </div>

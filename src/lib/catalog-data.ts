@@ -1290,3 +1290,47 @@ export function buildCategoryTree(rawProducts: AdminProduct[]): CategoryTreeNode
     },
   ]
 }
+
+/**
+ * Return up to `limit` visible products for a given mega-menu category key
+ * (and optional subcategory label), used by both desktop and mobile mega menus.
+ */
+export function getMegaMenuProducts(
+  rawProducts: AdminProduct[],
+  categoryKey: CategoryTreeNode['key'],
+  subLabel?: string | null,
+  limit = 4,
+): AdminProduct[] {
+  const visible = sortCatalogProducts(rawProducts).filter(isProductVisible)
+  let pool: AdminProduct[]
+
+  if (categoryKey === 'View All Products') {
+    pool = visible
+  } else if (categoryKey === 'Best Sellers') {
+    pool = visible.filter(isProductBestSeller)
+  } else {
+    pool = visible.filter((p) => resolveParentCategory(p) === categoryKey)
+  }
+
+  const trimmedSub = (subLabel || '').trim()
+  if (trimmedSub) {
+    const subLower = trimmedSub.toLowerCase()
+    const subMatches = pool.filter((p) => {
+      if (categoryKey === 'Agarbathis') {
+        return matchesAgarbathisSubcategory(
+          { name: p.name, subcategory: resolveSubcategory(p), category: p.category },
+          trimmedSub,
+        )
+      }
+      return (
+        resolveSubcategory(p).toLowerCase() === subLower ||
+        p.name.toLowerCase().includes(subLower)
+      )
+    })
+    if (subMatches.length > 0) {
+      pool = subMatches
+    }
+  }
+
+  return pool.slice(0, limit)
+}
