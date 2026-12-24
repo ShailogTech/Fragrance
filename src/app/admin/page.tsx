@@ -5,7 +5,6 @@ import './admin-suite.css'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ProductImage } from '@/components/ProductImage'
-import HeroManager from './_components/HeroManager'
 import CategoriesTab from './_components/CategoriesTab'
 import InventoryTab from './_components/InventoryTab'
 import CouponsTab from './_components/CouponsTab'
@@ -101,7 +100,6 @@ import {
   ExternalLink,
   Sun,
   Moon,
-  Images,
   FolderTree,
   Ticket,
   FileBarChart2,
@@ -145,7 +143,6 @@ type AdminSection =
   | 'inventory'
   | 'coupons'
   | 'reviews'
-  | 'hero'
   | 'reports'
   | 'analytics'
   | 'settings'
@@ -186,7 +183,6 @@ const NAV_ITEMS: Array<{
   { key: 'inventory', label: 'Inventory', icon: Boxes },
   { key: 'coupons', label: 'Coupons & Offers', icon: Ticket },
   { key: 'reviews', label: 'Reviews', icon: Star },
-  { key: 'hero', label: 'Banners & Content', icon: Images },
   { key: 'reports', label: 'Reports', icon: FileBarChart2 },
   { key: 'analytics', label: 'Analytics', icon: BarChart3 },
   { key: 'settings', label: 'Settings', icon: Settings },
@@ -201,7 +197,6 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
   inventory: { title: 'Inventory', subtitle: 'Monitor stock levels, alerts, and apply stock adjustments' },
   coupons: { title: 'Coupons & Offers', subtitle: 'Create and manage discount codes and promotional offers' },
   reviews: { title: 'Reviews', subtitle: 'View and moderate customer product ratings and reviews' },
-  hero: { title: 'Banners & Content', subtitle: 'Edit the homepage hero, media, slides, and publishing' },
   reports: { title: 'Reports', subtitle: 'Download sales, order, product, and inventory reports' },
   analytics: { title: 'Analytics', subtitle: 'Real-time sales, order trends, and product performance' },
   settings: { title: 'Settings', subtitle: 'Configure store rules, shipping, email notifications, and security' },
@@ -2136,14 +2131,6 @@ export default function AdminDashboard() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveNav('hero')}
-                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[#ECE0D1] bg-[#FBF8F3] hover:bg-[#680F20] hover:text-white hover:border-[#680F20] text-[#1F1215] text-[11px] font-semibold transition-all cursor-pointer group"
-                >
-                  <Images className="w-4 h-4 text-[#680F20] group-hover:text-white transition-colors" />
-                  <span className="leading-tight text-center">Update Banners</span>
-                </button>
-                <button
-                  type="button"
                   onClick={downloadQuickReport}
                   className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[#ECE0D1] bg-[#FBF8F3] hover:bg-[#680F20] hover:text-white hover:border-[#680F20] text-[#1F1215] text-[11px] font-semibold transition-all cursor-pointer group"
                 >
@@ -3736,9 +3723,7 @@ export default function AdminDashboard() {
             </Card>
           )}
 
-          {activeNav === 'hero' ? (
-            <HeroManager isDark={isDark} />
-          ) : !initialDataLoaded ? (
+          {!initialDataLoaded ? (
             <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard data">
               <div className="flex items-center justify-between">
                 <div className="space-y-2">
