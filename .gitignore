@@ -57,3 +57,6 @@ server.log
 # deploy watcher staging dirs
 /.next-new/
 /.next-old/
+
+# runtime hero uploads (managed through the admin Hero Section Manager)
+/public/uploads/hero/

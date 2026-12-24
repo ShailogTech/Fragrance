@@ -64,6 +64,12 @@ const nextConfig = {
         source: "/fonts/:path*",
         headers: publicAssetHeaders,
       },
+      {
+        // Hero Section Manager uploads use unique random file names, so a
+        // replaced image always gets a new URL and can be cached hard.
+        source: "/uploads/hero/:path*",
+        headers: publicAssetHeaders,
+      },
       // NOTE: Do not override Cache-Control for /_next/static or /_next/image.
       // Next.js already sets the correct caching per environment; forcing
       // `immutable` in dev serves stale HMR chunks and breaks hydration.
@@ -105,6 +111,11 @@ const nextConfig = {
 
   // Experimental features for better performance
   experimental: {
+    // The Hero Section Manager uploads background videos up to 30 MB. The
+    // proxy buffers request bodies (default limit 10 MB), so allow the 32 MB
+    // multipart ceiling enforced by /api/admin/hero/media itself.
+    proxyClientMaxBodySize: "33mb",
+
     // Optimize package imports
     optimizePackageImports: [
       "lucide-react",

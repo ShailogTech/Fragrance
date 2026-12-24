@@ -5,6 +5,7 @@ import './admin-suite.css'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ProductImage } from '@/components/ProductImage'
+import HeroManager from './_components/HeroManager'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -93,6 +94,7 @@ import {
   ExternalLink,
   Sun,
   Moon,
+  Images,
 } from 'lucide-react'
 
 // ====== TYPES ======
@@ -107,7 +109,14 @@ interface AdminCustomer {
   createdAt: string
 }
 
-type AdminSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'analytics' | 'settings'
+type AdminSection =
+  | 'dashboard'
+  | 'products'
+  | 'orders'
+  | 'customers'
+  | 'analytics'
+  | 'hero'
+  | 'settings'
 type AnalyticsRange = '7d' | '14d' | '30d' | '90d' | 'custom' | 'all'
 
 interface AdminAnalyticsOverview {
@@ -141,6 +150,7 @@ const NAV_ITEMS: Array<{
   { key: 'orders', label: 'Orders', icon: ShoppingCart },
   { key: 'customers', label: 'Customers', icon: Users },
   { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'hero', label: 'Hero Section Manager', icon: Images },
   { key: 'settings', label: 'Settings', icon: Settings },
 ]
 
@@ -150,6 +160,7 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
   orders: { title: 'Orders', subtitle: 'Review orders, verify payments, and update fulfillment status' },
   customers: { title: 'Customers', subtitle: 'View registered customers and their order history' },
   analytics: { title: 'Analytics', subtitle: 'Real-time sales, category distribution, and inventory insights' },
+  hero: { title: 'Hero Section Manager', subtitle: 'Edit the homepage hero, media, slides, and publishing' },
   settings: { title: 'Settings', subtitle: 'Configure store rules, shipping, email notifications, and security' },
 }
 
@@ -3309,7 +3320,9 @@ export default function AdminDashboard() {
             </Card>
           )}
 
-          {!initialDataLoaded ? (
+          {activeNav === 'hero' ? (
+            <HeroManager isDark={isDark} />
+          ) : !initialDataLoaded ? (
             <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard data">
               <div className="flex items-center justify-between">
                 <div className="space-y-2">
