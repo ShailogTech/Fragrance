@@ -6,6 +6,11 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ProductImage } from '@/components/ProductImage'
 import HeroManager from './_components/HeroManager'
+import CategoriesTab from './_components/CategoriesTab'
+import InventoryTab from './_components/InventoryTab'
+import CouponsTab from './_components/CouponsTab'
+import ReviewsTab from './_components/ReviewsTab'
+import ReportsTab from './_components/ReportsTab'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -95,6 +100,12 @@ import {
   Sun,
   Moon,
   Images,
+  FolderTree,
+  Ticket,
+  FileBarChart2,
+  Zap,
+  Activity,
+  Calendar,
 } from 'lucide-react'
 
 // ====== TYPES ======
@@ -112,12 +123,18 @@ interface AdminCustomer {
 type AdminSection =
   | 'dashboard'
   | 'products'
+  | 'categories'
   | 'orders'
   | 'customers'
-  | 'analytics'
+  | 'inventory'
+  | 'coupons'
+  | 'reviews'
   | 'hero'
+  | 'reports'
+  | 'analytics'
   | 'settings'
 type AnalyticsRange = '7d' | '14d' | '30d' | '90d' | 'custom' | 'all'
+type DashboardRange = 'today' | '7d' | '30d' | '90d' | 'custom'
 
 interface AdminAnalyticsOverview {
   ok: boolean
@@ -147,20 +164,30 @@ const NAV_ITEMS: Array<{
 }> = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'products', label: 'Products', icon: Package },
+  { key: 'categories', label: 'Categories', icon: FolderTree },
   { key: 'orders', label: 'Orders', icon: ShoppingCart },
   { key: 'customers', label: 'Customers', icon: Users },
+  { key: 'inventory', label: 'Inventory', icon: Boxes },
+  { key: 'coupons', label: 'Coupons & Offers', icon: Ticket },
+  { key: 'reviews', label: 'Reviews', icon: Star },
+  { key: 'hero', label: 'Banners & Content', icon: Images },
+  { key: 'reports', label: 'Reports', icon: FileBarChart2 },
   { key: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { key: 'hero', label: 'Hero Section Manager', icon: Images },
   { key: 'settings', label: 'Settings', icon: Settings },
 ]
 
 const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Overview of store sales, orders, inventory, and customers' },
   products: { title: 'Products', subtitle: 'Manage your fragrance catalog, pricing, stock, and status' },
+  categories: { title: 'Categories', subtitle: 'Organize product categories, visibility, and descriptions' },
   orders: { title: 'Orders', subtitle: 'Review orders, verify payments, and update fulfillment status' },
   customers: { title: 'Customers', subtitle: 'View registered customers and their order history' },
-  analytics: { title: 'Analytics', subtitle: 'Real-time sales, category distribution, and inventory insights' },
-  hero: { title: 'Hero Section Manager', subtitle: 'Edit the homepage hero, media, slides, and publishing' },
+  inventory: { title: 'Inventory', subtitle: 'Monitor stock levels, alerts, and apply stock adjustments' },
+  coupons: { title: 'Coupons & Offers', subtitle: 'Create and manage discount codes and promotional offers' },
+  reviews: { title: 'Reviews', subtitle: 'View and moderate customer product ratings and reviews' },
+  hero: { title: 'Banners & Content', subtitle: 'Edit the homepage hero, media, slides, and publishing' },
+  reports: { title: 'Reports', subtitle: 'Download sales, order, product, and inventory reports' },
+  analytics: { title: 'Analytics', subtitle: 'Real-time sales, order trends, and product performance' },
   settings: { title: 'Settings', subtitle: 'Configure store rules, shipping, email notifications, and security' },
 }
 
@@ -386,6 +413,9 @@ export default function AdminDashboard() {
   const [productStatusFilter, setProductStatusFilter] = useState('All')
   const [productPage, setProductPage] = useState(1)
   const [orderStatusFilter, setOrderStatusFilter] = useState('All')
+  const [dashboardRange, setDashboardRange] = useState<DashboardRange>('30d')
+  const [dashboardCustomFrom, setDashboardCustomFrom] = useState('')
+  const [dashboardCustomTo, setDashboardCustomTo] = useState('')
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30d')
   const [analyticsCustomFrom, setAnalyticsCustomFrom] = useState('')
   const [analyticsCustomTo, setAnalyticsCustomTo] = useState('')
@@ -1352,297 +1382,339 @@ export default function AdminDashboard() {
   // ====== SECTION RENDERERS ======
 
   const renderDashboard = () => {
-    const kpiCards = [
-      {
-        label: 'Total Products',
-        value: String(overviewMetrics.totalProducts),
-        hint: 'Items in catalog',
-        icon: Boxes,
-        accent: 'bg-[#5E121B]',
-        iconBg: 'bg-[#5E121B]/10 text-[#5E121B] border-[#5E121B]/20',
-        target: 'products' as AdminSection,
-      },
-      {
-        label: 'Active Products',
-        value: String(overviewMetrics.activeProducts),
-        hint: 'Available for purchase',
-        icon: CheckCircle2,
-        accent: 'bg-emerald-600',
-        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        target: 'products' as AdminSection,
-      },
-      {
-        label: 'Total Orders',
-        value: String(overviewMetrics.totalOrders),
-        hint: `${overviewMetrics.processingCount} processing · ${overviewMetrics.confirmedCount} confirmed`,
-        icon: ShoppingCart,
-        accent: 'bg-sky-600',
-        iconBg: 'bg-sky-50 text-sky-700 border-sky-200',
-        target: 'orders' as AdminSection,
-      },
-      {
-        label: 'Total Customers',
-        value: String(overviewMetrics.totalCustomers),
-        hint: 'Registered accounts',
-        icon: Users,
-        accent: 'bg-[#B88A3B]',
-        iconBg: 'bg-[#B88A3B]/15 text-[#8A5A19] border-[#B88A3B]/30',
-        target: 'customers' as AdminSection,
-      },
+    const nowMs = Date.now()
+    let windowMs = 30 * 86400000
+    let startMs = nowMs - windowMs
+    let endMs = nowMs
+
+    if (dashboardRange === 'today') {
+      const d = new Date()
+      d.setHours(0, 0, 0, 0)
+      startMs = d.getTime()
+      windowMs = Math.max(1, nowMs - startMs)
+    } else if (dashboardRange === '7d') {
+      windowMs = 7 * 86400000
+      startMs = nowMs - windowMs
+    } else if (dashboardRange === '30d') {
+      windowMs = 30 * 86400000
+      startMs = nowMs - windowMs
+    } else if (dashboardRange === '90d') {
+      windowMs = 90 * 86400000
+      startMs = nowMs - windowMs
+    } else if (dashboardRange === 'custom') {
+      const f = dashboardCustomFrom ? new Date(dashboardCustomFrom).getTime() : 0
+      const t = dashboardCustomTo ? new Date(dashboardCustomTo).getTime() + 86399999 : nowMs
+      if (f > 0) startMs = f
+      if (t > 0) endMs = t
+      windowMs = Math.max(86400000, endMs - startMs)
+    }
+
+    const prevEndMs = startMs - 1
+    const prevStartMs = prevEndMs - windowMs
+
+    const currPeriodOrders = adminOrders.filter((o) => {
+      const ts = o.createdAt || 0
+      return ts >= startMs && ts <= endMs
+    })
+    const prevPeriodOrders = adminOrders.filter((o) => {
+      const ts = o.createdAt || 0
+      return ts >= prevStartMs && ts <= prevEndMs
+    })
+
+    const currValidOrders = currPeriodOrders.filter((o) => o.status !== 'Cancelled')
+    const prevValidOrders = prevPeriodOrders.filter((o) => o.status !== 'Cancelled')
+
+    const currRevenue = currValidOrders.reduce((s, o) => s + (o.total || 0), 0)
+    const prevRevenue = prevValidOrders.reduce((s, o) => s + (o.total || 0), 0)
+
+    const revChangePct =
+      prevRevenue > 0 ? Math.round(((currRevenue - prevRevenue) / prevRevenue) * 1000) / 10 : null
+    const ordChangePct =
+      prevValidOrders.length > 0
+        ? Math.round(((currValidOrders.length - prevValidOrders.length) / prevValidOrders.length) * 1000) / 10
+        : null
+
+    const dashboardBuckets = buildRevenueBuckets(currValidOrders)
+
+    const primaryKpiCards = [
       {
         label: 'Total Revenue',
-        value: formatCurrency(overviewMetrics.totalRevenue),
-        hint: 'Completed & active orders',
+        value: formatCurrency(currRevenue),
+        changePct: revChangePct,
+        hint: revChangePct === null ? `${currValidOrders.length} active orders` : 'vs previous period',
         icon: IndianRupee,
-        accent: 'bg-emerald-700',
-        iconBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
         target: 'analytics' as AdminSection,
       },
       {
-        label: 'Low Stock Products',
-        value: String(overviewMetrics.lowStockProducts),
-        hint: `Below ${lowStockThreshold} units`,
-        icon: AlertCircle,
-        accent: overviewMetrics.lowStockProducts > 0 ? 'bg-amber-600' : 'bg-[#7A5C38]',
-        iconBg:
-          overviewMetrics.lowStockProducts > 0
-            ? 'bg-amber-50 text-amber-700 border-amber-200'
-            : 'bg-[#F4EBDC] text-[#7A5C38] border-[#E6DAC4]',
+        label: 'Total Orders',
+        value: String(currPeriodOrders.length),
+        changePct: ordChangePct,
+        hint:
+          ordChangePct === null
+            ? `${overviewMetrics.processingCount} pending · ${overviewMetrics.confirmedCount} confirmed`
+            : 'vs previous period',
+        icon: ShoppingCart,
+        target: 'orders' as AdminSection,
+      },
+      {
+        label: 'Products',
+        value: String(overviewMetrics.totalProducts),
+        changePct: null,
+        hint: `${overviewMetrics.activeProducts} Active · ${overviewMetrics.lowStockProducts} Low Stock`,
+        icon: Package,
         target: 'products' as AdminSection,
+      },
+      {
+        label: 'Customers',
+        value: String(overviewMetrics.totalCustomers),
+        changePct: null,
+        hint: 'Registered accounts',
+        icon: Users,
+        target: 'customers' as AdminSection,
       },
     ]
 
-    const bestSelling = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 5)
-    const maxSales = Math.max(1, ...bestSelling.map((p) => p.sales || 0))
+    const salesByProduct = new Map<string, { id: number; name: string; units: number; revenue: number; price: string; image: string }>()
+    for (const o of adminOrders) {
+      if (o.status === 'Cancelled') continue
+      for (const item of o.items || []) {
+        const key = item.name || `Product #${item.id}`
+        const matched = products.find((p) => p.id === item.id || p.name.toLowerCase() === key.toLowerCase())
+        const cur = salesByProduct.get(key) ?? {
+          id: matched?.id ?? item.id ?? 0,
+          name: key,
+          units: 0,
+          revenue: 0,
+          price: matched?.price || formatCurrency(item.price || 0),
+          image: matched ? resolveProductImage(matched) : '',
+        }
+        cur.units += Number(item.quantity) || 1
+        cur.revenue += (Number(item.price) || 0) * (Number(item.quantity) || 1)
+        salesByProduct.set(key, cur)
+      }
+    }
+    const orderTop3 = Array.from(salesByProduct.values())
+      .sort((a, b) => b.units - a.units || b.revenue - a.revenue)
+      .slice(0, 3)
+
+    const top3Products =
+      orderTop3.length > 0
+        ? orderTop3
+        : [...products]
+            .sort((a, b) => (b.sales || 0) - (a.sales || 0))
+            .slice(0, 3)
+            .map((p) => ({
+              id: p.id,
+              name: p.name,
+              units: p.sales || 0,
+              revenue: parsePriceNum(p.price) * (p.sales || 0),
+              price: p.price,
+              image: resolveProductImage(p),
+            }))
+
     const lowStockList = products.filter((p) => p.status !== 'Active' || p.stock < lowStockThreshold)
     const outOfStockCount = products.filter((p) => p.stock === 0 || p.status === 'Out of Stock').length
     const activeCount = products.filter((p) => p.status === 'Active' && p.stock >= lowStockThreshold).length
     const lowOnlyCount = Math.max(0, products.length - activeCount - outOfStockCount)
+    const totalStockUnits = products.reduce((s, p) => s + Math.max(0, p.stock || 0), 0)
+
+    const recentActivities: Array<{ label: string; time: string; tone: string; target: AdminSection }> = []
+    for (const o of adminOrders.slice(0, 3)) {
+      recentActivities.push({
+        label: `Order ${o.id} (${o.status}) · ${formatCurrency(o.total)}`,
+        time: o.date,
+        tone: o.status === 'Delivered' ? 'bg-emerald-500' : o.status === 'Cancelled' ? 'bg-red-500' : 'bg-[#5E121B]',
+        target: 'orders',
+      })
+    }
+    for (const c of customers.slice(0, 2)) {
+      recentActivities.push({
+        label: `Customer registered: ${c.name}`,
+        time: new Date(c.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+        tone: 'bg-sky-500',
+        target: 'customers',
+      })
+    }
+
+    const downloadQuickReport = () => {
+      const headers = ['Order ID', 'Date', 'Customer', 'Status', 'Payment', 'Total (INR)']
+      const esc = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
+      const csv =
+        '\uFEFF' +
+        [
+          headers.map(esc).join(','),
+          ...currPeriodOrders.map((o) =>
+            [o.id, o.date, o.customer?.name || 'Guest', o.status, o.payment, o.total].map(esc).join(','),
+          ),
+        ].join('\n')
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `shri-fragrance-report-${dashboardRange}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    }
 
     const adminDisplayName = session?.name?.trim() || 'Admin'
 
     return (
       <div className="space-y-6">
-        {/* Hero Admin Greeting Banner */}
-        <section
-          className={`suite-float-card rounded-3xl p-6 lg:p-8 ${
-            isDark ? 'bg-[#1C1014]' : 'bg-white'
-          }`}
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            <div className="lg:col-span-6 flex items-center">
-              <h2
-                className={`text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight ${
-                  isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'
-                }`}
-              >
-                {greetingText}, {adminDisplayName}!
-              </h2>
-            </div>
+        {/* Greeting + Date Filter Bar */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#5E121B]">
+              {greetingText}, {adminDisplayName}!
+            </h2>
+            <p className="text-xs sm:text-sm text-[#7A5C38] mt-1">
+              Here&apos;s what&apos;s happening with your Shri Fragrance store today.
+            </p>
+          </div>
 
-            <div className="lg:col-span-6">
-              <div
-                className={`suite-caricature-stage w-full rounded-3xl overflow-hidden border ${
-                  isDark ? 'border-[#3D232B] bg-[#26161B]' : 'border-[#E5DDD8] bg-[#FAF8F6]'
-                }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E6DAC4] bg-white px-3 py-1.5 shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 text-[#9E6822]" />
+              <select
+                value={dashboardRange}
+                onChange={(e) => setDashboardRange(e.target.value as DashboardRange)}
+                aria-label="Dashboard date range"
+                className="bg-transparent text-xs font-semibold text-[#5E121B] focus:outline-none cursor-pointer"
               >
-                <Image
-                  src="/images/admin-theme/image_2.png"
-                  alt="Shri Fragrance Tamil heritage illustration"
-                  width={960}
-                  height={540}
-                  className="w-full h-52 sm:h-56 lg:h-64 object-cover"
-                  priority
+                <option value="today">Today</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="90d">Last 90 Days</option>
+                <option value="custom">Custom Date Range</option>
+              </select>
+            </div>
+            {dashboardRange === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={dashboardCustomFrom}
+                  onChange={(e) => setDashboardCustomFrom(e.target.value)}
+                  className="h-8 text-xs border-[#E6DAC4] w-32 bg-white"
+                />
+                <span className="text-xs text-[#7A5C38]">to</span>
+                <Input
+                  type="date"
+                  value={dashboardCustomTo}
+                  onChange={(e) => setDashboardCustomTo(e.target.value)}
+                  className="h-8 text-xs border-[#E6DAC4] w-32 bg-white"
                 />
               </div>
-            </div>
+            )}
           </div>
-        </section>
+        </div>
 
-        {/* 6 Real Database KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {kpiCards.map((card) => {
-            const isWarning = card.label === 'Low Stock Products' && overviewMetrics.lowStockProducts > 0
-            return (
-              <button
-                key={card.label}
-                type="button"
-                onClick={() => setActiveNav(card.target)}
-                className={`suite-float-card group text-left rounded-3xl p-5 cursor-pointer flex flex-col justify-between ${
-                  isDark ? 'bg-[#1C1014]' : 'bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className={`text-xs font-bold uppercase tracking-[0.08em] ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-                    {card.label}
-                  </span>
-                  <span
-                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
-                      isWarning
-                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : isDark
-                          ? 'bg-[#26161B] text-[#FEF08A] border-[#3D232B] group-hover:bg-[#5C0A1B]'
-                          : 'bg-[#FEF08A]/60 text-[#78350F] border-[#EAB308]/40 group-hover:bg-[#5C0A1B] group-hover:text-[#FEF08A] group-hover:border-[#5C0A1B]'
-                    }`}
-                  >
-                    <card.icon className="w-4 h-4" />
-                  </span>
-                </div>
-
-                <p className={`mt-3 text-2xl sm:text-[28px] font-extrabold tabular-nums tracking-tight truncate ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
+        {/* 4 Primary Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {primaryKpiCards.map((card) => (
+            <button
+              key={card.label}
+              type="button"
+              onClick={() => setActiveNav(card.target)}
+              className="group relative overflow-hidden text-left rounded-2xl border border-[#E6DAC4] bg-white p-5 shadow-2xs hover:shadow-md hover:border-[#D4A853] transition-all cursor-pointer flex items-center gap-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                <card.icon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-[#7A5C38]">{card.label}</p>
+                <p className="text-2xl font-extrabold text-[#3D0D14] tabular-nums tracking-tight truncate mt-0.5">
                   {card.value}
                 </p>
-
-                <div className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 ${isDark ? 'border-[#3D232B]' : 'border-[#E5DDD8]'}`}>
-                  <span className={`text-xs truncate ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>{card.hint}</span>
-                  <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold shrink-0 group-hover:translate-x-0.5 transition-transform ${isDark ? 'text-[#FEF08A]' : 'text-[#5C0A1B]'}`}>
-                    View
-                    <ChevronRight className="w-3.5 h-3.5 text-[#EAB308]" />
-                  </span>
-                </div>
-              </button>
-            )
-          })}
+                <p className="text-[11px] mt-0.5 truncate">
+                  {card.changePct !== null ? (
+                    <span className={card.changePct >= 0 ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
+                      {card.changePct >= 0 ? `↑ ${card.changePct}%` : `↓ ${Math.abs(card.changePct)}%`}{' '}
+                      <span className="text-[#7A5C38] font-normal">{card.hint}</span>
+                    </span>
+                  ) : (
+                    <span className="text-[#7A5C38]">{card.hint}</span>
+                  )}
+                </p>
+              </div>
+              <card.icon className="w-14 h-14 text-[#5E121B]/[0.05] absolute -right-2 -bottom-2 pointer-events-none" />
+            </button>
+          ))}
         </div>
 
-        {/* Sales Overview + Inventory Summary */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card className={`suite-float-card lg:col-span-2 rounded-3xl ${isDark ? 'bg-[#1C1014] text-[#FAF6F0]' : 'bg-white'}`}>
-            <CardHeader className={`pb-3 border-b flex flex-row items-center justify-between ${isDark ? 'border-[#3D232B]' : 'border-[#E5DDD8]'}`}>
-              <div>
-                <CardTitle className={`text-base font-bold ${isDark ? 'text-[#FAF6F0]' : 'text-[#5C0A1B]'}`}>Sales Overview</CardTitle>
-                <p className={`text-xs mt-0.5 ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>Daily order revenue &amp; volume</p>
+        {/* Revenue Analytics (7 cols) + Recent Orders (5 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Card className="lg:col-span-7 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-[#5E121B]" />
+                <CardTitle className="text-base font-bold text-[#5E121B]">Revenue Analytics</CardTitle>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setActiveNav('analytics')}
-                className={`text-xs rounded-full gap-1.5 h-8 ${
-                  isDark
-                    ? 'border-[#3D232B] bg-[#26161B] text-[#FEF08A] hover:bg-[#3D232B]'
-                    : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#5C0A1B] hover:bg-[#FCE7EC]/60'
-                }`}
+                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
               >
-                <TrendingUp className="w-3.5 h-3.5 text-[#EAB308]" />
-                <span>Full Analytics</span>
-              </Button>
+                <span>View Detailed Report</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </CardHeader>
             <CardContent className="pt-4">
-              <RevenueBarChart buckets={overviewRevenueBuckets} />
+              <RevenueBarChart buckets={dashboardBuckets} />
             </CardContent>
           </Card>
 
-          <Card className={`suite-float-card rounded-3xl ${isDark ? 'bg-[#1C1014] text-[#FAF6F0]' : 'bg-white'}`}>
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
-              <CardTitle className="text-base font-bold text-[#5E121B]">Inventory Summary</CardTitle>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveNav('products')}
-                className="text-xs rounded-full border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] h-8"
-              >
-                Manage
-              </Button>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-4">
-              {[
-                { label: 'Healthy Stock', count: activeCount, barColor: '#15803d', bg: 'bg-emerald-50 text-emerald-700' },
-                { label: `Low Stock (< ${lowStockThreshold})`, count: lowOnlyCount, barColor: '#B88A3B', bg: 'bg-amber-50 text-amber-800' },
-                { label: 'Out of Stock', count: outOfStockCount, barColor: '#b91c1c', bg: 'bg-red-50 text-red-700' },
-              ].map((row) => {
-                const pct = products.length > 0 ? Math.round((row.count / products.length) * 100) : 0
-                return (
-                  <div key={row.label} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#3D0D14]">{row.label}</span>
-                      <span className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${row.bg}`}>
-                        {row.count} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[#FAF6EE] overflow-hidden border border-[#E6DAC4]">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${pct}%`, backgroundColor: row.barColor }}
-                      />
-                    </div>
-                  </div>
-                )
-              })}
-
-              {lowStockList.length > 0 ? (
-                <div className="pt-2 border-t border-[#E6DAC4]">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9E6822] mb-2">
-                    Attention Needed
-                  </p>
-                  <div className="space-y-1.5">
-                    {lowStockList.slice(0, 3).map((item) => (
-                      <div key={item.id} className="flex items-center justify-between text-xs">
-                        <span className="truncate pr-2 text-[#3D0D14]">{item.name}</span>
-                        <span className="font-semibold text-[#5E121B] tabular-nums shrink-0">
-                          {item.stock} left
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[#7A5C38] pt-2 border-t border-[#E6DAC4]">
-                  All {products.length} catalog products are adequately stocked.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Orders & Best-Selling Products */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <Card className="lg:col-span-2 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs overflow-hidden">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
-              <CardTitle className="text-base font-bold text-[#5E121B]">Recent Orders</CardTitle>
-              <Button
-                variant="outline"
-                size="sm"
+          <Card className="lg:col-span-5 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs overflow-hidden">
+            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-4 h-4 text-[#5E121B]" />
+                <CardTitle className="text-base font-bold text-[#5E121B]">Recent Orders</CardTitle>
+              </div>
+              <button
+                type="button"
                 onClick={() => setActiveNav('orders')}
-                className="text-xs border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5 h-8"
+                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5" />
                 <span>View All</span>
-              </Button>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </CardHeader>
             <CardContent className="px-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-[#E6DAC4] text-left text-[11px] font-semibold text-[#5E121B] uppercase tracking-wider bg-[#F4EBDC]/80">
-                      <th className="px-5 py-2.5">Order ID</th>
-                      <th className="px-5 py-2.5">Customer</th>
-                      <th className="px-5 py-2.5">Amount</th>
-                      <th className="px-5 py-2.5">Status</th>
-                      <th className="px-5 py-2.5 hidden sm:table-cell">Date</th>
+                    <tr className="border-b border-[#E6DAC4] text-left font-semibold text-[#5E121B] bg-[#F4EBDC]/75">
+                      <th className="px-4 py-2.5">Order ID</th>
+                      <th className="px-4 py-2.5">Customer</th>
+                      <th className="px-4 py-2.5">Amount</th>
+                      <th className="px-4 py-2.5">Status</th>
+                      <th className="px-4 py-2.5 hidden sm:table-cell">Date</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {adminOrders.slice(0, 6).map((order) => (
+                    {currPeriodOrders.slice(0, 5).map((order) => (
                       <tr
                         key={order.id}
                         onClick={() => setOrderDetail(order)}
-                        className="border-b border-[#E6DAC4]/60 even:bg-[#FAF6EE]/65 hover:bg-[#EFE4D2]/55 transition-colors cursor-pointer"
+                        className="border-b border-[#E6DAC4]/60 hover:bg-[#FAF6EE]/80 transition-colors cursor-pointer"
                       >
-                        <td className="px-5 py-3 font-semibold text-[#5E121B]">{order.id}</td>
-                        <td className="px-5 py-3 text-[#3D0D14]">{order.customer?.name || 'Customer'}</td>
-                        <td className="px-5 py-3 font-semibold text-[#3D0D14] tabular-nums">
+                        <td className="px-4 py-2.5 font-semibold text-[#5E121B]">{order.id}</td>
+                        <td className="px-4 py-2.5 text-[#3D0D14] truncate max-w-[100px]">
+                          {order.customer?.name || 'Customer'}
+                        </td>
+                        <td className="px-4 py-2.5 font-semibold text-[#3D0D14] tabular-nums">
                           {formatCurrency(order.total)}
                         </td>
-                        <td className="px-5 py-3">
+                        <td className="px-4 py-2.5">
                           <OrderStatusBadge status={order.status} />
                         </td>
-                        <td className="px-5 py-3 text-xs text-[#7A5C38] hidden sm:table-cell">{order.date}</td>
+                        <td className="px-4 py-2.5 text-[#7A5C38] hidden sm:table-cell whitespace-nowrap">
+                          {order.date}
+                        </td>
                       </tr>
                     ))}
-                    {adminOrders.length === 0 && (
+                    {currPeriodOrders.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-5 py-8 text-center text-xs text-[#7A5C38]">
-                          No orders placed yet. Orders placed at checkout will appear here immediately.
+                        <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#7A5C38]">
+                          No orders found in this date range.
                         </td>
                       </tr>
                     )}
@@ -1651,94 +1723,269 @@ export default function AdminDashboard() {
               </div>
             </CardContent>
           </Card>
-
-          <Card className="border-[#E6DAC4] bg-white shadow-xs">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-base font-semibold text-[#5E121B]">Best-Selling Products</CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setActiveNav('products')}
-                className="text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
-              >
-                Catalog
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-3.5">
-              {bestSelling.map((product) => (
-                <div key={product.id} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-[#3D0D14] truncate">{product.name}</span>
-                    <span className="font-semibold text-[#5E121B] shrink-0">{product.price}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 rounded-full bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#5E121B]"
-                        style={{ width: `${Math.round(((product.sales || 0) / maxSales) * 100)}%` }}
-                      />
-                    </div>
-                    <span className="text-[11px] text-[#7A5C38] tabular-nums shrink-0 w-14 text-right">
-                      {product.sales || 0} sold
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
         </div>
 
-        {/* Recent Customer Activity */}
-        <Card className="border-[#E6DAC4] bg-white shadow-xs">
-          <CardHeader className="pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-base font-semibold text-[#5E121B]">Recent Customer Activity</CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setActiveNav('customers')}
-              className="text-xs text-[#5E121B] hover:bg-[#FAF6EE]"
-            >
-              All Customers
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {customers.length === 0 ? (
-              <p className="text-xs text-[#7A5C38] py-4 text-center">
-                No registered customers yet. Customer sign-ups will appear here.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {customers.slice(0, 6).map((c) => {
-                  const info = customerOrderMap.get(c.email.toLowerCase())
-                  const orderCount = info?.orders.length ?? 0
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setSelectedCustomer(c)}
-                      className="flex items-center gap-3 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/50 hover:bg-[#FAF6EE] hover:border-[#B88A3B] text-left transition-colors cursor-pointer"
-                    >
-                      <div className="w-10 h-10 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center text-xs font-bold shrink-0">
-                        {deriveInitials(c.name)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-[#3D0D14] truncate">{c.name}</p>
-                        <p className="text-xs text-[#7A5C38] truncate">{c.email}</p>
-                        <p className="text-[11px] text-[#9E6822] mt-0.5 tabular-nums">
-                          {orderCount} {orderCount === 1 ? 'order' : 'orders'} · Joined{' '}
-                          {new Date(c.createdAt).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                          })}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
+        {/* Product Management | Top Selling Products | Quick Actions + Recent Activity */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Card className="lg:col-span-5 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Package className="w-4 h-4 text-[#5E121B]" />
+                <CardTitle className="text-base font-bold text-[#5E121B]">Product Management</CardTitle>
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <button
+                type="button"
+                onClick={() => setActiveNav('products')}
+                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>View All Products</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </CardHeader>
+            <CardContent className="p-4 space-y-3">
+              {products.slice(0, 4).map((p) => {
+                const isOut = p.stock <= 0 || p.status === 'Out of Stock'
+                const isLow = !isOut && (p.stock < lowStockThreshold || p.status === 'Low Stock')
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 p-2 rounded-xl border border-[#E6DAC4]/60 hover:bg-[#FAF6EE]/70 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-[#E6DAC4] bg-[#FAF6EE] shrink-0">
+                        <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="40px" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#3D0D14] truncate">{p.name}</p>
+                        <p className="text-[11px] text-[#7A5C38] truncate">{p.category}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          isOut
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : isLow
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock'}
+                      </span>
+                      <span className="text-xs font-bold text-[#5E121B] tabular-nums">{p.price}</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditProduct(p)}
+                        className="h-7 px-2.5 text-[11px] border-[#E6DAC4] text-[#5E121B]"
+                      >
+                        Edit
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-4 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Star className="w-4 h-4 text-[#D4A853] fill-[#D4A853]" />
+                <CardTitle className="text-base font-bold text-[#5E121B]">Top Selling Products</CardTitle>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveNav('reports')}
+                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>View Report</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </CardHeader>
+            <CardContent className="p-4">
+              {top3Products.length === 0 ? (
+                <p className="text-xs text-[#7A5C38] py-8 text-center">No sales data available yet.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2.5">
+                  {top3Products.map((tp, idx) => (
+                    <div
+                      key={`${tp.id}-${tp.name}`}
+                      className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 p-2.5 flex flex-col items-center text-center"
+                    >
+                      <span className="self-start px-1.5 py-0.5 rounded bg-[#5E121B] text-[#F5C518] text-[10px] font-bold mb-1.5">
+                        #{idx + 1}
+                      </span>
+                      <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-[#E6DAC4] bg-white mb-2">
+                        {tp.image ? (
+                          <ProductImage src={tp.image} alt={tp.name} sizes="64px" />
+                        ) : (
+                          <Package className="w-6 h-6 text-[#9E6822] m-auto mt-5" />
+                        )}
+                      </div>
+                      <p className="text-[11px] font-semibold text-[#3D0D14] line-clamp-2 leading-tight min-h-[28px]">
+                        {tp.name}
+                      </p>
+                      <p className="text-xs font-bold text-[#5E121B] mt-1 tabular-nums">{tp.price}</p>
+                      <p className="text-[10px] text-[#7A5C38] tabular-nums">{tp.units} sold</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="lg:col-span-3 space-y-5">
+            <Card className="rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+              <CardHeader className="pb-2.5 border-b border-[#E6DAC4]/60">
+                <CardTitle className="text-sm font-bold text-[#5E121B] flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-[#D4A853]" />
+                  <span>Quick Actions</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-3.5 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={openAddProduct}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Product</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('coupons')}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  <Ticket className="w-4 h-4" />
+                  <span>Create Coupon</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('hero')}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  <Images className="w-4 h-4" />
+                  <span>Update Banners</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadQuickReport}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Report</span>
+                </button>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+              <CardHeader className="pb-2.5 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-bold text-[#5E121B] flex items-center gap-1.5">
+                  <Activity className="w-4 h-4 text-[#9E6822]" />
+                  <span>Recent Activity</span>
+                </CardTitle>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('orders')}
+                  className="text-[11px] font-semibold text-[#5E121B] hover:underline cursor-pointer"
+                >
+                  View All
+                </button>
+              </CardHeader>
+              <CardContent className="p-3.5 space-y-2.5">
+                {recentActivities.length === 0 ? (
+                  <p className="text-xs text-[#7A5C38] text-center py-3">No recent activity recorded yet.</p>
+                ) : (
+                  recentActivities.map((act, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setActiveNav(act.target)}
+                      className="w-full text-left flex items-start justify-between gap-2 text-xs hover:bg-[#FAF6EE] p-1 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-start gap-2 min-w-0">
+                        <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${act.tone}`} />
+                        <span className="text-[#3D0D14] truncate">{act.label}</span>
+                      </span>
+                      <span className="text-[10px] text-[#7A5C38] shrink-0 whitespace-nowrap">{act.time}</span>
+                    </button>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Inventory Summary + Bottom Sri Fragrance Brand Banner */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <Card className="lg:col-span-5 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
+            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
+              <CardTitle className="text-base font-bold text-[#5E121B]">Inventory Summary</CardTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveNav('inventory')}
+                className="text-xs border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] h-8"
+              >
+                Manage ({totalStockUnits.toLocaleString('en-IN')} units)
+              </Button>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-3">
+              {[
+                { label: 'In-Stock Products', count: activeCount, barColor: '#15803d', bg: 'bg-emerald-50 text-emerald-700' },
+                { label: `Low Stock (< ${lowStockThreshold})`, count: lowOnlyCount, barColor: '#B88A3B', bg: 'bg-amber-50 text-amber-800' },
+                { label: 'Out of Stock', count: outOfStockCount, barColor: '#b91c1c', bg: 'bg-red-50 text-red-700' },
+              ].map((row) => {
+                const pct = products.length > 0 ? Math.round((row.count / products.length) * 100) : 0
+                return (
+                  <div key={row.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#3D0D14]">{row.label}</span>
+                      <span className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${row.bg}`}>
+                        {row.count} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#FAF6EE] overflow-hidden border border-[#E6DAC4]">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: row.barColor }} />
+                    </div>
+                  </div>
+                )
+              })}
+              {lowStockList.length > 0 && (
+                <p className="text-[11px] text-[#9E6822] pt-1">
+                  {lowStockList.length} product(s) need restocking attention.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="lg:col-span-7 rounded-2xl overflow-hidden bg-gradient-to-r from-[#4B0D18] via-[#5E121B] to-[#3B0811] text-[#FAF6EE] border border-[#D4A853]/40 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#FAF6EE] p-1.5 border border-[#F5C518]/70 shrink-0 flex items-center justify-center">
+                <Image src={BRAND_LOGO_URL} alt="Shri Fragrance" width={52} height={44} className="w-full h-full object-contain" />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5C518]">
+                  Shri Fragrance
+                </p>
+                <h3 className="text-lg sm:text-xl font-bold text-[#FAF6EE] mt-0.5">
+                  Sacred Temple Fragrances Crafted with Devotion
+                </h3>
+                <p className="text-xs text-[#FAF6EE]/75 mt-0.5">
+                  Live storefront synchronized with MongoDB catalog &amp; Hero CMS.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5C518] hover:bg-[#EAB308] text-[#3D0D14] text-xs font-bold shrink-0 shadow-xs transition-colors"
+            >
+              <span>Visit Store</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
       </div>
     )
   }
@@ -2840,36 +3087,26 @@ export default function AdminDashboard() {
   const pendingNavCount = overviewMetrics.processingCount + overviewMetrics.confirmedCount
 
   const sidebarContent = (
-    <div
-      className={`flex flex-col justify-between h-full p-5 rounded-3xl border shadow-[0_10px_28px_-8px_rgba(31,18,21,0.08)] transition-colors ${
-        isDark
-          ? 'bg-[#1C1014] border-[#3D232B] text-[#FAF6F0]'
-          : 'bg-white border-[#E5DDD8] text-[#1F1215]'
-      }`}
-    >
-      <div className="flex flex-col gap-5 min-h-0 overflow-y-auto">
-        {/* Brand Card */}
-        <div
-          className={`flex items-center justify-between gap-2 rounded-2xl p-3 border ${
-            isDark
-              ? 'bg-[#26161B] border-[#3D232B]'
-              : 'bg-[#FAF8F6] border-[#E5DDD8]'
-          }`}
-        >
+    <div className="flex flex-col justify-between h-full p-4 bg-gradient-to-b from-[#4F0A18] via-[#460915] to-[#34060F] text-[#FAF6EE]">
+      <div className="flex flex-col gap-4 min-h-0 overflow-y-auto">
+        {/* Top Official Shri Fragrance Logo & Brand */}
+        <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-3 border-b border-[#D4A853]/25">
           <Link href="/" className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#5C0A1B] text-[#FEF08A] p-1 flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-[#FAF6EE] border border-[#F5C518]/75 p-1 flex items-center justify-center shrink-0 shadow-xs">
               <Image
                 src={BRAND_LOGO_URL}
                 alt="Shri Fragrance"
                 width={40}
                 height={32}
-                className="w-full h-full object-contain rounded-lg bg-white/95 p-0.5"
+                className="w-full h-full object-contain"
               />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-sm font-bold leading-tight truncate">Shri Fragrance</span>
-              <span className={`text-xs font-semibold ${isDark ? 'text-emerald-400' : 'text-[#065F46]'}`}>
-                Admin · Salem
+              <span className="text-sm font-extrabold tracking-[0.06em] text-[#FAF6EE] truncate">
+                SRI FRAGRANCE
+              </span>
+              <span className="text-[11px] font-medium text-[#F5C518]">
+                Sacred Temple Aroma
               </span>
             </div>
           </Link>
@@ -2877,16 +3114,14 @@ export default function AdminDashboard() {
             type="button"
             onClick={() => setMobileSidebarOpen(false)}
             aria-label="Close menu"
-            className={`lg:hidden p-1.5 rounded-full border ${
-              isDark ? 'bg-[#1C1014] border-[#3D232B] text-[#FAF6F0]' : 'bg-white border-[#E5DDD8] text-[#1F1215]'
-            }`}
+            className="lg:hidden p-1.5 rounded-full border border-[#D4A853]/40 bg-[#5E121B] text-[#FAF6EE]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Suite Navigation */}
-        <nav aria-label="Admin Navigation" className="flex flex-col gap-2">
+        {/* 12-Module Sidebar Navigation */}
+        <nav aria-label="Admin Navigation" className="flex flex-col gap-1">
           {NAV_ITEMS.map((item) => {
             const active = activeNav === item.key
             const badgeVal =
@@ -2903,69 +3138,49 @@ export default function AdminDashboard() {
                   setActiveNav(item.key)
                   setMobileSidebarOpen(false)
                 }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-sm transition-all cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#5C0A1B] text-white font-semibold shadow-xs'
-                    : isDark
-                      ? 'bg-[#26161B] border border-[#3D232B] text-[#FAF6F0] hover:border-[#EAB308]/50 font-medium'
-                      : 'bg-white border border-[#E5DDD8] text-[#1F1215] hover:shadow-sm hover:-translate-y-0.5 font-medium'
+                    ? 'bg-[#6F1727] text-white font-semibold border-l-[3px] border-[#F5C518] shadow-xs'
+                    : 'text-[#FAF6EE]/80 hover:bg-white/10 hover:text-white font-medium'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <item.icon
                     className={`w-4 h-4 shrink-0 ${
-                      active
-                        ? 'text-[#FEF08A]'
-                        : item.key === 'orders'
-                          ? 'text-[#78350F]'
-                          : item.key === 'products'
-                            ? 'text-[#065F46]'
-                            : item.key === 'analytics'
-                              ? 'text-[#EAB308]'
-                              : 'text-[#5C0A1B]'
+                      active ? 'text-[#F5C518]' : 'text-[#E5C16C]/85'
                     }`}
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {active ? (
-                  <span className="w-2 h-2 rounded-full bg-[#FEF08A] shrink-0" />
-                ) : badgeVal !== null && badgeVal > 0 ? (
+                {badgeVal !== null && badgeVal > 0 && (
                   <span
-                    className={`inline-flex items-center justify-center min-w-6 h-5 px-2 rounded-full font-mono text-xs font-bold tabular-nums ${
+                    className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full font-mono text-[11px] font-bold tabular-nums ${
                       item.key === 'orders'
-                        ? isDark
-                          ? 'bg-yellow-400/20 text-yellow-300'
-                          : 'bg-[#FEF08A] text-[#78350F]'
-                        : isDark
-                          ? 'text-[#C8B6BC]'
-                          : 'text-[#5C4D52]'
+                        ? 'bg-[#D9383A] text-white'
+                        : 'bg-white/15 text-[#FAF6EE]'
                     }`}
                   >
                     {badgeVal}
                   </span>
-                ) : null}
+                )}
               </button>
             )
           })}
         </nav>
 
-        {/* Suite Theme Switch Card */}
-        <div
-          className={`p-3.5 rounded-2xl border flex flex-col gap-2 ${
-            isDark ? 'bg-[#26161B] border-[#3D232B]' : 'bg-[#FAF8F6] border-[#E5DDD8]'
-          }`}
-        >
-          <span className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-            Suite Theme
+        {/* Theme Switcher */}
+        <div className="p-2.5 rounded-xl bg-black/20 border border-[#D4A853]/20 flex flex-col gap-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#E5C16C]/85">
+            Theme Mode
           </span>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => setSuiteTheme('light')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                 !isDark
-                  ? 'bg-[#5C0A1B] text-white shadow-xs'
-                  : 'bg-[#1C1014] border border-[#3D232B] text-[#FAF6F0]'
+                  ? 'bg-[#F5C518] text-[#3D0D14]'
+                  : 'bg-white/10 text-[#FAF6EE]/80 hover:bg-white/15'
               }`}
             >
               Light
@@ -2973,10 +3188,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setSuiteTheme('dark')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                 isDark
-                  ? 'bg-[#5C0A1B] text-white shadow-xs'
-                  : 'bg-white border border-[#E5DDD8] text-[#1F1215]'
+                  ? 'bg-[#F5C518] text-[#3D0D14]'
+                  : 'bg-white/10 text-[#FAF6EE]/80 hover:bg-white/15'
               }`}
             >
               Dark
@@ -2985,41 +3200,22 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Storefront & Admin Profile Card */}
-      <div className="flex flex-col gap-2.5 pt-4">
-        <Link
-          href="/"
-          className={`px-3.5 py-2 rounded-2xl border flex items-center justify-between transition-colors ${
-            isDark
-              ? 'bg-[#26161B] border-[#3D232B] hover:border-[#EAB308]/40'
-              : 'bg-[#FAF8F6] border-[#E5DDD8] hover:border-[#5C0A1B]/40'
-          }`}
-        >
-          <span className={`text-xs font-semibold ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-            shrifragrance.in
-          </span>
-          <ExternalLink className={`w-3.5 h-3.5 ${isDark ? 'text-emerald-400' : 'text-[#065F46]'}`} />
-        </Link>
-        <div
-          className={`flex items-center justify-between gap-2 p-2.5 rounded-2xl border shadow-xs ${
-            isDark ? 'bg-[#26161B] border-[#3D232B]' : 'bg-white border-[#E5DDD8]'
-          }`}
-        >
+      {/* Bottom Sri Fragrance Brand Panel + Admin Profile + Logout */}
+      <div className="flex flex-col gap-2.5 pt-3 border-t border-[#D4A853]/25">
+        <div className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl bg-black/25 border border-[#D4A853]/20">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Image
-              src="/images/admin-theme/image_1.png"
-              alt={session.name || 'Admin'}
-              width={44}
-              height={44}
-              className={`w-10 h-10 rounded-xl object-cover border shrink-0 ${
-                isDark ? 'border-[#3D232B]' : 'border-[#E5DDD8]'
-              }`}
-            />
+            <div className="w-8 h-8 rounded-lg bg-[#FAF6EE] p-0.5 flex items-center justify-center shrink-0">
+              <Image
+                src={BRAND_LOGO_URL}
+                alt={session.name || 'Admin'}
+                width={32}
+                height={32}
+                className="w-full h-full object-contain"
+              />
+            </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-bold truncate">{session.name || 'Admin'}</span>
-              <span className={`text-[11px] truncate ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`}>
-                Store Manager
-              </span>
+              <span className="text-xs font-bold text-[#FAF6EE] truncate">{session.name || 'Admin'}</span>
+              <span className="text-[10px] text-[#E5C16C] truncate">Store Manager</span>
             </div>
           </div>
           <button
@@ -3027,27 +3223,24 @@ export default function AdminDashboard() {
             onClick={handleLogout}
             title="Sign Out"
             aria-label="Sign Out"
-            className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
-              isDark
-                ? 'border-[#3D232B] text-[#C8B6BC] hover:bg-[#5C0A1B] hover:text-white'
-                : 'border-[#E5DDD8] text-[#5C4D52] hover:bg-[#FCE7EC] hover:text-[#5C0A1B]'
-            }`}
+            className="p-1.5 rounded-lg bg-white/10 text-[#FAF6EE] hover:bg-[#F5C518] hover:text-[#3D0D14] transition-colors cursor-pointer shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />
           </button>
         </div>
+        <p className="text-[10px] text-[#FAF6EE]/55 px-1">Shri Fragrance Admin</p>
       </div>
     </div>
   )
 
   return (
     <div
-      className={`suite-root ${isDark ? 'suite-dark bg-[#120A0D] text-[#FAF6F0]' : 'bg-[#F4F5F7] text-[#1F1215]'} flex flex-col lg:flex-row min-h-screen lg:gap-6 lg:p-6 transition-colors duration-200`}
+      className={`suite-root ${isDark ? 'suite-dark bg-[#120A0D] text-[#FAF6F0]' : 'bg-[#FAF6EE] text-[#2D1410]'} flex min-h-screen transition-colors duration-200`}
     >
-      {/* Desktop Collapsible Floating Sidebar */}
+      {/* Desktop Collapsible Deep Maroon Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-6 h-[calc(100vh-3rem)] transition-all duration-200 overflow-hidden ${
-          desktopSidebarOpen ? 'w-64' : 'w-0'
+        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-0 h-screen border-r border-[#34060F] transition-all duration-200 overflow-hidden ${
+          desktopSidebarOpen ? 'w-64' : 'w-0 border-r-0'
         }`}
       >
         <div className="w-64 h-full">{sidebarContent}</div>
@@ -3055,7 +3248,7 @@ export default function AdminDashboard() {
 
       {/* Mobile Collapsible Drawer */}
       {mobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex p-3">
+        <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="w-72 max-w-[85vw] h-full shadow-2xl">
             {sidebarContent}
           </div>
@@ -3067,13 +3260,13 @@ export default function AdminDashboard() {
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0 gap-6 p-4 lg:p-0">
-        {/* Top Floating Header */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Navigation Header */}
         <header
-          className={`sticky top-4 z-30 backdrop-blur-md border rounded-2xl shadow-[0_10px_28px_-8px_rgba(31,18,21,0.08)] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          className={`sticky top-0 z-30 backdrop-blur-md border-b px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 ${
             isDark
               ? 'bg-[#1C1014]/95 border-[#3D232B]'
-              : 'bg-white/95 border-[#E5DDD8]'
+              : 'bg-white/95 border-[#E6DAC4]'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -3352,8 +3545,30 @@ export default function AdminDashboard() {
             <>
               {activeNav === 'dashboard' && renderDashboard()}
               {activeNav === 'products' && renderProducts()}
+              {activeNav === 'categories' && <CategoriesTab globalSearch={globalSearch} />}
               {activeNav === 'orders' && renderOrders()}
               {activeNav === 'customers' && renderCustomers()}
+              {activeNav === 'inventory' && (
+                <InventoryTab
+                  products={products}
+                  lowStockThreshold={lowStockThreshold}
+                  globalSearch={globalSearch}
+                  onSaveCatalog={async (nextCatalog) => {
+                    const res = await saveCatalogToServer(nextCatalog)
+                    if (res.ok) setProducts(nextCatalog)
+                    return res.ok
+                  }}
+                />
+              )}
+              {activeNav === 'coupons' && <CouponsTab globalSearch={globalSearch} />}
+              {activeNav === 'reviews' && <ReviewsTab globalSearch={globalSearch} />}
+              {activeNav === 'reports' && (
+                <ReportsTab
+                  orders={adminOrders}
+                  products={products}
+                  lowStockThreshold={lowStockThreshold}
+                />
+              )}
               {activeNav === 'analytics' && renderAnalytics()}
               {activeNav === 'settings' && renderSettings()}
             </>
