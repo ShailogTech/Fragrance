@@ -36,15 +36,17 @@ import { fetchCatalog, saveCatalogToServer } from '@/lib/catalog'
 import { MIN_ORDER_VALUE } from '@/lib/constants'
 import {
   Bar,
+  BarChart,
   CartesianGrid,
-  ComposedChart,
-  Legend,
+  LabelList,
   Line,
   LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
+  ComposedChart,
+  Legend,
 } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -106,6 +108,11 @@ import {
   Zap,
   Activity,
   Calendar,
+  Trophy,
+  MoreVertical,
+  ArrowRight,
+  Store,
+  LayoutGrid,
 } from 'lucide-react'
 
 // ====== TYPES ======
@@ -117,6 +124,15 @@ interface AdminCustomer {
   phone: string
   role: string
   addressCount: number
+  createdAt: string
+}
+
+interface AdminActivityItem {
+  id: string
+  type: 'order' | 'product' | 'inventory' | 'review' | 'status' | 'customer'
+  label: string
+  detail?: string
+  target: AdminSection
   createdAt: string
 }
 
@@ -162,9 +178,9 @@ const NAV_ITEMS: Array<{
   label: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'dashboard', label: 'Dashboard', icon: Home },
   { key: 'products', label: 'Products', icon: Package },
-  { key: 'categories', label: 'Categories', icon: FolderTree },
+  { key: 'categories', label: 'Categories', icon: LayoutGrid },
   { key: 'orders', label: 'Orders', icon: ShoppingCart },
   { key: 'customers', label: 'Customers', icon: Users },
   { key: 'inventory', label: 'Inventory', icon: Boxes },
@@ -199,6 +215,45 @@ const parsePriceNum = (price: string | number): number => {
 
 const formatCurrency = (amount: number) => `₹${Math.round(amount).toLocaleString('en-IN')}`
 
+const formatShortINR = (value: number): string => {
+  const n = Math.round(Number(value) || 0)
+  if (n >= 100000) {
+    const l = n / 100000
+    return `₹${l % 1 === 0 ? l.toFixed(0) : l.toFixed(1)}L`
+  }
+  if (n >= 1000) {
+    const k = n / 1000
+    return `₹${k >= 10 || k % 1 === 0 ? Math.round(k) : k.toFixed(1)}K`
+  }
+  return `₹${n}`
+}
+
+const formatRelativeTime = (isoOrDate: string): string => {
+  const ts = Date.parse(isoOrDate)
+  if (!Number.isFinite(ts)) return isoOrDate
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return 'Just now'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin} min ago`
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return `${diffHr}h ago`
+  const diffDays = Math.floor(diffHr / 24)
+  if (diffDays < 30) return `${diffDays}d ago`
+  return new Date(ts).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })
+}
+
+const formatOrderDisplayDate = (order: StoredOrder): string => {
+  const ts = order.createdAt || Date.parse(order.date)
+  if (Number.isFinite(ts) && ts > 0) {
+    return new Date(ts).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
+  }
+  return order.date || '—'
+}
+
 const deriveInitials = (name: string) =>
   name
     .trim()
@@ -209,7 +264,26 @@ const deriveInitials = (name: string) =>
 
 // ====== BADGES ======
 
-function OrderStatusBadge({ status }: { status: string }) {
+function OrderStatusBadge({ status, compact = false }: { status: string; compact?: boolean }) {
+  if (compact) {
+    const cls =
+      status === 'Delivered'
+        ? 'bg-[#DDF5E5] text-[#1D7A3F] border-[#C3EBD0]'
+        : status === 'Shipped'
+          ? 'bg-[#DCEEFF] text-[#1B6EB8] border-[#C2E0FC]'
+          : status === 'Processing'
+            ? 'bg-[#FFF1D6] text-[#B86E00] border-[#FBE2B0]'
+            : status === 'Confirmed'
+              ? 'bg-[#EAE4FF] text-[#4C3AA8] border-[#D4C9FC]'
+              : status === 'Cancelled'
+                ? 'bg-[#FDE4E4] text-[#B91C1C] border-[#F8C6C6]'
+                : 'bg-[#F4EBDC] text-[#5E121B] border-[#E6DAC4]'
+    return (
+      <span className={`inline-flex items-center justify-center rounded-md border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${cls}`}>
+        {status}
+      </span>
+    )
+  }
   switch (status) {
     case 'Delivered':
       return (
@@ -268,17 +342,85 @@ function ProductStatusBadge({ status }: { status: string }) {
 
 function RevenueBarChart({
   buckets,
+  showMonthlyLabels = false,
 }: {
   buckets: Array<{ label: string; value: number; orders: number }>
+  showMonthlyLabels?: boolean
 }) {
   if (buckets.length === 0) {
     return (
-      <div className="h-56 flex flex-col items-center justify-center text-center border border-dashed border-[#E6DAC4] rounded-xl bg-[#FAF6EE]/60 p-6">
-        <BarChart3 className="w-8 h-8 text-[#B88A3B]/70 mb-2" />
+      <div className="h-[260px] flex flex-col items-center justify-center text-center border border-dashed border-[#EADCCF] rounded-xl bg-[#FAF6EE]/60 p-6">
+        <BarChart3 className="w-8 h-8 text-[#7D142A]/50 mb-2" />
         <p className="text-sm font-semibold text-[#5E121B]">No order revenue recorded yet</p>
         <p className="text-xs text-[#7A5C38] mt-1">
-          Sales trend bars appear automatically as customer orders are placed.
+          Sales bars appear automatically as customer orders are placed.
         </p>
+      </div>
+    )
+  }
+
+  if (showMonthlyLabels) {
+    const maxVal = Math.max(...buckets.map((b) => b.value), 0)
+    const niceMax = maxVal === 0 ? 1000 : Math.ceil((maxVal * 1.18) / (maxVal >= 10000 ? 25000 : maxVal >= 1000 ? 1000 : 200)) * (maxVal >= 10000 ? 25000 : maxVal >= 1000 ? 1000 : 200)
+    return (
+      <div className="h-[260px] w-full min-h-[260px]" role="img" aria-label="Revenue analytics bar chart">
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart data={buckets} margin={{ top: 26, right: 12, left: 0, bottom: 4 }} barCategoryGap="24%">
+            <defs>
+              <linearGradient id="sadhnaRevGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#7C1125" stopOpacity={1} />
+                <stop offset="55%" stopColor="#AA3E56" stopOpacity={0.92} />
+                <stop offset="100%" stopColor="#E6C5CC" stopOpacity={0.85} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#EFE4D6" vertical={false} />
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 12, fill: '#3D2B24', fontWeight: 500 }}
+              axisLine={{ stroke: '#E6D8C5' }}
+              tickLine={false}
+              dy={6}
+            />
+            <YAxis
+              domain={[0, niceMax]}
+              tickCount={5}
+              tick={{ fontSize: 12, fill: '#6E5A4E' }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(v: number) => formatShortINR(v)}
+              width={52}
+            />
+            <Tooltip
+              cursor={{ fill: 'rgba(124, 17, 37, 0.05)' }}
+              contentStyle={{
+                borderRadius: '12px',
+                border: '1px solid #EADCCF',
+                backgroundColor: '#FFFDF9',
+                boxShadow: '0 8px 24px -6px rgba(94, 18, 27, 0.14)',
+                fontSize: '12px',
+              }}
+              formatter={(val: number, _name: string, props: { payload?: { orders?: number } }) => [
+                `${formatCurrency(val)}${props?.payload?.orders ? ` (${props.payload.orders} order${props.payload.orders === 1 ? '' : 's'})` : ''}`,
+                'Revenue',
+              ]}
+            />
+            <Bar
+              dataKey="value"
+              name="Revenue"
+              fill="url(#sadhnaRevGrad)"
+              radius={[6, 6, 0, 0]}
+              maxBarSize={58}
+            >
+              <LabelList
+                dataKey="value"
+                position="top"
+                offset={8}
+                formatter={(v: number) => (v > 0 ? formatShortINR(v) : '')}
+                style={{ fill: '#2D1410', fontSize: 11, fontWeight: 700 }}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
       </div>
     )
   }
@@ -404,6 +546,8 @@ export default function AdminDashboard() {
   const [products, setProducts] = useState<AdminProduct[]>([])
   const [adminOrders, setAdminOrders] = useState<StoredOrder[]>([])
   const [customers, setCustomers] = useState<AdminCustomer[]>([])
+  const [activityItems, setActivityItems] = useState<AdminActivityItem[]>([])
+  const [openProductMenuId, setOpenProductMenuId] = useState<number | null>(null)
   const [dataLoading, setDataLoading] = useState(true)
   const [initialDataLoaded, setInitialDataLoaded] = useState(false)
   const [dataError, setDataError] = useState<string | null>(null)
@@ -558,14 +702,25 @@ export default function AdminDashboard() {
     return Array.isArray(data.customers) ? data.customers : []
   }, [])
 
+  const loadActivityFromServer = useCallback(async (): Promise<AdminActivityItem[]> => {
+    const res = await fetch('/api/admin/activity?limit=6', {
+      headers: await authHeaders(),
+      cache: 'no-store',
+    })
+    const data = (await res.json()) as { ok?: boolean; items?: AdminActivityItem[] }
+    if (!res.ok || !data.ok) return []
+    return Array.isArray(data.items) ? data.items : []
+  }, [])
+
   const loadAllDashboardData = useCallback(async () => {
     setDataLoading(true)
     setDataError(null)
     try {
-      const [catalogRes, ordersRes, customersRes] = await Promise.allSettled([
+      const [catalogRes, ordersRes, customersRes, activityRes] = await Promise.allSettled([
         fetchCatalog(),
         fetchAllOrders(),
         loadCustomersFromServer(),
+        loadActivityFromServer(),
       ])
       if (catalogRes.status === 'fulfilled') setProducts(catalogRes.value)
       if (ordersRes.status === 'fulfilled') setAdminOrders(ordersRes.value)
@@ -574,11 +729,14 @@ export default function AdminDashboard() {
       } else {
         setDataError(customersRes.reason instanceof Error ? customersRes.reason.message : 'Failed to load customers.')
       }
+      if (activityRes.status === 'fulfilled') {
+        setActivityItems(activityRes.value)
+      }
     } finally {
       setDataLoading(false)
       setInitialDataLoaded(true)
     }
-  }, [loadCustomersFromServer])
+  }, [loadCustomersFromServer, loadActivityFromServer])
 
   useEffect(() => {
     if (!session || session.role !== 'admin') return
@@ -1434,7 +1592,34 @@ export default function AdminDashboard() {
         ? Math.round(((currValidOrders.length - prevValidOrders.length) / prevValidOrders.length) * 1000) / 10
         : null
 
-    const dashboardBuckets = buildRevenueBuckets(currValidOrders)
+    // Build 6-month vertical revenue bars (ending in current month) from real orders
+    const monthBuckets = (() => {
+      const now = new Date()
+      const map = new Map<string, { label: string; value: number; orders: number; sortKey: number }>()
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+        const key = `${d.getFullYear()}-${d.getMonth()}`
+        map.set(key, {
+          label: d.toLocaleDateString('en-US', { month: 'short' }),
+          value: 0,
+          orders: 0,
+          sortKey: d.getTime(),
+        })
+      }
+      for (const o of adminOrders) {
+        if (o.status === 'Cancelled') continue
+        const ts = o.createdAt || Date.parse(o.date)
+        if (!Number.isFinite(ts) || ts <= 0) continue
+        const d = new Date(ts)
+        const key = `${d.getFullYear()}-${d.getMonth()}`
+        const slot = map.get(key)
+        if (slot) {
+          slot.value += Number(o.total) || 0
+          slot.orders += 1
+        }
+      }
+      return Array.from(map.values()).sort((a, b) => a.sortKey - b.sortKey)
+    })()
 
     const primaryKpiCards = [
       {
@@ -1460,7 +1645,7 @@ export default function AdminDashboard() {
         label: 'Products',
         value: String(overviewMetrics.totalProducts),
         changePct: null,
-        hint: `${overviewMetrics.activeProducts} Active · ${overviewMetrics.lowStockProducts} Low Stock`,
+        hint: 'Active Products',
         icon: Package,
         target: 'products' as AdminSection,
       },
@@ -1519,21 +1704,42 @@ export default function AdminDashboard() {
     const totalStockUnits = products.reduce((s, p) => s + Math.max(0, p.stock || 0), 0)
 
     const recentActivities: Array<{ label: string; time: string; tone: string; target: AdminSection }> = []
-    for (const o of adminOrders.slice(0, 3)) {
-      recentActivities.push({
-        label: `Order ${o.id} (${o.status}) · ${formatCurrency(o.total)}`,
-        time: o.date,
-        tone: o.status === 'Delivered' ? 'bg-emerald-500' : o.status === 'Cancelled' ? 'bg-red-500' : 'bg-[#5E121B]',
-        target: 'orders',
-      })
-    }
-    for (const c of customers.slice(0, 2)) {
-      recentActivities.push({
-        label: `Customer registered: ${c.name}`,
-        time: new Date(c.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
-        tone: 'bg-sky-500',
-        target: 'customers',
-      })
+    if (activityItems.length > 0) {
+      for (const act of activityItems.slice(0, 3)) {
+        const tone =
+          act.type === 'order'
+            ? 'bg-[#22A06B]'
+            : act.type === 'product' || act.type === 'inventory'
+              ? 'bg-[#2E86DE]'
+              : act.type === 'review'
+                ? 'bg-[#F59E0B]'
+                : act.type === 'customer'
+                  ? 'bg-[#7C1125]'
+                  : 'bg-[#6E5A4E]'
+        recentActivities.push({
+          label: act.label,
+          time: formatRelativeTime(act.createdAt),
+          tone,
+          target: act.target,
+        })
+      }
+    } else {
+      for (const o of adminOrders.slice(0, 2)) {
+        recentActivities.push({
+          label: `New order #${o.id}`,
+          time: formatRelativeTime(o.createdAt ? new Date(o.createdAt).toISOString() : o.date),
+          tone: o.status === 'Cancelled' ? 'bg-red-500' : 'bg-[#22A06B]',
+          target: 'orders',
+        })
+      }
+      for (const c of customers.slice(0, 1)) {
+        recentActivities.push({
+          label: `Customer joined: ${c.name}`,
+          time: formatRelativeTime(c.createdAt),
+          tone: 'bg-[#2E86DE]',
+          target: 'customers',
+        })
+      }
     }
 
     const downloadQuickReport = () => {
@@ -1559,26 +1765,26 @@ export default function AdminDashboard() {
     const adminDisplayName = session?.name?.trim() || 'Admin'
 
     return (
-      <div className="space-y-6">
-        {/* Greeting + Date Filter Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="space-y-5">
+        {/* Welcome Header Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#5E121B]">
-              {greetingText}, {adminDisplayName}!
+            <h2 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[#5D0D1C] leading-tight">
+              {greetingText}, {adminDisplayName} <span className="inline-block" aria-hidden="true">👋</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#7A5C38] mt-1">
-              Here&apos;s what&apos;s happening with your Shri Fragrance store today.
+            <p className="text-sm text-[#4B3832] mt-0.5">
+              Here&apos;s what&apos;s happening with your store today
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E6DAC4] bg-white px-3 py-1.5 shadow-2xs">
-              <Calendar className="w-3.5 h-3.5 text-[#9E6822]" />
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E6D8C5] bg-white px-3.5 py-2 shadow-[0_1px_2px_rgba(93,13,28,0.04)]">
+              <Calendar className="w-4 h-4 text-[#5D0D1C]" />
               <select
                 value={dashboardRange}
                 onChange={(e) => setDashboardRange(e.target.value as DashboardRange)}
                 aria-label="Dashboard date range"
-                className="bg-transparent text-xs font-semibold text-[#5E121B] focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs sm:text-[13px] font-medium text-[#2D1410] focus:outline-none cursor-pointer pr-1"
               >
                 <option value="today">Today</option>
                 <option value="7d">Last 7 Days</option>
@@ -1593,14 +1799,14 @@ export default function AdminDashboard() {
                   type="date"
                   value={dashboardCustomFrom}
                   onChange={(e) => setDashboardCustomFrom(e.target.value)}
-                  className="h-8 text-xs border-[#E6DAC4] w-32 bg-white"
+                  className="h-9 text-xs border-[#E6D8C5] w-32 bg-white rounded-xl"
                 />
                 <span className="text-xs text-[#7A5C38]">to</span>
                 <Input
                   type="date"
                   value={dashboardCustomTo}
                   onChange={(e) => setDashboardCustomTo(e.target.value)}
-                  className="h-8 text-xs border-[#E6DAC4] w-32 bg-white"
+                  className="h-9 text-xs border-[#E6D8C5] w-32 bg-white rounded-xl"
                 />
               </div>
             )}
@@ -1614,107 +1820,109 @@ export default function AdminDashboard() {
               key={card.label}
               type="button"
               onClick={() => setActiveNav(card.target)}
-              className="group relative overflow-hidden text-left rounded-2xl border border-[#E6DAC4] bg-white p-5 shadow-2xs hover:shadow-md hover:border-[#D4A853] transition-all cursor-pointer flex items-center gap-4"
+              className="group relative overflow-hidden text-left rounded-2xl border border-[#ECE0D1] bg-[#FFFDF9] px-5 py-4 shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)] hover:shadow-[0_6px_18px_-6px_rgba(93,13,28,0.14)] hover:border-[#D9C0A3] transition-all cursor-pointer flex items-center gap-4 min-h-[108px]"
             >
-              <div className="w-12 h-12 rounded-full bg-[#5E121B] text-[#FAF6EE] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                <card.icon className="w-5 h-5" />
+              <div className="w-[54px] h-[54px] rounded-full bg-[#680F20] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                <card.icon className="w-6 h-6" />
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-[#7A5C38]">{card.label}</p>
-                <p className="text-2xl font-extrabold text-[#3D0D14] tabular-nums tracking-tight truncate mt-0.5">
+              <div className="min-w-0 flex-1 z-10">
+                <p className="text-[13px] font-medium text-[#3D2B24] leading-snug">{card.label}</p>
+                <p className="text-[26px] font-extrabold text-[#1F1215] tabular-nums tracking-tight leading-tight mt-0.5 truncate">
                   {card.value}
                 </p>
-                <p className="text-[11px] mt-0.5 truncate">
+                <p className="text-[11px] mt-1 truncate">
                   {card.changePct !== null ? (
-                    <span className={card.changePct >= 0 ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
+                    <span className={card.changePct >= 0 ? 'text-[#1D7A3F] font-semibold' : 'text-red-600 font-semibold'}>
                       {card.changePct >= 0 ? `↑ ${card.changePct}%` : `↓ ${Math.abs(card.changePct)}%`}{' '}
-                      <span className="text-[#7A5C38] font-normal">{card.hint}</span>
+                      <span className="text-[#6E5A4E] font-normal">{card.hint}</span>
                     </span>
                   ) : (
-                    <span className="text-[#7A5C38]">{card.hint}</span>
+                    <span className="text-[#6E5A4E]">{card.hint}</span>
                   )}
                 </p>
               </div>
-              <card.icon className="w-14 h-14 text-[#5E121B]/[0.05] absolute -right-2 -bottom-2 pointer-events-none" />
+              <card.icon className="w-12 h-12 text-[#680F20]/[0.09] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             </button>
           ))}
         </div>
 
-        {/* Revenue Analytics (7 cols) + Recent Orders (5 cols) */}
+        {/* Row 2: Revenue Analytics Bar Chart (7 cols) + Recent Orders Table (5 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-7 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#5E121B]" />
-                <CardTitle className="text-base font-bold text-[#5E121B]">Revenue Analytics</CardTitle>
+          <Card className="lg:col-span-7 rounded-2xl border-[#ECE0D1] bg-[#FFFDF9] shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)]">
+            <CardHeader className="px-5 pt-4 pb-3 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <BarChart3 className="w-5 h-5 text-[#680F20]" />
+                <CardTitle className="text-[17px] font-bold text-[#1F1215]">Revenue Analytics</CardTitle>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveNav('analytics')}
-                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[#680F20] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>View Detailed Report</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </CardHeader>
-            <CardContent className="pt-4">
-              <RevenueBarChart buckets={dashboardBuckets} />
+            <CardContent className="px-4 pb-4 pt-1">
+              <RevenueBarChart buckets={monthBuckets} showMonthlyLabels />
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-5 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs overflow-hidden">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="w-4 h-4 text-[#5E121B]" />
-                <CardTitle className="text-base font-bold text-[#5E121B]">Recent Orders</CardTitle>
+          <Card className="lg:col-span-5 rounded-2xl border-[#ECE0D1] bg-[#FFFDF9] shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)] overflow-hidden">
+            <CardHeader className="px-5 pt-4 pb-3 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <ShoppingCart className="w-5 h-5 text-[#680F20]" />
+                <CardTitle className="text-[17px] font-bold text-[#1F1215]">Recent Orders</CardTitle>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveNav('orders')}
-                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[#680F20] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>View All</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </CardHeader>
-            <CardContent className="px-0">
+            <CardContent className="px-4 pb-4 pt-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+                <table className="w-full text-[13px]">
                   <thead>
-                    <tr className="border-b border-[#E6DAC4] text-left font-semibold text-[#5E121B] bg-[#F4EBDC]/75">
-                      <th className="px-4 py-2.5">Order ID</th>
-                      <th className="px-4 py-2.5">Customer</th>
-                      <th className="px-4 py-2.5">Amount</th>
-                      <th className="px-4 py-2.5">Status</th>
-                      <th className="px-4 py-2.5 hidden sm:table-cell">Date</th>
+                    <tr className="border-b border-[#EFE4D6] text-left text-[12px] font-semibold text-[#3D2B24] bg-[#FBF6EE]">
+                      <th className="px-2.5 py-2.5 rounded-l-lg">Order ID</th>
+                      <th className="px-2.5 py-2.5">Customer</th>
+                      <th className="px-2.5 py-2.5">Amount</th>
+                      <th className="px-2.5 py-2.5">Status</th>
+                      <th className="px-2.5 py-2.5 rounded-r-lg hidden sm:table-cell">Date</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {currPeriodOrders.slice(0, 5).map((order) => (
+                    {adminOrders.slice(0, 5).map((order) => (
                       <tr
                         key={order.id}
                         onClick={() => setOrderDetail(order)}
-                        className="border-b border-[#E6DAC4]/60 hover:bg-[#FAF6EE]/80 transition-colors cursor-pointer"
+                        className="border-b border-[#F2E9DC] last:border-b-0 hover:bg-[#FAF4EA] transition-colors cursor-pointer"
                       >
-                        <td className="px-4 py-2.5 font-semibold text-[#5E121B]">{order.id}</td>
-                        <td className="px-4 py-2.5 text-[#3D0D14] truncate max-w-[100px]">
+                        <td className="px-2.5 py-3 font-medium text-[#1F1215] whitespace-nowrap">
+                          #{order.id.replace(/^ORD-/, '')}
+                        </td>
+                        <td className="px-2.5 py-3 text-[#2D1410] truncate max-w-[115px]">
                           {order.customer?.name || 'Customer'}
                         </td>
-                        <td className="px-4 py-2.5 font-semibold text-[#3D0D14] tabular-nums">
+                        <td className="px-2.5 py-3 font-medium text-[#1F1215] tabular-nums whitespace-nowrap">
                           {formatCurrency(order.total)}
                         </td>
-                        <td className="px-4 py-2.5">
-                          <OrderStatusBadge status={order.status} />
+                        <td className="px-2.5 py-3">
+                          <OrderStatusBadge status={order.status} compact />
                         </td>
-                        <td className="px-4 py-2.5 text-[#7A5C38] hidden sm:table-cell whitespace-nowrap">
-                          {order.date}
+                        <td className="px-2.5 py-3 text-[#3D2B24] hidden sm:table-cell whitespace-nowrap text-[12px]">
+                          {formatOrderDisplayDate(order)}
                         </td>
                       </tr>
                     ))}
-                    {currPeriodOrders.length === 0 && (
+                    {adminOrders.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#7A5C38]">
-                          No orders found in this date range.
+                        <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#7A5C38]">
+                          No orders placed yet.
                         </td>
                       </tr>
                     )}
@@ -1725,109 +1933,175 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
-        {/* Product Management | Top Selling Products | Quick Actions + Recent Activity */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-5 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Package className="w-4 h-4 text-[#5E121B]" />
-                <CardTitle className="text-base font-bold text-[#5E121B]">Product Management</CardTitle>
+        {/* Row 3: Product Management (5 cols) | Top Selling Products (4 cols) | Quick Actions + Recent Activity (3 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <Card className="lg:col-span-5 rounded-2xl border-[#ECE0D1] bg-[#FFFDF9] shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)] flex flex-col">
+            <CardHeader className="px-5 pt-4 pb-3 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Package className="w-5 h-5 text-[#680F20]" />
+                <CardTitle className="text-[17px] font-bold text-[#1F1215]">Product Management</CardTitle>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveNav('products')}
-                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[#680F20] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>View All Products</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </CardHeader>
-            <CardContent className="p-4 space-y-3">
+            <CardContent className="px-5 pb-4 pt-1 flex-1 flex flex-col justify-between divide-y divide-[#F2E9DC]">
               {products.slice(0, 4).map((p) => {
                 const isOut = p.stock <= 0 || p.status === 'Out of Stock'
                 const isLow = !isOut && (p.stock < lowStockThreshold || p.status === 'Low Stock')
+                const menuOpen = openProductMenuId === p.id
                 return (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 p-2 rounded-xl border border-[#E6DAC4]/60 hover:bg-[#FAF6EE]/70 transition-colors"
+                    className="relative flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-[#E6DAC4] bg-[#FAF6EE] shrink-0">
-                        <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="40px" />
+                    <div
+                      onClick={() => {
+                        setViewingImageIdx(0)
+                        setViewingProduct(p)
+                      }}
+                      className="flex items-center gap-3 min-w-0 cursor-pointer group"
+                    >
+                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[#ECE0D1] bg-[#FAF6EE] shrink-0">
+                        <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="48px" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#3D0D14] truncate">{p.name}</p>
-                        <p className="text-[11px] text-[#7A5C38] truncate">{p.category}</p>
+                        <p className="text-[13px] font-semibold text-[#1F1215] group-hover:text-[#680F20] truncate transition-colors">
+                          {p.name}
+                        </p>
+                        <p className="text-[11px] text-[#6E5A4E] truncate">{p.category}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap ${
                           isOut
-                            ? 'bg-red-50 text-red-700 border-red-200'
+                            ? 'bg-[#FDE4E4] text-[#B91C1C] border-[#F8C6C6]'
                             : isLow
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              ? 'bg-[#FFF1D6] text-[#B86E00] border-[#FBE2B0]'
+                              : 'bg-[#DDF5E5] text-[#1D7A3F] border-[#C3EBD0]'
                         }`}
                       >
                         {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock'}
                       </span>
-                      <span className="text-xs font-bold text-[#5E121B] tabular-nums">{p.price}</span>
+                      <span className="text-[13px] font-semibold text-[#1F1215] tabular-nums min-w-[44px] text-right">
+                        {p.price}
+                      </span>
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => openEditProduct(p)}
-                        className="h-7 px-2.5 text-[11px] border-[#E6DAC4] text-[#5E121B]"
+                        className="h-7 px-3 text-xs font-medium border-[#E2D4C3] bg-white text-[#1F1215] hover:bg-[#FAF4EA] rounded-md"
                       >
                         Edit
                       </Button>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setOpenProductMenuId(menuOpen ? null : p.id)}
+                          aria-label={`More actions for ${p.name}`}
+                          className="p-1 rounded-md text-[#6E5A4E] hover:bg-[#FAF4EA] hover:text-[#680F20] cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                        {menuOpen && (
+                          <>
+                            <div className="fixed inset-0 z-30" onClick={() => setOpenProductMenuId(null)} />
+                            <div className="absolute right-0 top-7 w-36 rounded-xl border border-[#ECE0D1] bg-white shadow-lg py-1 z-40 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenProductMenuId(null)
+                                  setViewingImageIdx(0)
+                                  setViewingProduct(p)
+                                }}
+                                className="w-full text-left px-3 py-1.5 hover:bg-[#FAF4EA] text-[#2D1410] flex items-center gap-2 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-[#680F20]" /> View Details
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenProductMenuId(null)
+                                  openEditProduct(p)
+                                }}
+                                className="w-full text-left px-3 py-1.5 hover:bg-[#FAF4EA] text-[#2D1410] flex items-center gap-2 cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5 text-[#9E6822]" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenProductMenuId(null)
+                                  setDeletingProduct(p)
+                                }}
+                                className="w-full text-left px-3 py-1.5 hover:bg-red-50 text-red-700 flex items-center gap-2 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Delete
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )
               })}
+              {products.length === 0 && (
+                <p className="text-xs text-[#7A5C38] py-8 text-center">No products in catalog yet.</p>
+              )}
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-4 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Star className="w-4 h-4 text-[#D4A853] fill-[#D4A853]" />
-                <CardTitle className="text-base font-bold text-[#5E121B]">Top Selling Products</CardTitle>
+          <Card className="lg:col-span-4 rounded-2xl border-[#ECE0D1] bg-[#FFFDF9] shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)] flex flex-col">
+            <CardHeader className="px-5 pt-4 pb-3 flex flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Trophy className="w-5 h-5 text-[#D99B00]" />
+                <CardTitle className="text-[17px] font-bold text-[#1F1215]">Top Selling Products</CardTitle>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveNav('reports')}
-                className="text-xs font-semibold text-[#5E121B] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[#680F20] hover:text-[#9E6822] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>View Report</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </CardHeader>
-            <CardContent className="p-4">
+            <CardContent className="px-4 pb-4 pt-1 flex-1 flex items-center">
               {top3Products.length === 0 ? (
-                <p className="text-xs text-[#7A5C38] py-8 text-center">No sales data available yet.</p>
+                <p className="text-xs text-[#7A5C38] py-8 w-full text-center">No sales data available yet.</p>
               ) : (
-                <div className="grid grid-cols-3 gap-2.5">
-                  {top3Products.map((tp, idx) => (
+                <div className="grid grid-cols-3 gap-3 w-full">
+                  {top3Products.map((tp) => (
                     <div
                       key={`${tp.id}-${tp.name}`}
-                      className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 p-2.5 flex flex-col items-center text-center"
+                      onClick={() => {
+                        const full = products.find((p) => p.id === tp.id)
+                        if (full) {
+                          setViewingImageIdx(0)
+                          setViewingProduct(full)
+                        }
+                      }}
+                      className="rounded-xl border border-[#EFE4D6] bg-white p-2.5 flex flex-col items-center text-center shadow-[0_1px_4px_rgba(93,13,28,0.04)] hover:border-[#D9C0A3] hover:shadow-md transition-all cursor-pointer"
                     >
-                      <span className="self-start px-1.5 py-0.5 rounded bg-[#5E121B] text-[#F5C518] text-[10px] font-bold mb-1.5">
-                        #{idx + 1}
-                      </span>
-                      <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-[#E6DAC4] bg-white mb-2">
+                      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-[#FAF6EE] mb-2.5">
                         {tp.image ? (
-                          <ProductImage src={tp.image} alt={tp.name} sizes="64px" />
+                          <ProductImage src={tp.image} alt={tp.name} sizes="140px" />
                         ) : (
-                          <Package className="w-6 h-6 text-[#9E6822] m-auto mt-5" />
+                          <Package className="w-7 h-7 text-[#9E6822] m-auto mt-6" />
                         )}
                       </div>
-                      <p className="text-[11px] font-semibold text-[#3D0D14] line-clamp-2 leading-tight min-h-[28px]">
+                      <p className="text-[12px] font-semibold text-[#1F1215] line-clamp-2 leading-tight min-h-[30px]">
                         {tp.name}
                       </p>
-                      <p className="text-xs font-bold text-[#5E121B] mt-1 tabular-nums">{tp.price}</p>
-                      <p className="text-[10px] text-[#7A5C38] tabular-nums">{tp.units} sold</p>
+                      <p className="text-[13px] font-bold text-[#1F1215] mt-1.5 tabular-nums">{tp.price}</p>
+                      <p className="text-[11px] text-[#6E5A4E] tabular-nums mt-0.5">{tp.units} sold</p>
                     </div>
                   ))}
                 </div>
@@ -1835,80 +2109,81 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
 
-          <div className="lg:col-span-3 space-y-5">
-            <Card className="rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-              <CardHeader className="pb-2.5 border-b border-[#E6DAC4]/60">
-                <CardTitle className="text-sm font-bold text-[#5E121B] flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-[#D4A853]" />
+          <div className="lg:col-span-3 flex flex-col gap-4">
+            <Card className="rounded-2xl border-[#ECE0D1] bg-[#FFFDF9] shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)]">
+              <CardHeader className="px-4 pt-3.5 pb-2.5">
+                <CardTitle className="text-[15px] font-bold text-[#1F1215] flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#D99B00] fill-[#D99B00]" />
                   <span>Quick Actions</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-3.5 grid grid-cols-2 gap-2.5">
+              <CardContent className="px-4 pb-4 pt-0 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={openAddProduct}
-                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[#ECE0D1] bg-[#FBF8F3] hover:bg-[#680F20] hover:text-white hover:border-[#680F20] text-[#1F1215] text-[11px] font-semibold transition-all cursor-pointer group"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Add Product</span>
+                  <Plus className="w-4 h-4 text-[#680F20] group-hover:text-white transition-colors" />
+                  <span className="leading-tight text-center">Add Product</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveNav('coupons')}
-                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[#ECE0D1] bg-[#FBF8F3] hover:bg-[#680F20] hover:text-white hover:border-[#680F20] text-[#1F1215] text-[11px] font-semibold transition-all cursor-pointer group"
                 >
-                  <Ticket className="w-4 h-4" />
-                  <span>Create Coupon</span>
+                  <Ticket className="w-4 h-4 text-[#680F20] group-hover:text-white transition-colors" />
+                  <span className="leading-tight text-center">Create Coupon</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveNav('hero')}
-                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[#ECE0D1] bg-[#FBF8F3] hover:bg-[#680F20] hover:text-white hover:border-[#680F20] text-[#1F1215] text-[11px] font-semibold transition-all cursor-pointer group"
                 >
-                  <Images className="w-4 h-4" />
-                  <span>Update Banners</span>
+                  <Images className="w-4 h-4 text-[#680F20] group-hover:text-white transition-colors" />
+                  <span className="leading-tight text-center">Update Banners</span>
                 </button>
                 <button
                   type="button"
                   onClick={downloadQuickReport}
-                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#5E121B] hover:text-white text-[#5E121B] text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[#ECE0D1] bg-[#FBF8F3] hover:bg-[#680F20] hover:text-white hover:border-[#680F20] text-[#1F1215] text-[11px] font-semibold transition-all cursor-pointer group"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>Download Report</span>
+                  <Download className="w-4 h-4 text-[#680F20] group-hover:text-white transition-colors" />
+                  <span className="leading-tight text-center">Download Report</span>
                 </button>
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-              <CardHeader className="pb-2.5 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
-                <CardTitle className="text-sm font-bold text-[#5E121B] flex items-center gap-1.5">
-                  <Activity className="w-4 h-4 text-[#9E6822]" />
+            <Card className="rounded-2xl border-[#ECE0D1] bg-[#FFFDF9] shadow-[0_2px_10px_-4px_rgba(93,13,28,0.08)] flex-1">
+              <CardHeader className="px-4 pt-3.5 pb-2 flex flex-row items-center justify-between">
+                <CardTitle className="text-[15px] font-bold text-[#1F1215] flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#680F20]" />
                   <span>Recent Activity</span>
                 </CardTitle>
                 <button
                   type="button"
                   onClick={() => setActiveNav('orders')}
-                  className="text-[11px] font-semibold text-[#5E121B] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#680F20] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
-                  View All
+                  <span>View All</span>
+                  <ArrowRight className="w-3 h-3" />
                 </button>
               </CardHeader>
-              <CardContent className="p-3.5 space-y-2.5">
+              <CardContent className="px-4 pb-3.5 pt-1 space-y-2.5">
                 {recentActivities.length === 0 ? (
-                  <p className="text-xs text-[#7A5C38] text-center py-3">No recent activity recorded yet.</p>
+                  <p className="text-xs text-[#7A5C38] text-center py-3">No recent activity yet.</p>
                 ) : (
                   recentActivities.map((act, i) => (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setActiveNav(act.target)}
-                      className="w-full text-left flex items-start justify-between gap-2 text-xs hover:bg-[#FAF6EE] p-1 rounded-lg transition-colors cursor-pointer"
+                      className="w-full text-left flex items-center justify-between gap-2 text-[12px] hover:bg-[#FAF4EA] py-1 px-1.5 -mx-1.5 rounded-lg transition-colors cursor-pointer"
                     >
-                      <span className="flex items-start gap-2 min-w-0">
-                        <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${act.tone}`} />
-                        <span className="text-[#3D0D14] truncate">{act.label}</span>
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${act.tone}`} />
+                        <span className="text-[#2D1410] truncate">{act.label}</span>
                       </span>
-                      <span className="text-[10px] text-[#7A5C38] shrink-0 whitespace-nowrap">{act.time}</span>
+                      <span className="text-[10.5px] text-[#6E5A4E] shrink-0 whitespace-nowrap">{act.time}</span>
                     </button>
                   ))
                 )}
@@ -1917,74 +2192,54 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Inventory Summary + Bottom Sri Fragrance Brand Banner */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <Card className="lg:col-span-5 rounded-2xl border-[#E6DAC4] bg-white shadow-2xs">
-            <CardHeader className="pb-3 border-b border-[#E6DAC4]/60 flex flex-row items-center justify-between">
-              <CardTitle className="text-base font-bold text-[#5E121B]">Inventory Summary</CardTitle>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveNav('inventory')}
-                className="text-xs border-[#E6DAC4] bg-[#FAF6EE]/60 text-[#5E121B] hover:bg-[#FAF6EE] h-8"
-              >
-                Manage ({totalStockUnits.toLocaleString('en-IN')} units)
-              </Button>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-3">
-              {[
-                { label: 'In-Stock Products', count: activeCount, barColor: '#15803d', bg: 'bg-emerald-50 text-emerald-700' },
-                { label: `Low Stock (< ${lowStockThreshold})`, count: lowOnlyCount, barColor: '#B88A3B', bg: 'bg-amber-50 text-amber-800' },
-                { label: 'Out of Stock', count: outOfStockCount, barColor: '#b91c1c', bg: 'bg-red-50 text-red-700' },
-              ].map((row) => {
-                const pct = products.length > 0 ? Math.round((row.count / products.length) * 100) : 0
-                return (
-                  <div key={row.label} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#3D0D14]">{row.label}</span>
-                      <span className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${row.bg}`}>
-                        {row.count} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[#FAF6EE] overflow-hidden border border-[#E6DAC4]">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: row.barColor }} />
-                    </div>
-                  </div>
-                )
-              })}
-              {lowStockList.length > 0 && (
-                <p className="text-[11px] text-[#9E6822] pt-1">
-                  {lowStockList.length} product(s) need restocking attention.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <div className="lg:col-span-7 rounded-2xl overflow-hidden bg-gradient-to-r from-[#4B0D18] via-[#5E121B] to-[#3B0811] text-[#FAF6EE] border border-[#D4A853]/40 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#FAF6EE] p-1.5 border border-[#F5C518]/70 shrink-0 flex items-center justify-center">
-                <Image src={BRAND_LOGO_URL} alt="Shri Fragrance" width={52} height={44} className="w-full h-full object-contain" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5C518]">
-                  Shri Fragrance
-                </p>
-                <h3 className="text-lg sm:text-xl font-bold text-[#FAF6EE] mt-0.5">
-                  Sacred Temple Fragrances Crafted with Devotion
-                </h3>
-                <p className="text-xs text-[#FAF6EE]/75 mt-0.5">
-                  Live storefront synchronized with MongoDB catalog &amp; Hero CMS.
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5C518] hover:bg-[#EAB308] text-[#3D0D14] text-xs font-bold shrink-0 shadow-xs transition-colors"
-            >
-              <span>Visit Store</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
+        {/* Bottom Promotional Banner */}
+        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-[#38060F] via-[#5E0E1D] to-[#470915] text-[#FAF6EE] border border-[#D4A853]/30 shadow-[0_6px_20px_-6px_rgba(56,6,15,0.4)] min-h-[86px] flex flex-col md:flex-row items-center justify-between gap-5 px-6 sm:px-8 py-4">
+          {/* Decorative incense visual on left fading into maroon */}
+          <div className="absolute left-0 top-0 bottom-0 w-72 pointer-events-none hidden md:block">
+            <img
+              src="/images/product1.png"
+              alt=""
+              className="w-full h-full object-cover opacity-55"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#480915]/75 to-[#5E0E1D]" />
           </div>
+
+          <div className="relative z-10 md:pl-28 flex-1 text-center md:text-left">
+            <h3 className="font-serif text-xl sm:text-2xl font-medium tracking-wide text-[#F3D8A8] leading-snug">
+              Bringing Positivity
+              <br className="hidden sm:block" /> to Every Home
+            </h3>
+          </div>
+
+          <div className="relative z-10 hidden md:block h-12 w-px bg-[#D4A853]/45" />
+
+          <div className="relative z-10 flex items-center gap-3 shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#FAF6EE] p-1 border border-[#E5B85B]/80 flex items-center justify-center shrink-0">
+              <Image
+                src={BRAND_LOGO_URL}
+                alt="SRI FRAGRANCE"
+                width={36}
+                height={36}
+                className="w-full h-full object-contain rounded-full"
+              />
+            </div>
+            <div className="text-center md:text-left">
+              <p className="font-serif text-lg font-semibold tracking-[0.12em] text-[#EBC06F] leading-none">
+                SRI FRAGRANCE
+              </p>
+              <p className="text-[11px] text-[#F3EAD8]/85 mt-1 tracking-wide">
+                Sacred Temple Aroma
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/"
+            className="relative z-10 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E9B454] hover:bg-[#DFA33B] text-[#3B0811] text-xs sm:text-[13px] font-bold shrink-0 shadow-sm transition-colors"
+          >
+            <span>Visit Store</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </div>
     )
@@ -3087,49 +3342,43 @@ export default function AdminDashboard() {
   const pendingNavCount = overviewMetrics.processingCount + overviewMetrics.confirmedCount
 
   const sidebarContent = (
-    <div className="flex flex-col justify-between h-full p-4 bg-gradient-to-b from-[#4F0A18] via-[#460915] to-[#34060F] text-[#FAF6EE]">
-      <div className="flex flex-col gap-4 min-h-0 overflow-y-auto">
-        {/* Top Official Shri Fragrance Logo & Brand */}
-        <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-3 border-b border-[#D4A853]/25">
-          <Link href="/" className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#FAF6EE] border border-[#F5C518]/75 p-1 flex items-center justify-center shrink-0 shadow-xs">
-              <Image
-                src={BRAND_LOGO_URL}
-                alt="Shri Fragrance"
-                width={40}
-                height={32}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-sm font-extrabold tracking-[0.06em] text-[#FAF6EE] truncate">
-                SRI FRAGRANCE
-              </span>
-              <span className="text-[11px] font-medium text-[#F5C518]">
-                Sacred Temple Aroma
-              </span>
-            </div>
-          </Link>
+    <div className="flex flex-col justify-between h-full px-3.5 py-5 bg-gradient-to-b from-[#5A0A18] via-[#4E0714] to-[#3B050F] text-[#FAF6EE]">
+      <div className="flex flex-col gap-5 min-h-0 overflow-y-auto pr-0.5">
+        {/* Top Centered Official Sri Fragrance Logo & Brand */}
+        <div className="relative flex flex-col items-center text-center pt-1 pb-2">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(false)}
             aria-label="Close menu"
-            className="lg:hidden p-1.5 rounded-full border border-[#D4A853]/40 bg-[#5E121B] text-[#FAF6EE]"
+            className="lg:hidden absolute right-0 top-0 p-1.5 rounded-full border border-[#D4A853]/40 bg-[#5E121B] text-[#FAF6EE]"
           >
             <X className="w-4 h-4" />
           </button>
+          <Link href="/" className="flex flex-col items-center group">
+            <div className="w-12 h-12 rounded-full bg-[#FAF6EE] border-2 border-[#E5B85B]/80 p-1 flex items-center justify-center shadow-md mb-2 group-hover:scale-105 transition-transform">
+              <Image
+                src={BRAND_LOGO_URL}
+                alt="Sri Fragrance"
+                width={44}
+                height={44}
+                className="w-full h-full object-contain rounded-full"
+              />
+            </div>
+            <span className="font-serif text-[21px] font-semibold tracking-[0.1em] text-[#EBC06F] leading-none">
+              SRI FRAGRANCE
+            </span>
+            <span className="text-[11px] font-normal text-[#F5E6CC]/90 mt-1.5 tracking-wide">
+              Sacred Temple Aroma
+            </span>
+          </Link>
         </div>
 
         {/* 12-Module Sidebar Navigation */}
-        <nav aria-label="Admin Navigation" className="flex flex-col gap-1">
+        <nav aria-label="Admin Navigation" className="flex flex-col gap-0.5">
           {NAV_ITEMS.map((item) => {
             const active = activeNav === item.key
-            const badgeVal =
-              item.key === 'orders'
-                ? pendingNavCount
-                : item.key === 'products'
-                  ? products.length
-                  : null
+            const showOrdersBadge = item.key === 'orders' && pendingNavCount > 0
+            const showChevron = item.key === 'products'
             return (
               <button
                 key={item.key}
@@ -3138,112 +3387,89 @@ export default function AdminDashboard() {
                   setActiveNav(item.key)
                   setMobileSidebarOpen(false)
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] transition-all cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#6F1727] text-white font-semibold border-l-[3px] border-[#F5C518] shadow-xs'
-                    : 'text-[#FAF6EE]/80 hover:bg-white/10 hover:text-white font-medium'
+                    ? 'bg-[#7A2030] text-white font-semibold shadow-xs'
+                    : 'text-[#F5EAE0]/88 hover:bg-white/10 hover:text-white font-normal'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <item.icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? 'text-[#F5C518]' : 'text-[#E5C16C]/85'
+                    className={`w-[18px] h-[18px] shrink-0 ${
+                      active ? 'text-white' : 'text-[#F3E2D4]/85'
                     }`}
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {badgeVal !== null && badgeVal > 0 && (
-                  <span
-                    className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full font-mono text-[11px] font-bold tabular-nums ${
-                      item.key === 'orders'
-                        ? 'bg-[#D9383A] text-white'
-                        : 'bg-white/15 text-[#FAF6EE]'
-                    }`}
-                  >
-                    {badgeVal}
+                {showOrdersBadge && (
+                  <span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-[#E04343] text-white text-[11px] font-bold tabular-nums shadow-xs">
+                    {pendingNavCount}
                   </span>
+                )}
+                {showChevron && (
+                  <ChevronRight className="w-4 h-4 text-[#F3E2D4]/70 shrink-0" />
                 )}
               </button>
             )
           })}
         </nav>
 
-        {/* Theme Switcher */}
-        <div className="p-2.5 rounded-xl bg-black/20 border border-[#D4A853]/20 flex flex-col gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#E5C16C]/85">
-            Theme Mode
-          </span>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSuiteTheme('light')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                !isDark
-                  ? 'bg-[#F5C518] text-[#3D0D14]'
-                  : 'bg-white/10 text-[#FAF6EE]/80 hover:bg-white/15'
-              }`}
-            >
-              Light
-            </button>
-            <button
-              type="button"
-              onClick={() => setSuiteTheme('dark')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                isDark
-                  ? 'bg-[#F5C518] text-[#3D0D14]'
-                  : 'bg-white/10 text-[#FAF6EE]/80 hover:bg-white/15'
-              }`}
-            >
-              Dark
-            </button>
+        {/* Promotional Fragrance Card */}
+        <div className="relative rounded-xl overflow-hidden border border-[#D4A853]/30 mt-2 min-h-[168px] flex flex-col items-center justify-center text-center px-3 py-4 shadow-inner shrink-0">
+          <img
+            src="/images/product1.png"
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#4B0814]/80 via-[#5E0E1D]/65 to-[#33040D]/90" />
+          <div className="relative z-10 flex flex-col items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-[#FAF6EE]/95 p-0.5 border border-[#E5B85B]/80 flex items-center justify-center">
+              <Image
+                src={BRAND_LOGO_URL}
+                alt="Sri Fragrance"
+                width={32}
+                height={32}
+                className="w-full h-full object-contain rounded-full"
+              />
+            </div>
+            <p className="font-serif text-[14px] leading-snug text-[#F7E5C4] font-medium drop-shadow-xs">
+              Spreading
+              <br />
+              Positivity
+              <br />
+              Through Fragrance
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Bottom Sri Fragrance Brand Panel + Admin Profile + Logout */}
-      <div className="flex flex-col gap-2.5 pt-3 border-t border-[#D4A853]/25">
-        <div className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl bg-black/25 border border-[#D4A853]/20">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#FAF6EE] p-0.5 flex items-center justify-center shrink-0">
-              <Image
-                src={BRAND_LOGO_URL}
-                alt={session.name || 'Admin'}
-                width={32}
-                height={32}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-bold text-[#FAF6EE] truncate">{session.name || 'Admin'}</span>
-              <span className="text-[10px] text-[#E5C16C] truncate">Store Manager</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign Out"
-            aria-label="Sign Out"
-            className="p-1.5 rounded-lg bg-white/10 text-[#FAF6EE] hover:bg-[#F5C518] hover:text-[#3D0D14] transition-colors cursor-pointer shrink-0"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <p className="text-[10px] text-[#FAF6EE]/55 px-1">Shri Fragrance Admin</p>
+      {/* Bottom Version & Quick Sign-Out */}
+      <div className="flex items-center justify-between gap-2 pt-3 mt-2 border-t border-[#D4A853]/15 px-1">
+        <p className="text-[11px] text-[#F5EAE0]/60">Sri Fragrance Admin v1.0.0</p>
+        <button
+          type="button"
+          onClick={handleLogout}
+          title="Sign Out"
+          aria-label="Sign Out"
+          className="p-1.5 rounded-lg text-[#F5EAE0]/75 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+        </button>
       </div>
     </div>
   )
 
   return (
     <div
-      className={`suite-root ${isDark ? 'suite-dark bg-[#120A0D] text-[#FAF6F0]' : 'bg-[#FAF6EE] text-[#2D1410]'} flex min-h-screen transition-colors duration-200`}
+      className={`suite-root ${isDark ? 'suite-dark bg-[#120A0D] text-[#FAF6F0]' : 'bg-[#F8F1E5] text-[#2D1410]'} flex min-h-screen transition-colors duration-200`}
     >
       {/* Desktop Collapsible Deep Maroon Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-0 h-screen border-r border-[#34060F] transition-all duration-200 overflow-hidden ${
-          desktopSidebarOpen ? 'w-64' : 'w-0 border-r-0'
+        className={`hidden lg:flex flex-col shrink-0 self-start sticky top-0 h-screen border-r border-[#3B050F] transition-all duration-200 overflow-hidden ${
+          desktopSidebarOpen ? 'w-[248px]' : 'w-0 border-r-0'
         }`}
       >
-        <div className="w-64 h-full">{sidebarContent}</div>
+        <div className="w-[248px] h-full">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Collapsible Drawer */}
@@ -3263,13 +3489,13 @@ export default function AdminDashboard() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation Header */}
         <header
-          className={`sticky top-0 z-30 backdrop-blur-md border-b px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          className={`sticky top-0 z-30 backdrop-blur-md border-b px-4 sm:px-6 h-[64px] flex items-center justify-between gap-4 ${
             isDark
               ? 'bg-[#1C1014]/95 border-[#3D232B]'
-              : 'bg-white/95 border-[#E6DAC4]'
+              : 'bg-[#FCF7EF]/95 border-[#EAE0D3]'
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
             <Button
               variant="outline"
               size="sm"
@@ -3281,92 +3507,87 @@ export default function AdminDashboard() {
                 }
               }}
               aria-label="Toggle sidebar menu"
-              className={`h-9 w-9 p-0 rounded-xl ${
+              className={`lg:hidden h-9 w-9 p-0 rounded-xl shrink-0 ${
                 isDark
                   ? 'border-[#3D232B] bg-[#26161B] text-[#FAF6F0] hover:bg-[#3D232B]'
-                  : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#1F1215] hover:bg-[#FCE7EC]/50'
+                  : 'border-[#E6D8C5] bg-white text-[#5D0D1C] hover:bg-[#FAF4EA]'
               }`}
             >
               <Menu className="w-4 h-4" />
             </Button>
 
-            <span
-              className={`text-[11px] sm:text-xs font-bold uppercase tracking-wider truncate ${
-                isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'
-              }`}
-            >
-              Atelier Command · {SECTION_META[activeNav].title}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 ml-auto flex-wrap">
-            {/* Global Search */}
-            <div className="relative hidden sm:block">
-              <Search
+            {/* Wide Rounded Search Bar matching Reference */}
+            <div className="relative flex-1 min-w-0">
+              <Store
                 className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
-                  isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'
+                  isDark ? 'text-[#C8B6BC]' : 'text-[#5D0D1C]/70'
                 }`}
               />
               <Input
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder={`Search ${activeNav === 'dashboard' ? 'orders or SKU...' : `${activeNav}...`}`}
+                placeholder="Search products, orders..."
                 aria-label="Search admin dashboard"
-                className={`pl-10 pr-8 h-9 w-52 md:w-60 rounded-xl text-xs sm:text-sm ${
+                className={`pl-10 pr-10 h-10 w-full rounded-xl text-[13.5px] shadow-[0_1px_2px_rgba(93,13,28,0.03)] ${
                   isDark
                     ? 'bg-[#26161B] border-[#3D232B] text-[#FAF6F0] placeholder:text-[#C8B6BC]'
-                    : 'bg-[#FAF8F6] border-[#E5DDD8] text-[#1F1215] placeholder:text-[#5C4D52]'
+                    : 'bg-[#FFFDF9] border-[#E4D7C5] text-[#1F1215] placeholder:text-[#7A685E]'
                 }`}
               />
-              {globalSearch && (
+              {globalSearch ? (
                 <button
                   type="button"
                   onClick={() => setGlobalSearch('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C4D52] hover:text-[#5C0A1B]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5C4D52] hover:text-[#5C0A1B] cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
+              ) : (
+                <Search
+                  className={`absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
+                    isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'
+                  }`}
+                />
               )}
             </div>
+          </div>
 
-            {/* Theme Toggle Pill */}
-            <Button
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Compact Theme Toggle Icon */}
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={() => setSuiteTheme((t) => (t === 'light' ? 'dark' : 'light'))}
               aria-label="Toggle color mode"
-              className={`h-9 px-3 rounded-xl text-xs font-bold gap-1.5 ${
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 isDark
-                  ? 'border-[#3D232B] bg-[#26161B] text-[#FAF6F0] hover:bg-[#3D232B]'
-                  : 'border-[#E5DDD8] bg-[#FAF8F6] text-[#1F1215] hover:bg-[#FEF08A]/40'
+                  ? 'text-yellow-400 hover:bg-white/10'
+                  : 'text-[#6E5A4E] hover:bg-[#EFE4D6]/60'
               }`}
             >
-              {isDark ? (
-                <Sun className="w-3.5 h-3.5 text-yellow-400" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 text-[#78350F]" />
-              )}
-              <span className="hidden md:inline">Theme</span>
-            </Button>
-            {/* Notifications */}
+              {isDark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+            </button>
+
+            {/* Notifications Bell with Red Badge */}
             <Dialog>
               <DialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
+                <button
+                  type="button"
                   aria-label="Notifications"
-                  className="relative h-9 px-2.5 border-[#E6DAC4] bg-white text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5"
+                  className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isDark
+                      ? 'text-[#FAF6F0] hover:bg-white/10'
+                      : 'text-[#2D1410] hover:bg-[#EFE4D6]/60'
+                  }`}
                 >
-                  <Bell className="w-4 h-4" />
-                  <span className="hidden md:inline text-xs font-semibold">Alerts</span>
+                  <Bell className="w-[20px] h-[20px]" />
                   {liveNotifications.length > 0 && (
-                    <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-[#F5C518] text-[#3D0D14] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute top-0 right-0 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E03131] text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-[#FCF7EF]">
                       {liveNotifications.length}
                     </span>
                   )}
-                </Button>
+                </button>
               </DialogTrigger>
               <DialogContent className="bg-white border-[#E6DAC4]">
                 <DialogTitle className="text-base font-bold text-[#5E121B]">
@@ -3399,21 +3620,10 @@ export default function AdminDashboard() {
                         </div>
                       </button>
                     ))
-                    )}
+                  )}
                 </div>
               </DialogContent>
             </Dialog>
-
-            {/* Primary Add Product Action */}
-            <Button
-              type="button"
-              size="sm"
-              onClick={openAddProduct}
-              className="h-9 px-3.5 rounded-xl bg-[#5C0A1B] hover:bg-[#450714] text-white text-xs font-semibold shadow-xs gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Add Product</span>
-            </Button>
 
             {/* Profile Menu */}
             <div className="relative">
@@ -3421,22 +3631,35 @@ export default function AdminDashboard() {
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
                 aria-label="Admin profile menu"
-                className="flex items-center gap-2 rounded-full border border-[#F5C518]/60 bg-[#FEF9E7]/60 pl-1 pr-2.5 py-1 hover:border-[#D99B00] transition-colors cursor-pointer"
+                className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1.5 hover:bg-[#EFE4D6]/50 transition-colors cursor-pointer"
               >
-                <div className="w-7 h-7 rounded-full bg-[#5E121B] text-[#F5C518] ring-1 ring-[#F5C518] flex items-center justify-center text-xs font-bold">
-                  {deriveInitials(session.name || 'Admin')}
+                <div className="w-9 h-9 rounded-full bg-[#2B1F21] text-white flex items-center justify-center text-sm font-semibold shadow-xs">
+                  {(session.name || 'Admin').trim().slice(0, 1).toUpperCase()}
                 </div>
-                <span className="hidden sm:inline text-xs font-semibold text-[#5E121B]">Admin</span>
-                <ChevronDown className="w-3.5 h-3.5 text-[#7A5C38]" />
+                <span className={`hidden sm:inline text-[13.5px] font-medium ${isDark ? 'text-[#FAF6F0]' : 'text-[#1F1215]'}`}>
+                  Admin
+                </span>
+                <ChevronDown className={`w-4 h-4 ${isDark ? 'text-[#C8B6BC]' : 'text-[#5C4D52]'}`} />
               </button>
               {profileOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setProfileOpen(false)} />
-                  <div className="absolute right-0 top-11 w-56 bg-white rounded-xl shadow-lg border border-[#E6DAC4] py-2 z-50">
+                  <div className="absolute right-0 top-12 w-56 bg-white rounded-xl shadow-lg border border-[#E6DAC4] py-2 z-50">
                     <div className="px-4 pb-2 border-b border-[#E6DAC4]">
                       <p className="text-sm font-semibold text-[#5E121B] truncate">{session.name}</p>
                       <p className="text-[11px] text-[#7A5C38] truncate">{session.email}</p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        openAddProduct()
+                      }}
+                      className="w-full text-left px-4 py-2 text-xs font-medium text-[#3D0D14] hover:bg-[#FAF6EE] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#680F20]" />
+                      <span>Add Product</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -3468,7 +3691,7 @@ export default function AdminDashboard() {
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+        <main className="flex-1 px-4 sm:px-6 lg:px-7 py-5 max-w-[1440px] w-full mx-auto space-y-5">
           {dataError && (
             <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />

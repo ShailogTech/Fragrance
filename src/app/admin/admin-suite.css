@@ -85,13 +85,20 @@
 /* ====== Dark Mode Coverage Across Cards, Tables, Inputs, Charts & Dialogs ====== */
 
 .suite-dark .bg-white,
-.suite-dark [class*='bg-white/'] {
+.suite-dark [class*='bg-white/'],
+.suite-dark .bg-\[\#FFFDF9\],
+.suite-dark .bg-\[\#FCF7EF\],
+.suite-dark [class*='bg-[#FCF7EF]/'] {
   background-color: #1c1014 !important;
 }
 
 .suite-dark .bg-\[\#FAF6EE\],
 .suite-dark [class*='bg-[#FAF6EE]/'],
-.suite-dark .bg-\[\#FAF8F6\] {
+.suite-dark .bg-\[\#FAF8F6\],
+.suite-dark .bg-\[\#FBF8F3\],
+.suite-dark .bg-\[\#FBF6EE\],
+.suite-dark .bg-\[\#FAF4EA\],
+.suite-dark .bg-\[\#F8F1E5\] {
   background-color: #26161b !important;
 }
 
@@ -113,19 +120,32 @@
 }
 
 .suite-dark [class*='border-[#E6DAC4]'],
-.suite-dark [class*='border-[#E5DDD8]'] {
+.suite-dark [class*='border-[#E5DDD8]'],
+.suite-dark [class*='border-[#ECE0D1]'],
+.suite-dark [class*='border-[#EFE4D6]'],
+.suite-dark [class*='border-[#E6D8C5]'],
+.suite-dark [class*='border-[#E4D7C5]'],
+.suite-dark [class*='border-[#EAE0D3]'],
+.suite-dark [class*='border-[#E2D4C3]'],
+.suite-dark [class*='border-[#F2E9DC]'] {
   border-color: #3d232b !important;
 }
 
 .suite-dark .text-\[\#5E121B\],
+.suite-dark .text-\[\#5D0D1C\],
+.suite-dark .text-\[\#680F20\],
 .suite-dark .text-\[\#3D0D14\],
 .suite-dark .text-\[\#2D1410\],
 .suite-dark .text-\[\#1F1215\],
+.suite-dark .text-\[\#3D2B24\],
+.suite-dark .text-\[\#4B3832\],
 .suite-dark .text-\[\#5A3A1E\] {
   color: #faf6f0 !important;
 }
 
 .suite-dark .text-\[\#7A5C38\],
+.suite-dark .text-\[\#6E5A4E\],
+.suite-dark .text-\[\#7A685E\],
 .suite-dark .text-\[\#5C4D52\] {
   color: #c8b6bc !important;
 }
