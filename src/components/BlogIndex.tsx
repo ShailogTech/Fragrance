@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, Search, Sparkles } from 'lucide-react'
 import { BLOG_CATEGORIES, BLOG_POSTS } from '@/lib/blog-data'
+import { FoundersJourneyAudioPlayer } from '@/components/FoundersJourneyAudioPlayer'
 
 function readingTime(paragraphs: string[]) {
   const words = paragraphs.join(' ').trim().split(/\s+/).length
@@ -71,6 +72,8 @@ export function BlogIndex() {
             </div>
           </div>
         </section>
+
+        <FoundersJourneyAudioPlayer />
 
         <section id="journal-articles" className="mx-auto max-w-[1440px] scroll-mt-32 px-4 pb-16 sm:px-6 sm:pb-20 lg:px-10 lg:pb-24">
           <div className="mb-7 flex flex-col gap-5 border-b border-[#DCCBAD] pb-6 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">

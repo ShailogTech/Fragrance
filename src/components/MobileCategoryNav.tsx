@@ -66,20 +66,25 @@ export function MobileCategoryNav({
   if (!isHydrated) {
     return (
       <div
-        className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ${
+        className={`fixed inset-0 z-50 w-screen overflow-hidden lg:hidden transition-opacity duration-200 ${
           open ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
         }`}
         aria-hidden={!open}
         suppressHydrationWarning
       >
-        <div
-          onClick={onClose}
-          className="absolute inset-0 bg-[#2D0F13]/55 backdrop-blur-[2px]"
-        />
-        <aside className="relative flex h-full w-[92%] max-w-md flex-col bg-[#FAF6EE] text-[#2D0F13] shadow-2xl border-r border-[#B88A3B]/25 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] -translate-x-full">
-          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#B88A3B]/20 bg-white/75">
-            <span className="text-lg font-bold tracking-[0.06em] text-[#5E121B] truncate">SHRI FRAGRANCE</span>
-            <button type="button" onClick={onClose} aria-label="Close navigation menu" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#B88A3B]/35 bg-white text-[#5E121B] hover:bg-[#5E121B] hover:text-[#FAF6EE] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88A3B]"><X className="h-5 w-5" /></button>
+        <aside className="relative flex h-full w-screen max-w-none flex-col bg-gradient-to-b from-[#4F0916] via-[#5E121B] to-[#38060E] text-[#FAF6EE] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] -translate-x-full">
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#D4A853]/25 bg-[#450B12]">
+            <span className="text-lg font-bold tracking-[0.06em] text-[#FAF6EE] truncate">
+              SHRI FRAGRANCE
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close navigation menu"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4A853]/40 bg-[#5E121B] text-[#FAF6EE]"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
         </aside>
       </div>
@@ -88,44 +93,45 @@ export function MobileCategoryNav({
 
   return (
     <div
-      className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ${
+      className={`fixed inset-0 z-50 w-screen overflow-hidden lg:hidden transition-opacity duration-200 ${
         open ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
       }`}
       aria-hidden={!open}
     >
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        className="absolute inset-0 bg-[#2D0F13]/55 backdrop-blur-[2px]"
-      />
-
-      {/* Off-Canvas Panel */}
+      {/* Full-Screen (100vw) Deep Maroon Drawer */}
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Store Navigation"
-        className={`relative flex h-full w-[92%] max-w-md flex-col bg-[#FAF6EE] text-[#2D0F13] shadow-2xl border-r border-[#B88A3B]/25 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`relative flex h-full w-screen max-w-none flex-col overflow-x-hidden bg-gradient-to-b from-[#4F0916] via-[#5E121B] to-[#38060E] text-[#FAF6EE] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Top Drawer Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#B88A3B]/20 bg-white/75">
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#D4A853]/30 bg-[#450B12]/95 shrink-0">
           <Link
             href="/"
             onClick={onNavigateCleanup ?? onClose}
             className="flex items-center gap-3 min-w-0"
           >
-            <Image
-              src={BRAND_LOGO_URL}
-              alt="Shri Fragrance"
-              width={44}
-              height={34}
-              sizes="44px"
-              className="h-9 w-auto object-contain shrink-0"
-            />
-            <span className="text-lg font-bold tracking-[0.06em] text-[#5E121B] truncate">
-              SHRI FRAGRANCE
-            </span>
+            <div className="w-10 h-10 rounded-full bg-[#FAF6EE] border border-[#E5C16C]/70 p-1 flex items-center justify-center shrink-0">
+              <Image
+                src={BRAND_LOGO_URL}
+                alt="Shri Fragrance"
+                width={40}
+                height={40}
+                sizes="40px"
+                className="h-full w-full object-contain rounded-full"
+              />
+            </div>
+            <div className="min-w-0">
+              <span className="block text-base font-bold tracking-[0.08em] text-[#FAF6EE] truncate">
+                SHRI FRAGRANCE
+              </span>
+              <span className="block text-[10px] font-medium tracking-wider uppercase text-[#E5C16C]">
+                Sacred Temple Aroma
+              </span>
+            </div>
           </Link>
 
           <button
@@ -133,7 +139,7 @@ export function MobileCategoryNav({
             onClick={onClose}
             aria-label="Close navigation menu"
             title="Close navigation menu"
-            className="flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border border-[#B88A3B]/35 bg-white px-2.5 text-xs font-semibold text-[#5E121B] hover:bg-[#5E121B] hover:text-[#FAF6EE] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88A3B]"
+            className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#D4A853]/45 bg-[#5E121B] px-3 text-xs font-bold text-[#FAF6EE] hover:bg-[#FAF6EE] hover:text-[#5E121B] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C16C]"
           >
             <X className="h-4 w-4" />
             <span>Close</span>
@@ -143,33 +149,35 @@ export function MobileCategoryNav({
         {/* Hierarchical Expandable Category Tree */}
         <nav
           aria-label="Mobile Navigation"
-          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-2"
+          className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 space-y-2.5"
         >
-          <button
-            type="button"
-            onClick={() => handleNavigate('/')}
-            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white border border-[#B88A3B]/25 text-[#5E121B] hover:bg-[#FAF6EE] transition-colors font-semibold text-sm"
-          >
-            <span className="flex items-center gap-2.5">
-              <Home className="w-4 h-4" />
-              <span>Home</span>
-            </span>
-            <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
-          </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleNavigate('/')}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-[#6F1727]/85 border border-[#D4A853]/30 text-[#FAF6EE] hover:bg-[#7D1B2D] transition-colors font-bold text-sm"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Home className="w-4 h-4 text-[#E5C16C] shrink-0" />
+                <span className="truncate">Home</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-[#E5C16C] shrink-0" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavigate('/gifts')}
-            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white border border-[#B88A3B]/25 text-[#5E121B] hover:bg-[#FAF6EE] transition-colors font-semibold text-sm"
-          >
-            <span className="flex items-center gap-2.5">
-              <Gift className="w-4 h-4" />
-              <span>Gifts</span>
-            </span>
-            <ChevronRight className="w-4 h-4 text-[#B88A3B]" />
-          </button>
+            <button
+              type="button"
+              onClick={() => handleNavigate('/gifts')}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-[#6F1727]/85 border border-[#D4A853]/30 text-[#FAF6EE] hover:bg-[#7D1B2D] transition-colors font-bold text-sm"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Gift className="w-4 h-4 text-[#E5C16C] shrink-0" />
+                <span className="truncate">Gifts</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-[#E5C16C] shrink-0" />
+            </button>
+          </div>
 
-          <p className="px-1.5 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A5C38]">
+          <p className="px-1 pt-2 pb-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
             Shop by Category
           </p>
 
@@ -180,30 +188,31 @@ export function MobileCategoryNav({
 
             if (isViewAll) {
               return (
-                <div key={node.key} className="pt-2">
+                <div key={node.key} className="pt-1.5 pb-2">
                   <button
                     type="button"
                     onClick={() => handleNavigate(node.href)}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#5E121B] text-[#FAF6EE] border border-[#B88A3B]/50 hover:bg-[#450B12] transition-colors shadow-sm min-h-[56px]"
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#FAF6EE] text-[#3D0D14] border border-[#E5C16C] hover:bg-white transition-colors shadow-md min-h-[58px]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="relative w-10 h-10 rounded-lg bg-white border border-[#E6DAC4] flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                         <ProductImage
                           src={node.image}
                           alt={node.label}
                           sizes="48px"
+                          fit="contain"
                         />
                       </div>
                       <div className="text-left min-w-0">
-                        <span className="block text-base font-semibold tracking-wide">
+                        <span className="block text-base font-bold tracking-wide text-[#5E121B]">
                           {node.label}
                         </span>
-                        <span className="block text-[11px] text-[#FAF6EE]/75 tabular-nums">
+                        <span className="block text-[11px] font-semibold text-[#7A5C38] tabular-nums">
                           {node.count} products available
                         </span>
                       </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-[#D4A853] shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-[#5E121B] shrink-0" />
                   </button>
                 </div>
               )
@@ -212,27 +221,28 @@ export function MobileCategoryNav({
             return (
               <div
                 key={node.key}
-                className="rounded-xl bg-white border border-[#B88A3B]/20 overflow-hidden"
+                className="rounded-xl bg-[#6B1524]/80 border border-[#D4A853]/30 overflow-hidden"
               >
                 {/* Parent Row */}
                 <div className="flex items-center min-h-[60px]">
                   <button
                     type="button"
                     onClick={() => handleNavigate(node.href)}
-                    className="flex-1 flex items-center gap-3.5 px-3.5 py-2.5 text-left hover:bg-[#FAF6EE]/80 transition-colors min-w-0"
+                    className="flex-1 flex items-center gap-3.5 px-3.5 py-2.5 text-left hover:bg-white/5 transition-colors min-w-0"
                   >
-                    <div className="relative w-11 h-11 rounded-lg bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div className="relative w-11 h-11 rounded-lg bg-[#FAF6EE] border border-[#E5C16C]/50 flex items-center justify-center shrink-0 overflow-hidden p-1">
                       <ProductImage
                         src={node.image}
                         alt={node.label}
                         sizes="48px"
+                        fit="contain"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-[#3D0D14] truncate">
+                      <span className="block text-[15px] font-bold text-[#FAF6EE] truncate">
                         {node.label}
                       </span>
-                      <span className="block text-[11px] text-[#7A5C38] tabular-nums">
+                      <span className="block text-[11px] font-medium text-[#E5C16C] tabular-nums">
                         {node.count} {node.count === 1 ? 'item' : 'items'}
                       </span>
                     </div>
@@ -244,11 +254,11 @@ export function MobileCategoryNav({
                       onClick={() => toggleExpand(node.key)}
                       aria-expanded={isExpanded}
                       aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${node.label}`}
-                      className="w-12 h-14 flex items-center justify-center border-l border-[#B88A3B]/15 text-[#5E121B] hover:bg-[#FAF6EE] transition-colors shrink-0"
+                      className="w-12 h-14 flex items-center justify-center border-l border-[#D4A853]/25 text-[#FAF6EE] hover:bg-white/10 transition-colors shrink-0"
                     >
                       <ChevronDown
                         className={`w-4 h-4 transition-transform duration-200 ${
-                          isExpanded ? 'rotate-180' : ''
+                          isExpanded ? 'rotate-180 text-[#E5C16C]' : ''
                         }`}
                       />
                     </button>
@@ -258,7 +268,7 @@ export function MobileCategoryNav({
                       onClick={() => handleNavigate(node.href)}
                       aria-label={`Open ${node.label}`}
                       title={`View ${node.label}`}
-                      className="h-14 px-3 flex items-center justify-center gap-1 text-xs font-semibold text-[#7A5C38] hover:text-[#5E121B] shrink-0"
+                      className="h-14 px-3 flex items-center justify-center gap-1 text-xs font-bold text-[#E5C16C] hover:text-[#FAF6EE] shrink-0"
                     >
                       <span>View</span>
                       <ChevronRight className="w-4 h-4" />
@@ -268,24 +278,25 @@ export function MobileCategoryNav({
 
                 {/* Expandable Subcategories Tree */}
                 {hasChildren && isExpanded && (
-                  <div className="border-t border-[#B88A3B]/15 bg-[#FAF6EE]/65 pl-6 pr-3 py-2 space-y-1">
-                    <div className="border-l border-[#B88A3B]/35 pl-3 space-y-1">
+                  <div className="border-t border-[#D4A853]/25 bg-[#440914]/90 pl-5 pr-3 py-2.5 space-y-1.5">
+                    <div className="border-l border-[#D4A853]/40 pl-3 space-y-1">
                       <button
                         type="button"
                         onClick={() => handleNavigate(node.href)}
-                        className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[#5E121B] hover:bg-white transition-colors min-h-[48px]"
+                        className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-bold text-[#E5C16C] hover:bg-white/10 transition-colors min-h-[46px]"
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                          <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                             <ProductImage
                               src={node.image}
                               alt={`All ${node.label}`}
                               sizes="40px"
+                              fit="contain"
                             />
                           </span>
                           <span className="truncate">All {node.label}</span>
                         </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#B88A3B] shrink-0" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#E5C16C] shrink-0" />
                       </button>
 
                       {node.children.map((child) => (
@@ -293,22 +304,23 @@ export function MobileCategoryNav({
                           <button
                             type="button"
                             onClick={() => handleNavigate(child.href)}
-                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white transition-colors min-h-[48px]"
+                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white/10 transition-colors min-h-[46px]"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                              <div className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                                 <ProductImage
                                   src={child.image}
                                   alt={child.label}
                                   sizes="40px"
+                                  fit="contain"
                                 />
                               </div>
-                              <span className="text-sm font-medium text-[#2D0F13] truncate">
+                              <span className="text-sm font-semibold text-[#FAF6EE] truncate">
                                 {child.label}
                               </span>
                             </div>
                             {child.count > 0 && (
-                              <span className="text-[11px] text-[#7A5C38] tabular-nums shrink-0">
+                              <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
                                 {child.count}
                               </span>
                             )}
@@ -321,20 +333,21 @@ export function MobileCategoryNav({
                                   key={grandchild.label}
                                   type="button"
                                   onClick={() => handleNavigate(grandchild.href)}
-                                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-[#5A3A1E] hover:bg-white transition-colors min-h-[44px]"
+                                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-[#FAF6EE]/90 hover:bg-white/10 transition-colors min-h-[44px]"
                                 >
                                   <span className="flex items-center gap-2.5 min-w-0">
-                                    <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#B88A3B]/15 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                                       <ProductImage
                                         src={grandchild.image}
                                         alt={grandchild.label}
                                         sizes="40px"
+                                        fit="contain"
                                       />
                                     </span>
                                     <span className="truncate">{grandchild.label}</span>
                                   </span>
                                   {grandchild.count > 0 && (
-                                    <span className="text-[11px] text-[#7A5C38] tabular-nums shrink-0">
+                                    <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
                                       {grandchild.count}
                                     </span>
                                   )}

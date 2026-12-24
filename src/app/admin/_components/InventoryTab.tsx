@@ -169,8 +169,8 @@ export default function InventoryTab({
                     <tr key={p.id} className="border-b border-[#E6DAC4]/60 hover:bg-[#FAF6EE]/80">
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="relative w-9 h-9 rounded-lg overflow-hidden border border-[#E6DAC4] shrink-0">
-                            <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="36px" />
+                          <div className="relative w-9 h-9 rounded-lg bg-[#FAF6EE] overflow-hidden border border-[#E6DAC4] shrink-0 p-0.5">
+                            <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="36px" fit="contain" />
                           </div>
                           <div className="min-w-0">
                             <p className="font-semibold text-[#3D0D14] truncate max-w-[200px]">{p.name}</p>

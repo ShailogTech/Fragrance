@@ -201,7 +201,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                 <article
                   key={`bestseller-${p.id}`}
                   style={{ width: `${cardWidth}px`, minWidth: `${cardWidth}px` }}
-                  className="group shrink-0 rounded-2xl bg-white text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.35)] overflow-hidden transition-transform duration-300 hover:-translate-y-1"
+                  className="group shrink-0 rounded-2xl bg-[#FFFDF8] text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.35)] overflow-hidden transition-transform duration-300 hover:-translate-y-1"
                 >
                   {/* Top Category & Rating Strip */}
                   <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#FAF6EE] border-b border-[#E6DAC4]">
@@ -214,8 +214,8 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                     </span>
                   </div>
 
-                  {/* Full-Bleed Square Product Image */}
-                  <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                  {/* Contained Square Product Image */}
+                  <div className="relative aspect-square w-full bg-[#FAF6EE] border-b border-[#E6DAC4] overflow-hidden p-2.5 sm:p-3">
                     <Link
                       href={`/products/${p.id}`}
                       className="relative z-10 block w-full h-full"
@@ -224,6 +224,7 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
                         src={p.image}
                         alt={p.name}
                         sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 25vw"
+                        fit="contain"
                         className="transition-transform duration-500 group-hover:scale-[1.04]"
                       />
                     </Link>

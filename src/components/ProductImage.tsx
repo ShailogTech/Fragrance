@@ -9,21 +9,24 @@ interface ProductImageProps {
   alt: string
   sizes: string
   priority?: boolean
+  fit?: 'cover' | 'contain'
   className?: string
 }
 
 /**
- * Full-bleed product image for every catalog container.
- * Images always fill their space edge-to-edge (`object-cover`) with no
- * letterboxing, padding, or blurred background copy.
+ * Product image component for catalog containers.
+ * Defaults to `object-cover`, and supports `fit="contain"` so product cards
+ * never stretch, crop, or blur product packaging.
  */
 export function ProductImage({
   src,
   alt,
   sizes,
   priority = false,
+  fit = 'cover',
   className = '',
 }: ProductImageProps) {
+  const fitClass = fit === 'contain' ? 'object-contain object-center' : 'object-cover object-center'
   return (
     <Image
       src={src}
@@ -35,7 +38,7 @@ export function ProductImage({
       unoptimized={src.startsWith('data:')}
       placeholder="blur"
       blurDataURL={BLUR_DATA_URL}
-      className={`object-cover object-center ${className}`}
+      className={`${fitClass} ${className}`}
     />
   )
 }

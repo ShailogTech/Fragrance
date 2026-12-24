@@ -96,9 +96,9 @@ function ProductShowcaseCard({
   const isOutOfStock = product.status === 'Out of Stock' || product.stock === 0
 
   return (
-    <article className="group bg-[#F9F4EB] border border-[#E6DAC4] rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(94,18,27,0.18)]">
+    <article className="group bg-[#FFFDF8] border border-[#E6DAC4] rounded-2xl overflow-hidden flex flex-col justify-between shadow-[0_10px_24px_-14px_rgba(94,18,27,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(94,18,27,0.24)]">
       <div>
-        <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+        <div className="relative aspect-square w-full bg-[#FAF6EE] border-b border-[#E6DAC4] overflow-hidden p-2.5 sm:p-3">
           <Link
             href={`/products/${product.id}`}
             aria-label={`View ${product.name}`}
@@ -109,6 +109,7 @@ function ProductShowcaseCard({
               alt={product.name}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               priority={eager}
+              fit="contain"
             />
           </Link>
 
@@ -143,11 +144,17 @@ function ProductShowcaseCard({
           href={`/products/${product.id}`}
           className="block w-full text-center pt-3 px-3 focus-visible:outline-none"
         >
-          <h3 className="text-[13px] sm:text-[14px] font-medium text-[#2D1410] leading-snug line-clamp-2 min-h-[2.4rem] flex items-center justify-center hover:text-[#5E121B]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7A5C38] truncate">
+            {product.parentCategory}
+            {product.subcategory && product.subcategory !== product.parentCategory
+              ? ` · ${product.subcategory}`
+              : ''}
+          </p>
+          <h3 className="text-[13px] sm:text-[14px] font-bold text-[#2D1410] leading-snug line-clamp-2 min-h-[2.4rem] flex items-center justify-center mt-0.5 hover:text-[#5E121B]">
             {product.name}
           </h3>
           <div className="flex items-baseline justify-center gap-2 mt-1">
-            <p className="text-sm sm:text-[15px] font-semibold text-[#5E121B] tabular-nums">
+            <p className="text-sm sm:text-[15px] font-bold text-[#5E121B] tabular-nums">
               ₹{product.price}
             </p>
             {product.originalPrice > product.price && (
@@ -321,7 +328,7 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
         </section>
 
         {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE (WARM IVORY) ====== */}
-        <section id="products" className="py-10 sm:py-14 bg-[#F7F0E5]">
+        <section id="products" className="py-10 sm:py-14 bg-[#FAF6EE]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
               <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />
@@ -388,10 +395,10 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
           </div>
         </section>
 
-        {/* ====== 7. PREMIUM BRAND STORY BANNER (MUTED BEIGE) ====== */}
+        {/* ====== 7. PREMIUM BRAND STORY BANNER (DEEP MAROON ON MOBILE, BEIGE ON DESKTOP) ====== */}
         <section
           id="heritage"
-          className="relative overflow-hidden bg-[#E9D7C8]"
+          className="relative overflow-hidden bg-gradient-to-b from-[#4E0D15] via-[#5E121B] to-[#3B0A10] text-[#FAF6EE] lg:bg-none lg:bg-[#E9D7C8] lg:text-[#2D1410] border-y border-[#D4A853]/30 lg:border-0"
         >
           {/* Blended Background Image on Right */}
           <div className="hidden md:block absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden">
@@ -403,7 +410,7 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
               loading="lazy"
               className="object-cover object-center opacity-50"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#E9D7C8] via-[#E9D7C8]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#5E121B] via-[#5E121B]/60 to-transparent lg:from-[#E9D7C8] lg:via-[#E9D7C8]/60" />
             <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full border border-[#D4A853]/15 pointer-events-none" />
             <div className="absolute -right-4 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-[#D4A853]/20 pointer-events-none" />
           </div>
@@ -411,20 +418,22 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
           <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
             <div className="flex flex-col md:flex-row items-center md:items-center gap-6 md:gap-10 max-w-2xl">
               <div className="shrink-0">
-                <Image
-                  src={BRAND_LOGO_URL}
-                  alt="Shri Fragrance official logo"
-                  width={96}
-                  height={96}
-                  className="h-14 w-auto sm:h-16 object-contain"
-                />
+                <div className="inline-flex items-center justify-center rounded-full bg-[#FAF6EE] p-2 border border-[#E5C16C]/70 lg:bg-transparent lg:p-0 lg:border-0">
+                  <Image
+                    src={BRAND_LOGO_URL}
+                    alt="Shri Fragrance official logo"
+                    width={96}
+                    height={96}
+                    className="h-14 w-auto sm:h-16 object-contain"
+                  />
+                </div>
               </div>
 
               <div className="text-center md:text-left">
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#2D1410]">
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#FAF6EE] lg:text-[#2D1410]">
                   Our Brand Story
                 </h2>
-                <p className="mt-3 text-sm sm:text-base text-[#2D1410]/85 leading-relaxed max-w-xl">
+                <p className="mt-3 text-sm sm:text-base text-[#FAF6EE]/85 lg:text-[#2D1410]/85 leading-relaxed max-w-xl">
                   At SHRI, we believe that fragrance is more than just a pleasant aroma; it is an
                   expression of devotion, tradition and the beautiful connection between people and
                   nature. Inspired by the rich spiritual heritage of South India, SHRI was envisioned
@@ -434,7 +443,7 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
                 <div className="mt-6">
                   <Link
                     href="/our-story"
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#5E121B]/75 bg-[#5E121B] text-[#FAF6EE] hover:bg-[#450B12] text-xs sm:text-sm font-medium transition-colors"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#E5C16C]/70 bg-[#FAF6EE] text-[#5E121B] hover:bg-white lg:border-[#5E121B]/75 lg:bg-[#5E121B] lg:text-[#FAF6EE] lg:hover:bg-[#450B12] text-xs sm:text-sm font-semibold transition-colors"
                   >
                     <span>Discover Our Story →</span>
                   </Link>

@@ -21,11 +21,15 @@ function cacheCatalog(list: AdminProduct[]): void {
   } catch { /* ignore */ }
 }
 
+function hasLegacyProductImages(list: AdminProduct[]): boolean {
+  return list.some((p) => typeof p.image === 'string' && /^\/images\/product\d+\.png$/i.test(p.image))
+}
+
 function needsCatalogMigration(list: AdminProduct[]): boolean {
   try {
     if (localStorage.getItem(CATALOG_VERSION_KEY) !== CATALOG_VERSION) return true
   } catch { /* ignore */ }
-  return list.some((p) => typeof p.image === 'string' && /^\/images\/product\d+\.png$/i.test(p.image))
+  return hasLegacyProductImages(list)
 }
 
 // Synchronous cache reader (instant render). Falls back to the seed so the
@@ -51,11 +55,11 @@ export function loadAdminCatalog(): AdminProduct[] {
  */
 export async function fetchCatalog(): Promise<AdminProduct[]> {
   try {
-    const res = await fetch('/api/products')
+    const res = await fetch('/api/products', { cache: 'no-store' })
     const data = await res.json()
     if (!data.ok) return loadAdminCatalog()
     const products = (data.products ?? []) as AdminProduct[]
-    if (products.length > 0 && !needsCatalogMigration(products)) {
+    if (products.length > 0 && !hasLegacyProductImages(products)) {
       cacheCatalog(products)
       return products
     }

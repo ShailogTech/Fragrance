@@ -592,9 +592,9 @@ function CollectionInner({
                       router.push(`/products/${p.id}`)
                     }
                   }}
-                  className="group relative cursor-pointer flex-col gap-0 overflow-hidden border-[#E6DAC4] bg-[#F9F4EB] p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#5E121B]/10"
+                  className="group relative cursor-pointer flex-col gap-0 overflow-hidden rounded-2xl border-[#E6DAC4] bg-[#FFFDF8] p-0 shadow-[0_8px_22px_-12px_rgba(94,18,27,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#5E121B]/15"
                 >
-                  <div className="relative aspect-square w-full bg-[#F5EFE4] border-b border-[#E6DAC4] overflow-hidden">
+                  <div className="relative aspect-square w-full bg-[#FAF6EE] border-b border-[#E6DAC4] overflow-hidden p-2.5 sm:p-3">
                     <Link
                       href={`/products/${p.id}`}
                       aria-label={`View ${p.name}`}
@@ -605,6 +605,7 @@ function CollectionInner({
                           src={p.image}
                           alt={p.name}
                           sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                          fit="contain"
                         />
                       ) : (
                         <Package className="w-14 h-14 text-[#B88A3B]/35" />

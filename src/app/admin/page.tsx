@@ -29,6 +29,7 @@ import {
   BRAND_LOGO_URL,
   MAIN_CATEGORIES,
   resolveProductImage,
+  resolveProductImages,
   type AdminProduct,
 } from '@/lib/catalog-data'
 import { fetchCatalog, saveCatalogToServer } from '@/lib/catalog'
@@ -873,12 +874,23 @@ export default function AdminDashboard() {
 
   const openEditProduct = useCallback((p: AdminProduct) => {
     setEditingProduct(p)
-    const initialImages =
-      Array.isArray(p.images) && p.images.length > 0
-        ? p.images.filter(Boolean).slice(0, 4)
-        : p.image
-          ? [p.image]
-          : []
+    const merged: string[] = []
+    const seen = new Set<string>()
+    const addUrl = (url: unknown) => {
+      if (typeof url !== 'string') return
+      const trimmed = url.trim()
+      if (!trimmed || trimmed === BRAND_LOGO_URL || seen.has(trimmed)) return
+      seen.add(trimmed)
+      merged.push(trimmed)
+    }
+    if (Array.isArray(p.images)) {
+      for (const img of p.images) addUrl(img)
+    }
+    addUrl(p.image)
+    if (merged.length === 0) {
+      for (const img of resolveProductImages(p)) addUrl(img)
+    }
+    const initialImages = merged.slice(0, 4)
     setProductDraft({
       name: p.name,
       category: p.category || 'Agarbathis',
@@ -917,6 +929,8 @@ export default function AdminDashboard() {
             canvas.height = h
             const ctx = canvas.getContext('2d')
             if (!ctx) return
+            ctx.fillStyle = '#FFFFFF'
+            ctx.fillRect(0, 0, w, h)
             ctx.drawImage(img, 0, 0, w, h)
             const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
             setProductDraft((d) => {
@@ -1962,8 +1976,8 @@ export default function AdminDashboard() {
                       }}
                       className="flex items-center gap-3 min-w-0 cursor-pointer group"
                     >
-                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[#ECE0D1] bg-[#FAF6EE] shrink-0">
-                        <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="48px" />
+                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[#ECE0D1] bg-[#FAF6EE] shrink-0 p-0.5">
+                        <ProductImage src={resolveProductImage(p)} alt={p.name} sizes="48px" fit="contain" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-[#1F1215] group-hover:text-[#680F20] truncate transition-colors">
@@ -2085,9 +2099,9 @@ export default function AdminDashboard() {
                       }}
                       className="rounded-xl border border-[#EFE4D6] bg-white p-2.5 flex flex-col items-center text-center shadow-[0_1px_4px_rgba(93,13,28,0.04)] hover:border-[#D9C0A3] hover:shadow-md transition-all cursor-pointer"
                     >
-                      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-[#FAF6EE] mb-2.5">
+                      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-[#FAF6EE] mb-2.5 p-1">
                         {tp.image ? (
-                          <ProductImage src={tp.image} alt={tp.name} sizes="140px" />
+                          <ProductImage src={tp.image} alt={tp.name} sizes="140px" fit="contain" />
                         ) : (
                           <Package className="w-7 h-7 text-[#9E6822] m-auto mt-6" />
                         )}
@@ -2344,8 +2358,8 @@ export default function AdminDashboard() {
                   >
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3 min-w-[200px]">
-                        <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden">
-                          <ProductImage src={resolveProductImage(product)} alt={product.name} sizes="40px" />
+                        <div className="relative w-10 h-10 rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] shrink-0 overflow-hidden p-0.5">
+                          <ProductImage src={resolveProductImage(product)} alt={product.name} sizes="40px" fit="contain" />
                         </div>
                         <div className="min-w-0">
                           <p className="font-semibold text-[#3D0D14] group-hover:text-[#5E121B] truncate max-w-[240px] transition-colors">
@@ -3158,7 +3172,7 @@ export default function AdminDashboard() {
   }
 
   const renderSettings = () => (
-    <div className="space-y-5 max-w-4xl">
+    <div className="w-full max-w-4xl mx-auto space-y-5">
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Settings</h2>
         <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
@@ -3933,9 +3947,9 @@ export default function AdminDashboard() {
                 {productDraft.images.map((imgSrc, idx) => (
                   <div
                     key={`${idx}-${imgSrc.slice(0, 24)}`}
-                    className="group relative aspect-square rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden"
+                    className="group relative aspect-square rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden p-1"
                   >
-                    <ProductImage src={imgSrc} alt={`Preview ${idx + 1}`} sizes="80px" />
+                    <ProductImage src={imgSrc} alt={`Preview ${idx + 1}`} sizes="80px" fit="contain" />
                     {idx === 0 ? (
                       <span className="absolute bottom-1 left-1 z-10 px-1.5 py-0.5 rounded bg-[#5E121B]/90 text-[#FAF6EE] text-[9px] font-semibold">
                         Main
@@ -4071,8 +4085,8 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-stretch">
                     {/* Left: Interactive Image Gallery */}
                     <div className="sm:col-span-5 flex flex-col gap-2.5">
-                      <div className="relative aspect-square w-full rounded-2xl bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden shadow-xs">
-                        <ProductImage src={activeImg} alt={viewingProduct.name} sizes="240px" />
+                      <div className="relative aspect-square w-full rounded-2xl bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden shadow-xs p-2">
+                        <ProductImage src={activeImg} alt={viewingProduct.name} sizes="240px" fit="contain" />
                       </div>
                       {galleryImgs.length > 1 ? (
                         <div className="grid grid-cols-4 gap-2">
@@ -4082,13 +4096,13 @@ export default function AdminDashboard() {
                               type="button"
                               onClick={() => setViewingImageIdx(idx)}
                               aria-label={`Preview photo ${idx + 1}`}
-                              className={`relative aspect-square rounded-lg bg-[#FAF6EE] border-2 overflow-hidden transition-all cursor-pointer ${
+                              className={`relative aspect-square rounded-lg bg-[#FAF6EE] border-2 overflow-hidden transition-all cursor-pointer p-0.5 ${
                                 idx === viewingImageIdx
                                   ? 'border-[#5E121B] shadow-xs'
                                   : 'border-[#E6DAC4] hover:border-[#B88A3B]'
                               }`}
                             >
-                              <ProductImage src={imgUrl} alt={`${viewingProduct.name} ${idx + 1}`} sizes="64px" />
+                              <ProductImage src={imgUrl} alt={`${viewingProduct.name} ${idx + 1}`} sizes="64px" fit="contain" />
                             </button>
                           ))}
                         </div>
