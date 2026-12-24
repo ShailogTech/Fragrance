@@ -479,10 +479,10 @@ function RevenueBarChart({
             type="monotone"
             dataKey="orders"
             name="Orders"
-            stroke="#B88A3B"
+            stroke="#16A34A"
             strokeWidth={2.5}
-            dot={{ r: 3.5, fill: '#B88A3B', stroke: '#FFFDF5', strokeWidth: 1.5 }}
-            activeDot={{ r: 5, fill: '#B88A3B' }}
+            dot={{ r: 3.5, fill: '#16A34A', stroke: '#FFFDF5', strokeWidth: 1.5 }}
+            activeDot={{ r: 5, fill: '#16A34A' }}
           />
         </ComposedChart>
       </ResponsiveContainer>
@@ -3046,10 +3046,10 @@ export default function AdminDashboard() {
                     type="monotone"
                     dataKey="pageViews"
                     name="views"
-                    stroke="#D4A853"
+                    stroke="#16A34A"
                     strokeWidth={2.5}
                     dot={false}
-                    activeDot={{ r: 5, fill: '#D4A853' }}
+                    activeDot={{ r: 5, fill: '#16A34A' }}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -3090,7 +3090,7 @@ export default function AdminDashboard() {
                   <Bar
                     dataKey="views"
                     name="views"
-                    fill="#D4A853"
+                    fill="#16A34A"
                     radius={[0, 6, 6, 0]}
                     barSize={18}
                   />
