@@ -9,6 +9,8 @@ import {
   sendOrderConfirmation, sendOwnerNewOrderAlert, type MailOrderView,
 } from '@/lib/mailer'
 import { getOrderCatalog, withLiveCatalog } from '@/lib/order-catalog'
+import { recordActivity } from '@/lib/activity-log'
+import { evaluateCoupon, normalizeCouponCode, type CouponRecord } from '@/lib/coupons'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +28,9 @@ interface OrderDoc {
   userEmail?: string
   createdAt?: number
   total?: number
+  subtotal?: number
+  discountAmount?: number
+  couponCode?: string
   payment?: string
   items?: OrderItemDoc[]
   customer?: { name?: string; email?: string; phone?: string }
@@ -130,9 +135,9 @@ export async function POST(req: Request) {
   }
 
   const minimum = await minOrderValue()
-  if (typeof order.total !== 'number' || !Number.isFinite(order.total) || order.total < minimum) {
+  if (typeof order.total !== 'number' || !Number.isFinite(order.total) || order.total < 0) {
     return NextResponse.json(
-      { ok: false, error: `Minimum order value is ₹${minimum}.` },
+      { ok: false, error: 'Invalid order total.' },
       { status: 400 },
     )
   }
@@ -175,8 +180,9 @@ export async function POST(req: Request) {
   try {
     const db = await getDb()
 
-    // Authoritative pricing: recompute every line from the catalog and
-    // rebuild the total. Unknown product ids or tampered prices are rejected.
+    // Authoritative pricing: recompute every line from the catalog, apply an
+    // optional coupon if provided, and rebuild the total. Unknown product ids
+    // or tampered prices are rejected.
     const priced = await priceOrder(db, order)
     if (!priced.ok) {
       return NextResponse.json({ ok: false, error: priced.error }, { status: 400 })
@@ -187,6 +193,8 @@ export async function POST(req: Request) {
       _id: order.id,
       id: order.id,
       items: priced.items,
+      subtotal: priced.subtotal,
+      ...(priced.couponCode ? { couponCode: priced.couponCode, discountAmount: priced.discountAmount } : {}),
       total: priced.total,
       status: 'Processing',
       payment: typeof order.payment === 'string' && PAYMENT_METHODS.has(order.payment)
@@ -208,6 +216,25 @@ export async function POST(req: Request) {
       { upsert: true },
     )
 
+    // Best-effort: increment coupon usage count if a valid coupon was applied.
+    if (priced.couponCode) {
+      await db.collection<CouponRecord>('coupons').updateOne(
+        { code: priced.couponCode },
+        { $inc: { usedCount: 1 }, $set: { updatedAt: new Date().toISOString() } } as never,
+      )
+    }
+
+    // Best-effort audit entry for the admin Recent Activity feed.
+    await recordActivity({
+      type: 'order',
+      label: `New order #${safeOrder.id}`,
+      detail: [safeOrder.customer?.name, `₹${Math.round(safeOrder.total ?? 0).toLocaleString('en-IN')}`]
+        .filter(Boolean)
+        .join(' · '),
+      target: 'orders',
+      ref: `order:${safeOrder.id}`,
+    })
+
     // Best-effort: create the Shiprocket shipment; failures never block
     // the order. The result is stored on the order document.
     void attachShipping(safeOrder)
@@ -215,7 +242,13 @@ export async function POST(req: Request) {
     // Best-effort notifications: customer confirmation + owner alert.
     void notifyNewOrder(safeOrder)
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({
+      ok: true,
+      subtotal: priced.subtotal,
+      discountAmount: priced.discountAmount,
+      couponCode: priced.couponCode,
+      total: priced.total,
+    })
   } catch (e) {
     return serverErrorResponse(e, 'api/orders')
   }
@@ -248,6 +281,9 @@ function pickShipment(s: OrderDoc['shipment']): OrderDoc['shipment'] {
 interface PricedOrder {
   ok: true
   items: OrderItemDoc[]
+  subtotal: number
+  discountAmount: number
+  couponCode?: string
   total: number
 }
 
@@ -280,15 +316,30 @@ async function priceOrder(
   }
 
   const minimum = await minOrderValue()
+  if (subtotal < minimum) {
+    return { ok: false, error: `Minimum order value is ₹${minimum}.` }
+  }
+
+  // Optional coupon validation — if no coupon code is entered, checkout proceeds normally.
+  let discountAmount = 0
+  let couponCode: string | undefined
+  const normalizedCode = normalizeCouponCode(order.couponCode)
+  if (normalizedCode) {
+    const coupon = await db.collection<CouponRecord>('coupons').findOne({ code: normalizedCode })
+    const evalResult = evaluateCoupon(coupon, subtotal)
+    if (!evalResult.ok) {
+      return { ok: false, error: evalResult.error }
+    }
+    discountAmount = evalResult.discountAmount
+    couponCode = evalResult.coupon.code
+  }
+
   // Flat shipping fee for every order — there is no free-shipping tier.
   const shippingFee = pickShipment(order.shipment)?.method === 'express'
     ? SHIPPING_EXPRESS
     : SHIPPING_STANDARD
-  const total = subtotal + shippingFee
-  if (total < minimum) {
-    return { ok: false, error: `Minimum order value is ₹${minimum}.` }
-  }
-  return { ok: true, items, total }
+  const total = Math.max(0, subtotal - discountAmount) + shippingFee
+  return { ok: true, items, subtotal, discountAmount, couponCode, total }
 }
 
 function parseCatalogPrice(price: unknown): number {

@@ -15,6 +15,7 @@ import {
   UserPlus,
   Home,
   Heart,
+  Package,
   Loader2,
   ArrowRight,
 } from 'lucide-react'
@@ -514,6 +515,16 @@ export function Navbar() {
             >
               <User className="h-[18px] w-[18px] shrink-0 text-[#9A6B2E]" />
               <span>{displaySession.role === 'admin' ? 'Admin Dashboard' : 'My Account'}</span>
+            </Link>
+
+            <Link
+              href="/dashboard?tab=orders"
+              onClick={closeOverlayForNav}
+              role="menuitem"
+              className={itemClass}
+            >
+              <Package className="h-[18px] w-[18px] shrink-0 text-[#9A6B2E]" />
+              <span>Order History</span>
             </Link>
 
             <Link

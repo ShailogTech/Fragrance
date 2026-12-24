@@ -32,6 +32,9 @@ export interface StoredOrder {
   date: string
   items: CartLine[]
   total: number
+  subtotal?: number
+  discountAmount?: number
+  couponCode?: string
   status: string
   payment?: string // 'cod' | 'upi' | 'card'
   shipping?: {
@@ -185,7 +188,14 @@ export interface SubmitOrderResult {
 export async function submitOrder(
   items: CartLine[],
   total: number,
-  details?: { customer?: CustomerDetails; shipment?: ShipmentDetails; payment?: string },
+  details?: {
+    customer?: CustomerDetails
+    shipment?: ShipmentDetails
+    payment?: string
+    couponCode?: string
+    discountAmount?: number
+    subtotal?: number
+  },
 ): Promise<SubmitOrderResult> {
   const session = getSession()
   if (!session) {
@@ -200,6 +210,8 @@ export async function submitOrder(
     }),
     items,
     total,
+    ...(details?.subtotal !== undefined ? { subtotal: details.subtotal } : {}),
+    ...(details?.couponCode ? { couponCode: details.couponCode, discountAmount: details.discountAmount ?? 0 } : {}),
     status: 'Processing',
     payment: details?.payment,
     customer: details?.customer,
@@ -215,12 +227,27 @@ export async function submitOrder(
       headers: await authHeaders(),
       body: JSON.stringify(order),
     })
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean
+      error?: string
+      total?: number
+      subtotal?: number
+      discountAmount?: number
+      couponCode?: string
+    }
     if (!res.ok || !data.ok) {
       return { ok: false, error: data.error || 'Could not place your order. Please try again.' }
     }
-    saveOrders([order, ...loadOrders()])
-    return { ok: true, order }
+    const finalOrder: StoredOrder = {
+      ...order,
+      ...(typeof data.total === 'number' ? { total: data.total } : {}),
+      ...(typeof data.subtotal === 'number' ? { subtotal: data.subtotal } : {}),
+      ...(data.couponCode
+        ? { couponCode: data.couponCode, discountAmount: data.discountAmount ?? 0 }
+        : {}),
+    }
+    saveOrders([finalOrder, ...loadOrders()])
+    return { ok: true, order: finalOrder }
   } catch {
     return { ok: false, error: 'Network error while placing order. Please try again.' }
   }

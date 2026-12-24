@@ -4,11 +4,11 @@
 // signed-in session (cookie) — the API only returns the order to its owner
 // or an admin. Print / save-as-PDF via the browser dialog.
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
-import { Printer, ArrowLeft, Loader2 } from 'lucide-react'
+import { useParams, useSearchParams } from 'next/navigation'
+import { Printer, Download, ArrowLeft, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BRAND_LOGO_URL } from '@/lib/catalog-data'
 
@@ -19,6 +19,9 @@ interface InvoiceOrder {
   status?: string
   payment?: string
   total?: number
+  subtotal?: number
+  discountAmount?: number
+  couponCode?: string
   items?: Array<{ id?: number; name?: string; quantity?: number; price?: number }>
   customer?: { name?: string; email?: string; phone?: string }
   shipment?: { address?: string; city?: string; state?: string; pincode?: string }
@@ -35,9 +38,12 @@ const STORE = {
 
 const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
-export default function InvoicePage() {
+function InvoiceContent() {
   const params = useParams<{ id: string }>()
+  const searchParams = useSearchParams()
   const id = params?.id
+  const autoDownload = searchParams.get('download') === '1'
+  const printedRef = useRef(false)
   const [order, setOrder] = useState<InvoiceOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -65,9 +71,21 @@ export default function InvoicePage() {
     })()
   }, [id])
 
-  const subtotal = (order?.items ?? []).reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 0), 0)
-  const shipping = Math.max(0, (order?.total ?? 0) - subtotal)
+  const itemSubtotal = (order?.items ?? []).reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 0), 0)
+  const subtotal = typeof order?.subtotal === 'number' && order.subtotal > 0 ? order.subtotal : itemSubtotal
+  const discountAmount = Math.max(0, Number(order?.discountAmount) || 0)
+  const shipping = Math.max(0, (order?.total ?? 0) - Math.max(0, subtotal - discountAmount))
   const invoiceNo = order?.id?.replace('ORD-', 'INV-')
+
+  useEffect(() => {
+    if (!loading && order && autoDownload && !printedRef.current) {
+      printedRef.current = true
+      const timer = window.setTimeout(() => {
+        window.print()
+      }, 300)
+      return () => window.clearTimeout(timer)
+    }
+  }, [loading, order, autoDownload])
 
   return (
     <div className="min-h-screen bg-temple-cream/60 py-8 px-4 print:bg-white print:py-0">
@@ -78,9 +96,21 @@ export default function InvoicePage() {
             <ArrowLeft className="w-4 h-4" /> Back to dashboard
           </Link>
           {order && (
-            <Button onClick={() => window.print()} className="bg-temple-deep text-temple-gold hover:bg-temple-maroon gap-2">
-              <Printer className="w-4 h-4" /> Print / Save PDF
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => window.print()}
+                className="border-temple-gold/35 text-temple-deep hover:bg-temple-gold/10 gap-2"
+              >
+                <Printer className="w-4 h-4" /> Print
+              </Button>
+              <Button
+                onClick={() => window.print()}
+                className="bg-temple-deep text-temple-gold hover:bg-temple-maroon gap-2"
+              >
+                <Download className="w-4 h-4" /> Download PDF
+              </Button>
+            </div>
           )}
         </div>
 
@@ -188,6 +218,12 @@ export default function InvoicePage() {
                   <span>Subtotal</span>
                   <span>{fmt(subtotal)}</span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-medium">
+                    <span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span>
+                    <span>-{fmt(discountAmount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-temple-deep/75">
                   <span>Shipping</span>
                   <span>{fmt(shipping)}</span>
@@ -206,5 +242,19 @@ export default function InvoicePage() {
         )}
       </div>
     </div>
+  )
+}
+
+export default function InvoicePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-temple-cream/60 flex items-center justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-temple-deep/60" />
+        </div>
+      }
+    >
+      <InvoiceContent />
+    </Suspense>
   )
 }

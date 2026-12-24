@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowLeft, User, Truck, Wallet, CheckCircle2, Mail, Phone, MapPin,
   ShieldCheck, ChevronRight, CreditCard, IndianRupee, Smartphone,
-  Flame, Lock, Check, Sparkles, AlertCircle,
+  Flame, Lock, Check, Sparkles, AlertCircle, Tag, X, Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -46,6 +46,17 @@ function CheckoutContent() {
   const [session, setSession] = useState<Session | null>(null)
   const [placingOrder, setPlacingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
+  const [couponInput, setCouponInput] = useState('')
+  const [couponBusy, setCouponBusy] = useState(false)
+  const [couponError, setCouponError] = useState<string | null>(null)
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string
+    discountType: 'percentage' | 'fixed'
+    discountValue: number
+    minOrderValue: number
+    discountAmount: number
+    description?: string
+  } | null>(null)
 
   useEffect(() => {
     ensureAdminSeed()
@@ -142,13 +153,73 @@ function CheckoutContent() {
 
   const subtotal = useMemo(() => items.reduce((s, i) => s + i.price * i.quantity, 0), [items])
   const belowMinimum = subtotal < MIN_ORDER_VALUE
+  const discountAmount = useMemo(() => {
+    if (!appliedCoupon) return 0
+    if (subtotal < (appliedCoupon.minOrderValue || 0)) return 0
+    const raw = appliedCoupon.discountType === 'percentage'
+      ? Math.round((subtotal * Math.min(100, appliedCoupon.discountValue)) / 100)
+      : Math.round(appliedCoupon.discountValue)
+    return Math.min(Math.max(0, raw), subtotal)
+  }, [appliedCoupon, subtotal])
+  const effectiveCouponCode =
+    appliedCoupon && subtotal >= (appliedCoupon.minOrderValue || 0) ? appliedCoupon.code : undefined
   const shippingFee = items.length === 0
     ? 0
     : form.method === 'express'
       ? SHIPPING_EXPRESS
       : SHIPPING_STANDARD
-  const total = subtotal + shippingFee
+  const total = Math.max(0, subtotal - discountAmount) + shippingFee
   const totalCount = cartCount
+
+  const applyCoupon = useCallback(async () => {
+    const code = couponInput.trim().toUpperCase().replace(/\s+/g, '')
+    setCouponError(null)
+    if (!code) {
+      setCouponError('Enter a coupon code to apply.')
+      return
+    }
+    setCouponBusy(true)
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotal }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        error?: string
+        coupon?: {
+          code: string
+          discountType: 'percentage' | 'fixed'
+          discountValue: number
+          minOrderValue: number
+          discountAmount: number
+          description?: string
+        }
+      }
+      if (!res.ok || !data.ok || !data.coupon) {
+        setAppliedCoupon(null)
+        setCouponError(data.error || 'Invalid coupon code.')
+        return
+      }
+      setAppliedCoupon(data.coupon)
+      setCouponInput(data.coupon.code)
+      toast({
+        title: `Coupon ${data.coupon.code} applied`,
+        description: `You saved ₹${data.coupon.discountAmount}!`,
+      })
+    } catch {
+      setCouponError('Could not validate coupon right now. You can still checkout without a coupon.')
+    } finally {
+      setCouponBusy(false)
+    }
+  }, [couponInput, subtotal, toast])
+
+  const removeCoupon = useCallback(() => {
+    setAppliedCoupon(null)
+    setCouponInput('')
+    setCouponError(null)
+  }, [])
 
   const goNext = useCallback(() => {
     setOrderError(null)
@@ -231,7 +302,14 @@ function CheckoutContent() {
       method: form.method,
     }
 
-    const result = await submitOrder(items, total, { customer, shipment, payment: form.payment })
+    const result = await submitOrder(items, total, {
+      customer,
+      shipment,
+      payment: form.payment,
+      ...(effectiveCouponCode
+        ? { couponCode: effectiveCouponCode, discountAmount, subtotal }
+        : { subtotal }),
+    })
     setPlacingOrder(false)
 
     if (!result.ok || !result.order) {
@@ -252,7 +330,7 @@ function CheckoutContent() {
     setStep('confirmation')
     clearCart()
     toast({ title: 'Order placed', description: `Order ${result.order.id} confirmed!` })
-  }, [session, router, items, belowMinimum, placingOrder, form, total, clearCart, toast])
+  }, [session, router, items, belowMinimum, placingOrder, form, total, effectiveCouponCode, discountAmount, subtotal, clearCart, toast])
 
   if (!hydrated || !session) {
     return (
@@ -299,7 +377,15 @@ function CheckoutContent() {
                 <PaymentStep form={form} setForm={setForm} total={total} />
               )}
               {step === 'review' && (
-                <ReviewStep form={form} items={items} total={total} subtotal={subtotal} shippingFee={shippingFee} />
+                <ReviewStep
+                  form={form}
+                  items={items}
+                  total={total}
+                  subtotal={subtotal}
+                  shippingFee={shippingFee}
+                  couponCode={effectiveCouponCode}
+                  discountAmount={discountAmount}
+                />
               )}
 
               {orderError && (
@@ -371,11 +457,86 @@ function CheckoutContent() {
 
                 <Separator className="bg-[#E6DAC4] my-4" />
 
+                {/* Optional Coupon Code */}
+                <div className="mb-4">
+                  <label htmlFor="checkout-coupon" className="text-[11px] font-semibold text-[#5E121B] flex items-center gap-1.5 mb-2">
+                    <Tag className="w-3.5 h-3.5 text-[#D4A853]" />
+                    <span>Coupon Code</span>
+                    <span className="font-normal text-[#7A5C38]">(Optional)</span>
+                  </label>
+                  {appliedCoupon ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-emerald-800 truncate">
+                          {appliedCoupon.code} applied
+                        </p>
+                        {subtotal < (appliedCoupon.minOrderValue || 0) ? (
+                          <p className="text-[11px] text-amber-700 mt-0.5">
+                            Add ₹{(appliedCoupon.minOrderValue || 0) - subtotal} more to activate this coupon.
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-emerald-700 mt-0.5">
+                            Saving ₹{discountAmount} on this order
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={removeCoupon}
+                        aria-label="Remove coupon"
+                        className="p-1 rounded-md text-emerald-700 hover:bg-emerald-100 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        id="checkout-coupon"
+                        placeholder="Enter coupon code"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase())
+                          if (couponError) setCouponError(null)
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            void applyCoupon()
+                          }
+                        }}
+                        className="h-9 text-xs border-[#E6DAC4] uppercase tracking-wide"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={couponBusy}
+                        onClick={() => void applyCoupon()}
+                        className="h-9 px-3.5 text-xs font-semibold border-[#5E121B]/30 text-[#5E121B] hover:bg-[#5E121B] hover:text-white shrink-0"
+                      >
+                        {couponBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Apply'}
+                      </Button>
+                    </div>
+                  )}
+                  {couponError && (
+                    <p className="text-[11px] text-red-600 mt-1.5">{couponError}</p>
+                  )}
+                </div>
+
+                <Separator className="bg-[#E6DAC4] my-4" />
+
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between text-[#5E121B]/75">
                     <span>Subtotal ({totalCount})</span>
                     <span className="tabular-nums">₹{subtotal}</span>
                   </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>Discount{effectiveCouponCode ? ` (${effectiveCouponCode})` : ''}</span>
+                      <span className="tabular-nums">-₹{discountAmount}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-[#5E121B]/75">
                     <span>Shipping</span>
                     <span className="tabular-nums">₹{shippingFee}</span>
@@ -641,12 +802,16 @@ function ReviewStep({
   total,
   subtotal,
   shippingFee,
+  couponCode,
+  discountAmount = 0,
 }: {
   form: any
   items: CartLine[]
   total: number
   subtotal: number
   shippingFee: number
+  couponCode?: string
+  discountAmount?: number
 }) {
   return (
     <>
@@ -695,6 +860,12 @@ function ReviewStep({
         <Separator className="bg-[#E6DAC4] my-3" />
         <div className="space-y-1 text-xs">
           <div className="flex justify-between text-[#5E121B]/75"><span>Subtotal</span><span>₹{subtotal}</span></div>
+          {discountAmount > 0 && (
+            <div className="flex justify-between text-emerald-700 font-semibold">
+              <span>Discount{couponCode ? ` (${couponCode})` : ''}</span>
+              <span>-₹{discountAmount}</span>
+            </div>
+          )}
           <div className="flex justify-between text-[#5E121B]/75"><span>Shipping</span><span>₹{shippingFee}</span></div>
           <div className="flex justify-between font-bold text-[#5E121B] text-sm pt-2 border-t border-[#E6DAC4] mt-2">
             <span>Total</span><span>₹{total}</span>

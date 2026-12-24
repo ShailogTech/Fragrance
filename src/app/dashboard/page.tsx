@@ -32,6 +32,7 @@ import {
   Save,
   Eye,
   FileText,
+  Download,
   Phone,
   Mail,
   CalendarDays,
@@ -101,6 +102,9 @@ interface Order {
   status: 'Delivered' | 'Processing' | 'Shipped' | 'Cancelled'
   items: OrderItem[]
   total: number
+  subtotal?: number
+  discountAmount?: number
+  couponCode?: string
   payment?: string
   shipping?: OrderShipping
   customer?: OrderCustomer
@@ -265,6 +269,17 @@ function DashboardContent() {
   const [accountLoading, setAccountLoading] = useState(true)
   const [accountError, setAccountError] = useState<string | null>(null)
 
+  useEffect(() => {
+    try {
+      const tab = new URLSearchParams(window.location.search).get('tab')
+      if (tab === 'orders' || tab === 'wishlist' || tab === 'addresses' || tab === 'settings') {
+        queueMicrotask(() => setActiveSection(tab))
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [])
+
   const [trackingDialog, setTrackingDialog] = useState<{
     orderId: string
     loading: boolean
@@ -415,6 +430,9 @@ function DashboardContent() {
           date: o.date,
           status: o.status as Order['status'],
           total: o.total,
+          subtotal: o.subtotal,
+          discountAmount: o.discountAmount,
+          couponCode: o.couponCode,
           payment: o.payment,
           shipping: o.shipping,
           items: o.items.map((i) => ({
@@ -1035,6 +1053,13 @@ function DashboardContent() {
                       ))}
                     </div>
 
+                    {order.couponCode && (order.discountAmount ?? 0) > 0 && (
+                      <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                        <span className="font-medium">Coupon applied: <strong className="font-bold">{order.couponCode}</strong></span>
+                        <span className="font-bold tabular-nums">-₹{order.discountAmount}</span>
+                      </div>
+                    )}
+
                     <OrderTrackingSteps status={order.status} />
 
                     {order.shipping?.provider === 'shiprocket' && (
@@ -1061,7 +1086,14 @@ function DashboardContent() {
                         className="inline-flex items-center justify-center gap-1.5 text-xs h-8 px-3 rounded-md border border-[#E6DAC4] text-[#5E121B] hover:bg-[#FAF6EE]"
                       >
                         <FileText className="h-3.5 w-3.5" />
-                        Invoice
+                        View Invoice
+                      </Link>
+                      <Link
+                        href={`/invoice/${encodeURIComponent(order.id)}?download=1`}
+                        className="inline-flex items-center justify-center gap-1.5 text-xs h-8 px-3 rounded-md border border-[#B88A3B]/50 bg-[#FAF6EE] text-[#5E121B] hover:bg-[#EFE4D2]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Invoice
                       </Link>
                       <Button
                         size="sm"
