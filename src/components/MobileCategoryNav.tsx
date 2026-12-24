@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
+import { AnimatePresence, motion } from 'framer-motion'
 import { X, ChevronDown, ChevronRight, ArrowRight, Home, Gift } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
 import {
@@ -285,128 +286,142 @@ export function MobileCategoryNav({
                   )}
                 </div>
 
-                {/* Expandable Subcategories Tree */}
-                {hasChildren && isExpanded && (
-                  <div className="border-t border-[#D4A853]/25 bg-[#440914]/90 pl-5 pr-3 py-2.5 space-y-1.5">
-                    <div className="border-l border-[#D4A853]/40 pl-3 space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => handleNavigate(node.href)}
-                        className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-bold text-[#E5C16C] hover:bg-white/10 transition-colors min-h-[46px]"
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
-                            <ProductImage
-                              src={node.image}
-                              alt={`All ${node.label}`}
-                              sizes="40px"
-                              fit="contain"
-                            />
-                          </span>
-                          <span className="truncate">All {node.label}</span>
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#E5C16C] shrink-0" />
-                      </button>
-
-                      {node.children.map((child) => (
-                        <div key={child.label} className="space-y-1">
+                {/* Expandable Subcategories Tree with Smooth Accordion Animation */}
+                <AnimatePresence initial={false}>
+                  {hasChildren && isExpanded && (
+                    <motion.div
+                      key={`${node.key}-sub`}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden border-t border-[#D4A853]/25 bg-[#440914]/90"
+                    >
+                      <div className="pl-5 pr-3 py-2.5 space-y-1.5">
+                        <div className="border-l border-[#D4A853]/40 pl-3 space-y-1">
                           <button
                             type="button"
-                            onClick={() => handleNavigate(child.href)}
-                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white/10 transition-colors min-h-[46px]"
+                            onClick={() => handleNavigate(node.href)}
+                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-bold text-[#E5C16C] hover:bg-white/10 transition-colors min-h-[46px]"
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                                 <ProductImage
-                                  src={child.image}
-                                  alt={child.label}
+                                  src={node.image}
+                                  alt={`All ${node.label}`}
                                   sizes="40px"
                                   fit="contain"
                                 />
-                              </div>
-                              <span className="text-sm font-semibold text-[#FAF6EE] truncate">
-                                {child.label}
                               </span>
-                            </div>
-                            {child.count > 0 && (
-                              <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
-                                {child.count}
-                              </span>
-                            )}
+                              <span className="truncate">All {node.label}</span>
+                            </span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#E5C16C] shrink-0" />
                           </button>
 
-                          {child.children && child.children.length > 0 && (
-                            <div className="pl-2 space-y-1">
-                              {child.children.map((grandchild) => (
-                                <button
-                                  key={grandchild.label}
-                                  type="button"
-                                  onClick={() => handleNavigate(grandchild.href)}
-                                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-[#FAF6EE]/90 hover:bg-white/10 transition-colors min-h-[44px]"
-                                >
-                                  <span className="flex items-center gap-2.5 min-w-0">
-                                    <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+                          {node.children.map((child) => (
+                            <div key={child.label} className="space-y-1">
+                              <button
+                                type="button"
+                                onClick={() => handleNavigate(child.href)}
+                                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white/10 transition-colors min-h-[46px]"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+                                    <ProductImage
+                                      src={child.image}
+                                      alt={child.label}
+                                      sizes="40px"
+                                      fit="contain"
+                                    />
+                                  </div>
+                                  <span className="text-sm font-semibold text-[#FAF6EE] truncate">
+                                    {child.label}
+                                  </span>
+                                </div>
+                                {child.count > 0 && (
+                                  <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
+                                    {child.count}
+                                  </span>
+                                )}
+                              </button>
+
+                              {child.children && child.children.length > 0 && (
+                                <div className="pl-2 space-y-1">
+                                  {child.children.map((grandchild) => (
+                                    <button
+                                      key={grandchild.label}
+                                      type="button"
+                                      onClick={() => handleNavigate(grandchild.href)}
+                                      className="w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-[#FAF6EE]/90 hover:bg-white/10 transition-colors min-h-[44px]"
+                                    >
+                                      <span className="flex items-center gap-2.5 min-w-0">
+                                        <span className="relative w-9 h-9 rounded-md bg-[#FAF6EE] border border-[#E5C16C]/40 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+                                          <ProductImage
+                                            src={grandchild.image}
+                                            alt={grandchild.label}
+                                            sizes="40px"
+                                            fit="contain"
+                                          />
+                                        </span>
+                                        <span className="truncate">{grandchild.label}</span>
+                                      </span>
+                                      {grandchild.count > 0 && (
+                                        <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
+                                          {grandchild.count}
+                                        </span>
+                                      )}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Featured Products inside Expanded Mobile Category */}
+                        {catalogProducts.length > 0 && (() => {
+                          const featured = getMegaMenuProducts(catalogProducts, node.key, null, 2)
+                          if (featured.length === 0) return null
+                          return (
+                            <div className="mt-2.5 pt-2.5 border-t border-[#D4A853]/25">
+                              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
+                                Featured {node.label}
+                              </p>
+                              <div className="grid grid-cols-2 gap-2">
+                                {featured.map((prod, pIdx) => (
+                                  <motion.button
+                                    key={prod.id}
+                                    type="button"
+                                    initial={{ opacity: 0, y: 8 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.22, delay: pIdx * 0.05 }}
+                                    onClick={() => handleNavigate(`/products/${prod.id}`)}
+                                    className="rounded-xl bg-[#FFFDF8] border border-[#E6DAC4] p-2 text-left transition-transform active:scale-[0.98]"
+                                  >
+                                    <div className="relative aspect-square w-full rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden p-1 mb-1.5">
                                       <ProductImage
-                                        src={grandchild.image}
-                                        alt={grandchild.label}
-                                        sizes="40px"
+                                        src={resolveProductImage(prod, pIdx)}
+                                        alt={prod.name}
+                                        sizes="120px"
                                         fit="contain"
                                       />
-                                    </span>
-                                    <span className="truncate">{grandchild.label}</span>
-                                  </span>
-                                  {grandchild.count > 0 && (
-                                    <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
-                                      {grandchild.count}
-                                    </span>
-                                  )}
-                                </button>
-                              ))}
+                                    </div>
+                                    <p className="text-[11px] font-bold text-[#3D0D14] line-clamp-1">
+                                      {prod.name}
+                                    </p>
+                                    <p className="text-[11px] font-extrabold text-[#5E121B] tabular-nums mt-0.5">
+                                      ₹{parseProductPrice(prod.price)}
+                                    </p>
+                                  </motion.button>
+                                ))}
+                              </div>
                             </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Featured Products inside Expanded Mobile Category */}
-                    {catalogProducts.length > 0 && (() => {
-                      const featured = getMegaMenuProducts(catalogProducts, node.key, null, 2)
-                      if (featured.length === 0) return null
-                      return (
-                        <div className="mt-2.5 pt-2.5 border-t border-[#D4A853]/25">
-                          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
-                            Featured {node.label}
-                          </p>
-                          <div className="grid grid-cols-2 gap-2">
-                            {featured.map((prod, pIdx) => (
-                              <button
-                                key={prod.id}
-                                type="button"
-                                onClick={() => handleNavigate(`/products/${prod.id}`)}
-                                className="rounded-xl bg-[#FFFDF8] border border-[#E6DAC4] p-2 text-left transition-transform active:scale-[0.98]"
-                              >
-                                <div className="relative aspect-square w-full rounded-lg bg-[#FAF6EE] border border-[#E6DAC4] overflow-hidden p-1 mb-1.5">
-                                  <ProductImage
-                                    src={resolveProductImage(prod, pIdx)}
-                                    alt={prod.name}
-                                    sizes="120px"
-                                    fit="contain"
-                                  />
-                                </div>
-                                <p className="text-[11px] font-bold text-[#3D0D14] line-clamp-1">
-                                  {prod.name}
-                                </p>
-                                <p className="text-[11px] font-extrabold text-[#5E121B] tabular-nums mt-0.5">
-                                  ₹{parseProductPrice(prod.price)}
-                                </p>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    })()}
-                  </div>
-                )}
+                          )
+                        })()}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )
           })}
