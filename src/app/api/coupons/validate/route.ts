@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { evaluateCoupon, normalizeCouponCode, type CouponRecord } from '@/lib/coupons'
-import { serverErrorResponse } from '@/lib/server-auth'
+import { clientAddress, createLimiter, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
+
+// Codes are secrets of a kind: do not let them be guessed in bulk.
+const perAddress = createLimiter('coupons:validate', 20, 10 * 60 * 1000)
 
 // POST /api/coupons/validate  body = { code, subtotal }
 // Public checkout helper to validate an optional coupon code against MongoDB
@@ -19,6 +22,10 @@ export async function POST(req: Request) {
   const code = normalizeCouponCode(body.code)
   if (!code) {
     return NextResponse.json({ ok: false, error: 'Please enter a coupon code.' }, { status: 400 })
+  }
+
+  if (!perAddress.take(clientAddress(req))) {
+    return NextResponse.json({ ok: false, error: 'Too many tries. Please wait a few minutes.' }, { status: 429 })
   }
 
   const subtotal = Number(body.subtotal)

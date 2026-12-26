@@ -98,7 +98,6 @@ export interface ShippingOrderInput {
   id: string // store order id, e.g. ORD-XXXX
   createdAt: number
   total: number
-  payment?: string // 'cod' | 'upi' | 'card'
   customer?: { name: string; email: string; phone: string }
   shipment?: {
     address: string
@@ -161,7 +160,7 @@ export async function createShiprocketOrder(
       units: it.quantity,
       selling_price: it.price,
     })),
-    payment_method: order.payment === 'cod' ? 'COD' : 'Prepaid',
+    payment_method: 'Prepaid',
     sub_total: order.total,
     length: 20,
     breadth: 15,

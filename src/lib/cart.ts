@@ -1,12 +1,20 @@
-// Shared cart. Source of truth for a signed-in user is MongoDB Atlas (via the
-// `/api/cart` route); localStorage is an instant, offline-friendly cache.
-// saveCart() writes the cache synchronously and pushes to the server in the
-// background, so every cart change syncs across devices. Framework-agnostic
-// (no React), but only used client-side.
+// Shared cart, client-side only and free of React. For a signed-in user MongoDB
+// (via `/api/cart`) is the source of truth and localStorage an instant cache:
+//
+// - `shri:cart-owner` names the account the cached cart belongs to. Without an
+//   owner it is a guest cart, which is merged into the account once at sign-in.
+// - `shri:cart-dirty` marks changes the server has not received yet.
+//
+// Outside those two cases the server copy wins, so an item removed on one
+// device does not come back from another.
 
-import { authHeaders, isSignedIn } from './client-auth'
+import { getSession } from './auth'
+import { authHeaders } from './client-auth'
 
 export const CART_KEY = 'shri:cart'
+const OWNER_KEY = 'shri:cart-owner'
+const DIRTY_KEY = 'shri:cart-dirty'
+const PUSH_DELAY_MS = 400
 
 export interface CartLine {
   id: number
@@ -57,31 +65,73 @@ export function loadCart(): CartLine[] {
   }
 }
 
-// Push the cart to the server for the signed-in user (background, best-effort).
-async function pushCartToCloud(items: CartLine[]): Promise<void> {
+function read(key: string): string | null {
   try {
-    if (!isSignedIn()) return
-    await fetch('/api/cart', {
-      method: 'PUT',
-      headers: await authHeaders(),
-      body: JSON.stringify({ items }),
-    })
+    return localStorage.getItem(key)
   } catch {
-    /* offline — cache still holds it */
+    return null
   }
 }
 
-export function saveCart(items: CartLine[]): void {
-  const normalized = normalizeCart(items)
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(normalized))
-      window.dispatchEvent(new Event('shri:cart-change'))
-    } catch {
-      /* storage unavailable */
-    }
+function write(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    /* storage unavailable */
   }
-  void pushCartToCloud(normalized)
+}
+
+let pushTimer: ReturnType<typeof setTimeout> | null = null
+let pushing: Promise<void> | null = null
+
+// Send the latest cart. One request at a time, so an older cart can never
+// arrive after a newer one.
+async function flushCart(keepalive = false): Promise<void> {
+  if (pushTimer) clearTimeout(pushTimer)
+  pushTimer = null
+  if (pushing && !keepalive) await pushing
+  const version = read(DIRTY_KEY)
+  const owner = getSession()?.email
+  if (!version || !owner || read(OWNER_KEY) !== owner) return
+  const request = (async () => {
+    try {
+      const res = await fetch('/api/cart', {
+        method: 'PUT',
+        headers: await authHeaders(),
+        body: JSON.stringify({ items: loadCart() }),
+        keepalive,
+      })
+      if (res.ok && read(DIRTY_KEY) === version) write(DIRTY_KEY, null)
+    } catch {
+      /* offline: still marked dirty, sent on the next load */
+    }
+  })()
+  pushing = request
+  await request
+  if (pushing === request) pushing = null
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    if (pushTimer) void flushCart(true)
+  })
+}
+
+export function saveCart(items: CartLine[]): void {
+  if (typeof window === 'undefined') return
+  write(CART_KEY, JSON.stringify(normalizeCart(items)))
+  const owner = getSession()?.email
+  if (!owner) {
+    write(OWNER_KEY, null)
+    write(DIRTY_KEY, null)
+  } else if (read(OWNER_KEY) === owner) {
+    write(DIRTY_KEY, `${Date.now()}-${Math.random()}`)
+    if (pushTimer) clearTimeout(pushTimer)
+    pushTimer = setTimeout(() => void flushCart(), PUSH_DELAY_MS)
+  }
+  // Otherwise the account cart has not been loaded yet; fetchCart() merges.
+  window.dispatchEvent(new Event('shri:cart-change'))
 }
 
 function mergeGuestAndServerCart(localItems: CartLine[], serverItems: CartLine[]): CartLine[] {
@@ -100,30 +150,34 @@ function mergeGuestAndServerCart(localItems: CartLine[], serverItems: CartLine[]
   return Array.from(merged.values())
 }
 
-/**
- * Load the signed-in user's cart from the server and refresh the cache without
- * discarding any items added while browsing as a guest.
- */
+/** The current cart, brought in line with the signed-in account's copy. */
 export async function fetchCart(): Promise<CartLine[]> {
-  const local = loadCart()
-  if (!isSignedIn()) return local
+  const owner = getSession()?.email
+  if (!owner) return loadCart()
+  if (read(OWNER_KEY) === owner && read(DIRTY_KEY)) {
+    await flushCart()
+    return loadCart()
+  }
   try {
-    const res = await fetch('/api/cart', { headers: await authHeaders() })
+    const res = await fetch('/api/cart', { headers: await authHeaders(), cache: 'no-store' })
     const data = await res.json()
-    if (!data.ok) return local
-    const serverItems = normalizeCart(Array.isArray(data.items) ? data.items : [])
-    const merged = local.length > 0 ? mergeGuestAndServerCart(local, serverItems) : serverItems
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(merged))
-    } catch {
-      /* ignore */
+    if (!data.ok || getSession()?.email !== owner) return loadCart()
+    const server = normalizeCart(Array.isArray(data.items) ? data.items : [])
+    // Read again: the cart may have changed while the request was running.
+    const local = loadCart()
+    const cachedOwner = read(OWNER_KEY)
+    if (cachedOwner === owner && read(DIRTY_KEY)) return local
+    write(OWNER_KEY, owner)
+    write(DIRTY_KEY, null)
+    if (!cachedOwner && local.length > 0) {
+      const merged = mergeGuestAndServerCart(local, server)
+      saveCart(merged)
+      return merged
     }
-    if (local.length > 0 && JSON.stringify(merged) !== JSON.stringify(serverItems)) {
-      await pushCartToCloud(merged)
-    }
-    return merged
+    write(CART_KEY, JSON.stringify(server))
+    return server
   } catch {
-    return local
+    return loadCart()
   }
 }
 

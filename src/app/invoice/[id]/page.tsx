@@ -18,6 +18,7 @@ interface InvoiceOrder {
   createdAt?: number
   status?: string
   payment?: string
+  paymentInfo?: { status?: string; refundDue?: boolean }
   total?: number
   subtotal?: number
   discountAmount?: number
@@ -33,7 +34,9 @@ const STORE = {
   address: 'Shri Fragrance, Tamil Nadu, India',
   phone: '+91 90803 21831',
   email: 'info@shrifragrance.com',
-  gstin: '33XXXXXXXXXXX', // ← replace with the real GSTIN before printing for filing
+  // Set to the registered GSTIN. Until then this prints an order summary: a
+  // document titled "Tax Invoice" must carry a real one.
+  gstin: '',
 }
 
 const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`
@@ -75,7 +78,17 @@ function InvoiceContent() {
   const subtotal = typeof order?.subtotal === 'number' && order.subtotal > 0 ? order.subtotal : itemSubtotal
   const discountAmount = Math.max(0, Number(order?.discountAmount) || 0)
   const shipping = Math.max(0, (order?.total ?? 0) - Math.max(0, subtotal - discountAmount))
-  const invoiceNo = order?.id?.replace('ORD-', 'INV-')
+  const paid = order?.paymentInfo?.status === 'paid'
+  const docTitle = STORE.gstin && paid ? 'Tax Invoice' : 'Order Summary'
+  const invoiceNo = STORE.gstin && paid ? order?.id?.replace('ORD-', 'INV-') : order?.id
+  // Orders from before payment tracking have no proof of payment.
+  const paymentLabel = !order?.paymentInfo
+    ? 'Not recorded'
+    : order.paymentInfo.refundDue
+      ? 'Paid, refund due'
+      : paid
+        ? 'Paid online'
+        : 'Not paid'
 
   useEffect(() => {
     if (!loading && order && autoDownload && !printedRef.current) {
@@ -115,7 +128,7 @@ function InvoiceContent() {
         </div>
 
         {loading && (
-          <div className="flex items-center justify-center py-24 text-temple-deep/60">
+          <div className="flex items-center justify-center py-24 text-temple-deep/80">
             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
         )}
@@ -130,9 +143,9 @@ function InvoiceContent() {
         )}
 
         {!loading && order && (
-          <div className="bg-white border border-temple-gold/25 rounded-2xl shadow-sm p-8 print:rounded-none print:border-0 print:shadow-none">
+          <div className="bg-white border border-temple-gold/25 rounded-2xl shadow-sm p-5 sm:p-8 print:rounded-none print:border-0 print:shadow-none">
             {/* Header */}
-            <div className="flex items-start justify-between border-b border-temple-gold/20 pb-6">
+            <div className="flex flex-col gap-5 border-b border-temple-gold/20 pb-6 sm:flex-row sm:justify-between print:flex-row print:justify-between">
               <div className="flex items-center gap-3">
                 <span className="w-12 h-12 shrink-0 rounded-full border border-temple-gold/25 bg-white p-0.5 flex items-center justify-center shadow-md print:shadow-none">
                   <Image
@@ -146,20 +159,20 @@ function InvoiceContent() {
                 </span>
                 <div>
                   <h1 className="text-xl font-bold text-temple-deep tracking-wide">{STORE.name}</h1>
-                  <p className="text-[11px] text-temple-deep/55">{STORE.tagline}</p>
-                  <p className="text-[11px] text-temple-deep/55 mt-1">{STORE.address} · {STORE.phone} · {STORE.email}</p>
-                  <p className="text-[11px] text-temple-deep/55">GSTIN: {STORE.gstin}</p>
+                  <p className="text-xs text-temple-deep/80">{STORE.tagline}</p>
+                  <p className="text-xs text-temple-deep/80 mt-1">{STORE.address} · {STORE.phone} · {STORE.email}</p>
+                  {STORE.gstin && <p className="text-xs text-temple-deep/75">GSTIN: {STORE.gstin}</p>}
                 </div>
               </div>
-              <div className="text-right">
-                <p className="text-[10px] uppercase tracking-widest text-temple-deep/50">Tax Invoice</p>
-                <p className="text-lg font-bold text-temple-deep">{invoiceNo}</p>
-                <p className="text-xs text-temple-deep/60 mt-1">
+              <div className="sm:text-right print:text-right">
+                <p className="text-xs uppercase tracking-widest text-temple-deep/80">{docTitle}</p>
+                <p className="break-all text-base font-bold text-temple-deep">{invoiceNo}</p>
+                <p className="text-xs text-temple-deep/80 mt-1">
                   Date: {order.date || (order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')}
                 </p>
-                <p className="text-xs text-temple-deep/60">Order: {order.id}</p>
-                <p className="text-xs text-temple-deep/60">
-                  Payment: {order.payment === 'upi' ? 'UPI (paid online)' : order.payment === 'card' ? 'Card (paid online)' : 'Paid online'}
+                {invoiceNo !== order.id && <p className="text-xs text-temple-deep/80">Order: {order.id}</p>}
+                <p className="text-xs text-temple-deep/80">
+                  Payment: {paymentLabel}
                 </p>
               </div>
             </div>
@@ -167,13 +180,13 @@ function InvoiceContent() {
             {/* Parties */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-temple-gold/20">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-temple-deep/50 mb-1.5">Billed To</p>
+                <p className="text-xs uppercase tracking-widest text-temple-deep/80 mb-1.5">Billed To</p>
                 <p className="text-sm font-bold text-temple-deep">{order.customer?.name || '—'}</p>
-                <p className="text-xs text-temple-deep/65 mt-0.5">{order.customer?.email}</p>
-                <p className="text-xs text-temple-deep/65">{order.customer?.phone}</p>
+                <p className="text-xs text-temple-deep/80 mt-0.5">{order.customer?.email}</p>
+                <p className="text-xs text-temple-deep/80">{order.customer?.phone}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-temple-deep/50 mb-1.5">Shipping Address</p>
+                <p className="text-xs uppercase tracking-widest text-temple-deep/80 mb-1.5">Shipping Address</p>
                 <p className="text-xs text-temple-deep/75 leading-relaxed">
                   {[order.shipment?.address, order.shipment?.city, order.shipment?.state, order.shipment?.pincode]
                     .filter(Boolean)
@@ -190,7 +203,7 @@ function InvoiceContent() {
             {/* Items */}
             <table className="w-full text-sm mt-6">
               <thead>
-                <tr className="text-left text-[10px] uppercase tracking-widest text-temple-deep/50 border-b border-temple-gold/20">
+                <tr className="text-left text-xs uppercase tracking-widest text-temple-deep/80 border-b border-temple-gold/20">
                   <th className="py-2 font-semibold">#</th>
                   <th className="py-2 font-semibold">Item</th>
                   <th className="py-2 font-semibold text-center">Qty</th>
@@ -201,7 +214,7 @@ function InvoiceContent() {
               <tbody>
                 {(order.items ?? []).map((it, idx) => (
                   <tr key={it.id ?? idx} className="border-b border-temple-gold/10">
-                    <td className="py-2.5 text-temple-deep/60">{idx + 1}</td>
+                    <td className="py-2.5 text-temple-deep/80">{idx + 1}</td>
                     <td className="py-2.5 text-temple-deep font-medium">{it.name}</td>
                     <td className="py-2.5 text-center text-temple-deep/75">{it.quantity}</td>
                     <td className="py-2.5 text-right text-temple-deep/75">{fmt(it.price ?? 0)}</td>
@@ -235,8 +248,8 @@ function InvoiceContent() {
               </div>
             </div>
 
-            <p className="text-[11px] text-temple-deep/50 text-center mt-8 pt-4 border-t border-temple-gold/20">
-              Thank you for your order. This is a computer-generated invoice. · Status: {order.status || '—'}
+            <p className="text-xs text-temple-deep/80 text-center mt-8 pt-4 border-t border-temple-gold/20">
+              Thank you for your order. This is a computer-generated document. · Status: {order.status || '—'}
             </p>
           </div>
         )}
@@ -250,7 +263,7 @@ export default function InvoicePage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-temple-cream/60 flex items-center justify-center">
-          <Loader2 className="w-6 h-6 animate-spin text-temple-deep/60" />
+          <Loader2 className="w-6 h-6 animate-spin text-temple-deep/80" />
         </div>
       }
     >

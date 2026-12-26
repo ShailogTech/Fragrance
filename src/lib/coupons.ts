@@ -45,9 +45,9 @@ export function evaluateCoupon(
   }
   if (coupon.expiresAt) {
     const rawExpiry = String(coupon.expiresAt).trim()
-    // Date-only values like "2026-12-31" stay valid through the end of that day.
+    // Date-only values like "2026-12-31" stay valid through the end of that day in India.
     const expiryMs = /^\d{4}-\d{2}-\d{2}$/.test(rawExpiry)
-      ? Date.parse(`${rawExpiry}T23:59:59.999Z`)
+      ? Date.parse(`${rawExpiry}T23:59:59.999+05:30`)
       : Date.parse(rawExpiry)
     if (Number.isFinite(expiryMs) && nowMs > expiryMs) {
       return { ok: false, error: 'This coupon has expired.' }

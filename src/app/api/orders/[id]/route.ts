@@ -1,150 +1,93 @@
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, requireUserStrict, type VerifiedUser, serverErrorResponse } from '@/lib/server-auth'
-import { sendShippingNotification, type MailOrderView } from '@/lib/mailer'
+import { authErrorResponse, requireUserStrict, serverErrorResponse, type VerifiedUser } from '@/lib/server-auth'
 import { getOrderCatalog, withLiveCatalog } from '@/lib/order-catalog'
+import { cancelOrder, markShipped, type OrderDoc } from '@/lib/order-service'
+import { canCustomerCancel, isOrderStatus, nextAdminStatuses } from '@/lib/order-status'
 
 export const dynamic = 'force-dynamic'
 
-interface OrderDoc {
-  _id: string
-  uid?: string
-  userEmail?: string
-  status?: string
-  total?: number
-  items?: Array<{ id?: number; name?: string; quantity?: number; price?: number }>
-  payment?: string
-  customer?: { name?: string; email?: string; phone?: string }
-  shipment?: { address?: string; city?: string; state?: string; pincode?: string; notes?: string; method?: string }
-  shipping?: { provider?: string; shiprocketOrderId?: string; awbCode?: string; courierName?: string; status?: string }
-  createdAt?: number
-}
+const ORDER_ID_RE = /^ORD-[A-Z0-9]{4,30}$/
+const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status })
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-function notConfigured() {
-  return NextResponse.json({ ok: false, error: 'MONGODB_URI not set.' }, { status: 503 })
-}
-
-function strip(doc: OrderDoc): Omit<OrderDoc, '_id'> {
-  const { _id, uid, ...rest } = doc
-  return rest
-}
+type Context = { params: Promise<{ id: string }> }
 
 // GET /api/orders/:id → one order, visible only to its owner or an admin.
-// (IDOR guard: the uid comes from the verified session, never the URL.)
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(req: Request, { params }: Context) {
   let user: VerifiedUser
   try {
     user = await requireUserStrict(req)
   } catch (e) {
     return authErrorResponse(e)
   }
-  if (!isMongoConfigured) return notConfigured()
+  if (!isMongoConfigured) return fail(503, 'The store database is not configured.')
   try {
     const { id } = await params
-    if (!/^ORD-[A-Z0-9]{4,30}$/.test(id)) {
-      return NextResponse.json({ ok: false, error: 'Invalid order id.' }, { status: 400 })
-    }
+    if (!ORDER_ID_RE.test(id)) return fail(400, 'Invalid order id.')
     const db = await getDb()
-    const order = await db.collection<OrderDoc>('orders').findOne(
-      { _id: id },
-      { projection: { _id: 0, uid: 1, userEmail: 1, status: 1, total: 1, items: 1, payment: 1, customer: 1, shipment: 1, shipping: 1, createdAt: 1 } },
-    )
-    // Not-found for other people's orders (don't confirm existence).
-    if (!order || (!user.isAdmin && order.uid !== user.uid)) {
-      return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 })
-    }
-    const catalog = await getOrderCatalog(db)
-    const liveOrder = { ...order, items: withLiveCatalog(order.items, catalog) }
-    return NextResponse.json({ ok: true, order: { id, ...strip(liveOrder) } })
+    const order = await db
+      .collection<OrderDoc>('orders')
+      .findOne({ _id: id }, { projection: { idempotencyKey: 0, 'paymentInfo.sessionId': 0, 'paymentInfo.action': 0 } })
+    // Same answer for missing and foreign orders: don't confirm existence.
+    if (!order || (!user.isAdmin && order.uid !== user.uid)) return fail(404, 'Order not found.')
+    const { _id, uid, ...rest } = order
+    return NextResponse.json({
+      ok: true,
+      order: { ...rest, id: _id, items: withLiveCatalog(order.items, await getOrderCatalog(db)) },
+    })
   } catch (e) {
     return serverErrorResponse(e, 'api/orders/[id]')
   }
 }
 
-// PATCH /api/orders/:id   body = { status }
-//   • admin: any status (also emails tracking details when marked Shipped)
-//   • the order's owner: may set status to 'Cancelled' while it is still
-//     'Processing' — nobody else's order, nobody else's state.
-export async function PATCH(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+// PATCH /api/orders/:id  body = { status, tracking?: { courierName, awbCode } }
+//   admin: the transitions in lib/order-status; owner: cancel before dispatch.
+export async function PATCH(req: Request, { params }: Context) {
   let user: VerifiedUser
   try {
     user = await requireUserStrict(req)
   } catch (e) {
     return authErrorResponse(e)
   }
-  if (!isMongoConfigured) return notConfigured()
+  if (!isMongoConfigured) return fail(503, 'The store database is not configured.')
   try {
     const { id } = await params
-    if (!/^ORD-[A-Z0-9]{4,30}$/.test(id)) {
-      return NextResponse.json({ ok: false, error: 'Invalid order id.' }, { status: 400 })
+    if (!ORDER_ID_RE.test(id)) return fail(400, 'Invalid order id.')
+    const body = ((await req.json().catch(() => null)) ?? {}) as {
+      status?: unknown
+      tracking?: { courierName?: unknown; awbCode?: unknown }
     }
-    const body = (await req.json()) as { status?: unknown }
-    if (typeof body.status !== 'string' || !body.status.trim()) {
-      return NextResponse.json({ ok: false, error: 'Missing status.' }, { status: 400 })
-    }
-    const status = body.status.trim()
+    if (!isOrderStatus(body.status)) return fail(400, 'Unknown order status.')
+    const status = body.status
 
     const db = await getDb()
     const col = db.collection<OrderDoc>('orders')
-    const order = await col.findOne({ _id: id })
-    if (!order) {
-      return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 })
-    }
+    const order = await col.findOne({ _id: id }, { projection: { uid: 1, status: 1 } })
+    if (!order || (!user.isAdmin && order.uid !== user.uid)) return fail(404, 'Order not found.')
 
     if (!user.isAdmin) {
-      // Owner self-service: cancel-while-processing only, own orders only.
-      if (order.uid !== user.uid) {
-        return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 })
-      }
-      if (status !== 'Cancelled') {
-        return NextResponse.json({ ok: false, error: 'Only cancelling is allowed.' }, { status: 403 })
-      }
-      if (order.status !== 'Processing') {
-        return NextResponse.json(
-          { ok: false, error: 'This order can no longer be cancelled. Contact support.' },
-          { status: 409 },
-        )
-      }
+      if (status !== 'Cancelled') return fail(403, 'Only cancelling is allowed.')
+      if (!canCustomerCancel(order.status)) return fail(409, 'This order can no longer be cancelled. Please contact support.')
+    } else if (!nextAdminStatuses(order.status).includes(status)) {
+      return fail(409, `An order that is ${order.status} can't be changed to ${status}.`)
     }
 
-    const res = await col.updateOne({ _id: id }, { $set: { status } })
-    if (res.matchedCount === 0) {
-      return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 })
+    // Conditional on the status just read, so a concurrent change wins cleanly.
+    let done: boolean
+    if (status === 'Cancelled') {
+      done = Boolean(await cancelOrder(db, id, [order.status], user.isAdmin ? 'cancelled_by_store' : 'cancelled_by_customer'))
+    } else if (status === 'Shipped') {
+      done = await markShipped(db, id, [order.status], {
+        courierName: text(body.tracking?.courierName, 60),
+        awbCode: text(body.tracking?.awbCode, 40).replace(/[^\w-]/g, ''),
+      })
+    } else {
+      const res = await col.updateOne({ _id: id, status: order.status }, { $set: { status, updatedAt: Date.now() } })
+      done = res.modifiedCount === 1
     }
-
-    // When an order is marked Shipped, email the customer tracking details
-    // (best-effort — never blocks the status update).
-    if (status === 'Shipped') {
-      void (async () => {
-        try {
-          const fresh = await col.findOne({ _id: id })
-          if (!fresh?.customer?.email) return
-          const view: MailOrderView = {
-            id: fresh._id,
-            total: Number(fresh.total) || 0,
-            items: (fresh.items ?? []).map((it) => ({
-              name: String(it?.name ?? 'Item'),
-              quantity: Number(it?.quantity) || 1,
-              price: Number(it?.price) || 0,
-            })),
-            customer: fresh.customer,
-            shipment: fresh.shipment,
-            shipping: fresh.shipping,
-          }
-          await sendShippingNotification(view)
-        } catch (e) {
-          console.warn(`[email] shipping notice for ${id} failed:`, (e as Error).message)
-        }
-      })()
-    }
-
-    return NextResponse.json({ ok: true })
+    if (!done) return fail(409, 'This order was just updated. Please refresh and try again.')
+    return NextResponse.json({ ok: true, status })
   } catch (e) {
     return serverErrorResponse(e, 'api/orders/[id]')
   }

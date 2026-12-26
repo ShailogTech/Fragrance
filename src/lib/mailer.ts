@@ -21,7 +21,7 @@ export interface MailOrderView {
 let cachedTransport: { key: string; cfg: EmailSettings; transporter: Transporter } | null = null
 
 function transportKey(cfg: EmailSettings): string {
-  return `${cfg.smtpHost}:${cfg.smtpPort}:${cfg.username}:${cfg.password.length}:${cfg.smtpSecure}`
+  return JSON.stringify([cfg.smtpHost, cfg.smtpPort, cfg.smtpSecure, cfg.username, cfg.password, cfg.fromAddress, cfg.ownerEmail, cfg.siteUrl])
 }
 
 async function getTransport(): Promise<{ cfg: EmailSettings; transporter: Transporter } | null> {
@@ -83,12 +83,12 @@ const BRAND = `
     </div>
     <div style="padding:24px;color:#3a2a2a;font-size:14px;line-height:1.6">#BODY#</div>
     <div style="background:#FFF8E7;padding:14px 24px;text-align:center;color:#8a7a5a;font-size:11px">
-      Handcrafted with devotion · +91 98765 43210 · info@shrifragrance.com
+      Handcrafted with devotion · +91 90803 21831 · info@shrifragrance.com
     </div>
   </div>`
 
 function wrap(body: string): string {
-  return BRAND.replace('#BODY#', body)
+  return BRAND.replace('#BODY#', () => body)
 }
 
 function itemsTable(order: MailOrderView): string {
