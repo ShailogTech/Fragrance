@@ -1,7 +1,7 @@
 # Shri Fragrance — E-commerce (Next.js)
 
 Full storefront + admin dashboard with its own e-mail/password sign-in,
-MongoDB persistence, Shiprocket shipping, transactional email, and a ₹500 minimum
+MongoDB persistence, prepaid checkout, transactional email, and a ₹500 minimum
 order. Designed to run as a Node server (e.g. self-hosted Windows).
 
 ## Admin access
@@ -21,14 +21,16 @@ redeploy needed:
 
 1. **Delivery Partner — Shiprocket:** email + password from
    [app.shiprocket.in → Settings → Integrations → API](https://app.shiprocket.in/settings/account-details/integration),
-   plus your pickup pincode and pickup location name. New orders are pushed to
-   Shiprocket automatically; customers can track shipments from the dashboard.
+   plus your pickup pincode and pickup location name. Used only when the server
+   runs with `SHIPPING_PROVIDER=shiprocket`; paid orders are then pushed
+   automatically. Otherwise enter courier and AWB by hand when marking an order
+   *Shipped*.
 2. **Email & Notifications:** SMTP details (Brevo, SendGrid, Gmail app
    password, or your own mail server — host, port, TLS mode, username,
    password), the from-address, the owner notification email, and the public
    site URL. Once active:
-   - customers receive an **order confirmation** when they order,
-   - the owner receives a **new-order alert**,
+   - customers receive an **order confirmation** when their payment succeeds,
+   - the owner receives a **new-order alert** at the same time,
    - customers receive a **shipping/tracking email** when an order is marked
      *Shipped* (includes courier + AWB when Shiprocket assigned one).
 
@@ -42,10 +44,28 @@ MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net
 AUTH_SECRET=<64+ hex chars>
 # Required: the address that runs the store (admin rights are tied to it)
 ADMIN_EMAILS=<you@yourdomain>
+# Payment gateway. Unset: the store takes no orders (see Payments below)
+PAYMENT_PROVIDER=
+# Courier integration. Unset: shipments are entered by hand
+SHIPPING_PROVIDER=
 # optional overrides
 MONGODB_DB=shrifragrance
 PORT=3000
 ```
+
+## Payments
+
+The store is prepaid only; there is no cash on delivery. No gateway has been
+chosen yet, so **a deployed store shows products and carts but accepts no
+orders**. To connect one, write an adapter for the interface in
+`src/lib/payments/types.ts` and register it in `src/lib/payments/index.ts`. The
+gateway reports results to `/api/payments/webhook/<provider>`. An order is
+confirmed, emailed and shipped only after such a verified report.
+
+`PAYMENT_PROVIDER=mock` simulates payments. It only works when both the visitor
+and the database are on the same machine as the server.
+
+A courier such as Shadowfax is added the same way under `src/lib/shipping/`.
 
 ## Run locally
 
@@ -53,6 +73,17 @@ PORT=3000
 npm install
 npm run dev        # http://localhost:3000
 ```
+
+To click through the whole store, including a simulated payment, use the local
+preview. It needs MongoDB installed and `MONGODB_URI=mongodb://127.0.0.1:27117`
+in `.env`, and prints made-up admin and customer accounts:
+
+```bash
+npm run build
+npm run preview    # http://localhost:3300
+```
+
+`npm test` runs the API tests against that build and a throwaway database.
 
 ## Deploy on a Windows server
 

@@ -2,59 +2,71 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+@AGENTS.md
+
 ## Commands
 
 ```bash
-npm run dev          # Next.js dev server (http://localhost:3000)
-npm run build        # Production build
-npm run start        # Run production build
-npm run lint         # next lint (ESLint with eslint-config-next)
-npm run seed         # tsx prisma/seed.ts — seed dev SQLite DB
+npm run dev                                 # http://localhost:3000
+npm run build                               # production build into .next
+npm run lint                                # eslint
+npx tsc --noEmit                            # type check
+npm run preview                             # serve the build on :3300 with a local DB, made-up accounts, test payments
 
-npx prisma migrate dev    # Apply / create migrations against dev.db
-npx prisma generate       # Regenerate @prisma/client after schema change
-npx prisma studio         # Inspect dev.db in browser
+npm test                                    # API tests against the current build, so run "npm run build" first
+npm test -- tests/orders.test.mjs           # one file
+npm test -- --test-name-pattern="oversell"  # tests by name
+
+node scripts/seed-admin.mjs [password]      # create or reset the admin account
 ```
 
-Vitest, jsdom, and @testing-library are installed as devDependencies, but no test files, `vitest.config.*`, or `test`/`test:*` script exist yet. Adding tests requires creating both the config and a script.
+`npm test` and `npm run preview` need MongoDB on this machine (`MONGODB_URI=mongodb://127.0.0.1:27117` in `.env`) and refuse any other host. Environment variables are documented in `.env.example`.
 
-Env vars (no `.env*` is committed):
-- `DATABASE_URL` — required by Prisma's `datasource`; create `.env` with `DATABASE_URL="file:./prisma/dev.db"` before running migrations or the app.
-- `JWT_SECRET` — `src/lib/auth.ts` falls back to a hard-coded dev secret if unset (dev only).
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — required for the Google OAuth login flow (`/api/auth/google/*`); the flow is non-functional without them.
+Leave these alone unless asked: `.zscripts/`, `watchdog-server.sh`, `keep-alive.sh`, `serve.sh`, `start-*.sh` and `scripts/deploy-watch.mjs` belong to the servers this runs on; some kill processes or deploy by themselves.
 
 ## Architecture
 
-Next.js 14 App Router e-commerce app (fragrance store) with a single Prisma/SQLite database serving both customer storefront and admin panel from the same Next process.
+Next.js 16 App Router (React 19, Tailwind 4) serving storefront, customer account and admin panel from one Node process. MongoDB through the plain driver (`src/lib/mongodb.ts`), no ORM. The database may be a standalone server, so **multi-document transactions are not available**: anything that must be atomic is a single conditional update.
 
-**Stack:** Next.js 14.2 (App Router, RSC by default) · TypeScript strict · Prisma 6 + SQLite · Tailwind (`darkMode: "class"`, custom palette in `tailwind.config.ts`) · Zustand (client state) · Zod · react-hook-form · framer-motion · bcryptjs + jsonwebtoken (auth). Path alias `@/*` → `src/*`. Note: `@tanstack/react-query` is a dependency but **not wired** — there is no `QueryClientProvider`; data fetching is plain `fetch` in RSC/route handlers, not react-query.
+### Orders, payment and stock
 
-**Auth (`src/lib/auth.ts`):** Custom JWT in an `httpOnly` cookie `shri_auth` (7-day expiry). `getCurrentUser()` is the server-side identity primitive — call it in Server Components, route handlers, and `layout.tsx` files. Roles are a string column on `User` (`"Customer"` default, `"Admin"` for admin access). The admin layout (`src/app/admin/layout.tsx`) guards the entire `/admin` subtree by checking `user.role === "Admin"` and redirecting/denying otherwise; individual admin pages assume the gate already ran. API routes under `src/app/api/admin/*` must re-check the role themselves — layouts do not protect route handlers. Two auth entry points issue the JWT: email/password (`/api/auth/{login,register}`) and Google OAuth (`/api/auth/google/start` → Google → `/api/auth/google/callback`, which upserts the user and sets the same `shri_auth` cookie; uses a `g_oauth_state` cookie for CSRF). `src/components/AuthSync.tsx` (mounted in the root layout) calls `/api/auth/me` on mount to mirror the server session into the `useAuth` Zustand store — it does not establish auth, only reflects it client-side.
+`src/lib/order-service.ts` owns every order transition; route handlers only validate and call it. The store is prepaid only.
 
-**Prisma client (`src/lib/db.ts`):** Singleton pattern via `globalThis` to survive Next.js dev hot-reload. Always import `prisma` from `@/lib/db`; do not instantiate `PrismaClient` directly elsewhere.
+1. `POST /api/orders` prices the cart from the database, compares it with the total the customer saw, reserves stock, claims the coupon and stores the order as `Pending Payment`. An idempotency key makes retries return the same order.
+2. The payment provider reports to `/api/payments/webhook/[provider]`. `applyPaymentEvent` checks the amount and moves the order to `Processing`. Only then are emails sent and a shipment booked.
+3. Unpaid orders expire after 20 minutes. There is no cron: `expireUnpaidOrders` runs with order traffic and catalog reads. It also repeats the work after a payment (`followUpAt`) when the server stopped half-way.
 
-**Client state (`src/lib/store.ts`):** Three Zustand stores persisted to localStorage:
-- `useCart` (key `shri-cart`) — cart items + `count()`/`subtotal()` selectors
-- `useWishlist` (key `shri-wishlist`)
-- `useAuth` (key `shri-auth`) — **mirror only**, kept in sync with the server session by `src/components/AuthSync.tsx`. The cookie + `getCurrentUser()` is the source of truth; never trust `useAuth` for authorization decisions.
+Stock is taken when an order is created. Each taken quantity is recorded in `products.reservations`, which makes releasing it idempotent. Do not write `stock` for an order any other way, and never expose `reservations`. A cancelled paid order or a returned parcel gets `paymentInfo.refundDue`; the shop refunds outside the app and records it (`settle` in `PATCH /api/orders/:id`).
 
-All three are `"use client"`. Server Components must not import from `store.ts`.
+Statuses and allowed transitions are in `src/lib/order-status.ts`.
 
-**Data model (`prisma/schema.prisma`):** Core models — `User` ↔ `Address`/`Order`, `Category` (self-referential `parentId` hierarchy via `CatHierarchy` relation), `Product` (single `categoryId`, `images` and `features` stored as **stringified JSON** because SQLite has no array type — parse on read, stringify on write), `Order` → `OrderItem` (with `shippingAddress` also stored as a JSON string), `Coupon`. Prices are `Float`.
+`src/lib/payments` and `src/lib/shipping` each hold a provider interface and a registry, selected by `PAYMENT_PROVIDER` and `SHIPPING_PROVIDER`. With no payment provider the store takes no orders. The `mock` provider works only when visitor and database are both on this machine, and a production build also needs `LOCAL_PREVIEW=1` (the preview and test scripts set it).
 
-**Routing layout:**
-- `src/app/` — public routes: `products`, `collections`, `cart`, `checkout`, `wishlist`, `search`, `my-orders`, `order-success`, `profile`, `login`, `register`, `(legal)`, `_home`
-- `src/app/admin/` — admin UI, gated by `admin/layout.tsx` (which sets `export const dynamic = "force-dynamic"` — admin pages are never statically cached); has its own `_components/` (sidebar etc.). Pages include products, orders, users, customers, coupons, categories, inventory, analytics, reports, best-sellers, resellers, coming-soon.
-- `src/app/api/` — route handlers: `auth/{login,logout,me,register}`, `auth/google/{start,callback}`, `orders`, `admin/{products,orders,users,coupons,export,upload}`, `uploads/[name]`
+### Catalog
 
-Customer order placement hits `/api/orders`; admin CRUD lives under `/api/admin/*`. Forms validate with Zod + react-hook-form before POSTing.
+`src/lib/catalog-server.ts` is the only reader of `products` for display. `getPublicCatalog()` returns visible products through a field allow-list and caches them in the process for 15 seconds, so call `invalidateCatalog()` after any write to `products`. `src/lib/catalog-data.ts` holds the seed products and the pure helpers shared with the browser. Seed `sales` and `rating` are placeholders and must never be shown.
 
-**Image upload:** Admin uploads POST FormData (`file`) to `/api/admin/upload` (Admin-gated; validates jpeg/png/webp/gif/avif, max 5 MB). Files are written to `public/uploads/` with a `timestamp-randomhex` name and served back via `/api/uploads/{name}`. Stored in `Product.images` as the returned URL string(s).
+Storefront pages are server components that load data with `src/lib/storefront.ts` and pass it to `<ClientStateProvider initialCatalog={...}>` (`src/lib/client-state.tsx`), which holds cart, wishlist and session for everything below it. Without that prop the provider fetches the catalog in the browser.
 
-## Conventions
+`src/lib/cart.ts` describes how the browser cart and the account cart are reconciled; read its header before changing it.
 
-- Server Components are the default — only add `"use client"` when you need state, effects, or browser APIs.
-- `getCurrentUser()` (not the Zustand `useAuth`) for any server-side auth/role check.
-- When changing `schema.prisma`, run `npx prisma migrate dev` and `npx prisma generate`; commit the new migration folder under `prisma/migrations/`.
-- JSON-string columns (`Product.images`, `Product.features`, `Order.shippingAddress`) — remember to `JSON.parse`/`JSON.stringify` at the boundary.
-- Admin route handlers under `/api/admin/*` must independently verify `user.role === "Admin"`; the layout guard does not cover them.
+### Search and structured data
+
+`src/lib/seo.ts` holds the site URL and the shared JSON-LD builders. Every public page sets its own canonical; never put one in the root layout, because all pages inherit it. Structured data may only state what the page shows: no ratings without reviews, no invented dates, and an `Offer` only while a payment provider is active. FAQ answers live in `src/lib/faq.ts` and feed the page, its schema and `/llms.txt`. `tests/seo.test.mjs` crawls the sitemap and checks these rules.
+
+### Accounts and admin
+
+Sessions are HS256 tokens in the httpOnly `shri_session` cookie (`src/lib/auth-core.ts`, `src/lib/server-auth.ts`). Every API route verifies the session itself with `requireUserStrict` or its admin variant; these also reject cross-site requests. `src/proxy.ts` only redirects pages. `getSession()` in `src/lib/auth.ts` is a browser copy for display, never for access decisions.
+
+Read request bodies with `readJsonObject` or `readTextBody`, never `req.json()`: they limit the size. Signing out stores the token's hash in `revoked_sessions`.
+
+Password reset (`src/lib/password-reset.ts`) needs the mail server from the admin settings and never serves an admin address; that password is reset with `scripts/seed-admin.mjs`.
+
+A user is an admin only while their address is listed in `ADMIN_EMAILS`. SMTP and courier credentials are entered in the admin panel, stored in the `settings` document and never returned by the API.
+
+The home page hero is edited in the admin panel (`src/lib/hero.ts`, `hero-shared.ts`). Uploads go to `public/uploads/hero`. File paths there carry `turbopackIgnore`: without it the build traces the whole project folder.
+
+## Product rules
+
+- Prices, ratings, reviews, stock levels and delivery promises must come from data or from the owner. Do not write placeholder numbers or claims into the storefront.
+- Shipping fees and the default minimum order are in `src/lib/constants.ts`; the admin panel can override the minimum.

@@ -2,8 +2,9 @@
 //
 //   node scripts/seed-admin.mjs                generate a strong password and print it once
 //   node scripts/seed-admin.mjs <password>     set this password instead
+//   add --email=<address>                      for another address listed in ADMIN_EMAILS
 //
-// The admin address is the first entry of ADMIN_EMAILS (.env or environment);
+// Without --email it is the first entry of ADMIN_EMAILS (.env or environment);
 // nothing about the identity is fixed in this file. Running the script
 // changes the password and the token version, which signs out every device.
 
@@ -19,7 +20,7 @@ function fromEnv(name) {
   try {
     const raw = readFileSync(new URL('../.env', import.meta.url), 'utf8')
     const match = raw.match(new RegExp(`^${name}=(.+)$`, 'm'))
-    if (match) return match[1].trim()
+    if (match) return match[1].trim().replace(/^(["'])(.*)\1$/, '$2')
   } catch {
     /* no .env */
   }
@@ -62,13 +63,20 @@ function generatePassphrase() {
   return `${words.join('-')}-${String(randomInt(1000)).padStart(3, '0')}`
 }
 
-const adminEmail = (fromEnv('ADMIN_EMAILS') || '').split(',')[0].trim().toLowerCase()
+const listed = (fromEnv('ADMIN_EMAILS') || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+const args = process.argv.slice(2)
+const wanted = args.find((a) => a.startsWith('--email='))?.slice(8).trim().toLowerCase()
+if (wanted && !listed.includes(wanted)) {
+  console.error('That address is not in ADMIN_EMAILS.')
+  process.exit(1)
+}
+const adminEmail = wanted || listed[0]
 if (!adminEmail) {
   console.error('ADMIN_EMAILS is not set. Add it to .env first, e.g. ADMIN_EMAILS=you@example.com')
   process.exit(1)
 }
 
-const given = process.argv[2]
+const given = args.find((a) => !a.startsWith('--'))
 const password = given || generatePassphrase()
 if (password.length < 8 || password.length > 200 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
   console.error('Password must be 8 to 200 characters and contain letters and numbers.')
