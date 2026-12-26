@@ -80,6 +80,8 @@ export interface UserDoc {
   createdAt: Date
   // Changes whenever the password does; embedded in every session token.
   tokenVersion?: string
+  // Open password reset link (see password-reset.ts); never sent to a client.
+  passwordReset?: { hash: string; expiresAt: Date }
   addresses?: CustomerAddressDoc[]
   notifications?: CustomerNotificationsDoc
 }
@@ -180,13 +182,16 @@ export interface TokenClaims {
   name: string
   role: 'admin' | 'customer'
   tv: string
+  jti?: string
   iat: number
   exp: number
 }
 
-export function signToken(claims: Omit<TokenClaims, 'iat' | 'exp'>): string {
+export function signToken(claims: Omit<TokenClaims, 'jti' | 'iat' | 'exp'>): string {
   const now = Math.floor(Date.now() / 1000)
-  const payload: TokenClaims = { ...claims, iat: now, exp: now + SESSION_TTL_SECONDS }
+  // The random id keeps two sign-ins in the same second apart, so that
+  // signing out of one does not end the other.
+  const payload: TokenClaims = { ...claims, jti: randomBytes(12).toString('hex'), iat: now, exp: now + SESSION_TTL_SECONDS }
   const head = b64urlJson({ alg: 'HS256', typ: 'JWT' })
   const body = b64urlJson(payload)
   const sig = createHmac('sha256', getSecret()).update(`${head}.${body}`).digest()

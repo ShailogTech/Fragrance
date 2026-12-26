@@ -13,7 +13,9 @@ import {
   AuthError,
   authErrorResponse,
   clearSessionCookie,
+  clientAddress,
   confirmPassword,
+  createLimiter,
   ensureUserIndexes,
   isValidEmail,
   normalizePhone,
@@ -24,6 +26,10 @@ import {
 export const dynamic = 'force-dynamic'
 
 const MAX_ADDRESSES = 20
+
+// The answer reveals whether an address has an account, so tries are few.
+const emailChanges = createLimiter('account:email-change', 5, 60 * 60 * 1000)
+const emailChangesByAddress = createLimiter('account:email-change:address', 15, 60 * 60 * 1000)
 
 // Marketing choices start off: consent is something a customer gives.
 const DEFAULT_NOTIFICATIONS: CustomerNotificationsDoc = {
@@ -136,6 +142,9 @@ export async function PUT(req: Request) {
           throw new AuthError(403, 'The administrator address is set on the server and cannot be changed here.')
         }
         await confirmPassword(doc, body.currentPassword)
+        if (!emailChanges.take(uid) || !emailChangesByAddress.take(clientAddress(req))) {
+          throw new AuthError(429, 'Too many e-mail changes. Please try again in an hour.')
+        }
         if (isAdminEmail(nextEmail) || (await users.findOne({ email: nextEmail }, { projection: { _id: 1 } }))) {
           throw new AuthError(409, 'Another account is already using this email address.')
         }
@@ -156,7 +165,11 @@ export async function PUT(req: Request) {
 
     if (Object.keys($set).length > 0) {
       try {
-        await users.updateOne({ _id: new ObjectId(uid) }, { $set })
+        await users.updateOne(
+          { _id: new ObjectId(uid) },
+          // A reset link sent to the old address must not outlive the change.
+          { $set, ...($set.email ? { $unset: { passwordReset: '' as const } } : {}) },
+        )
       } catch (e) {
         if ((e as { code?: number }).code === 11000) {
           throw new AuthError(409, 'Another account is already using this email address.')
@@ -185,6 +198,14 @@ export async function DELETE(req: Request) {
       throw new AuthError(403, 'The administrator account cannot be deleted here.')
     }
     await confirmPassword(doc, (await readJsonObject(req)).password)
+    // Afterwards nobody could follow, cancel or be refunded for these orders.
+    const unfinished = await db.collection('orders').findOne(
+      { uid, $or: [{ status: { $in: ['Pending Payment', 'Processing', 'Confirmed', 'Shipped'] } }, { 'paymentInfo.refundDue': true }] },
+      { projection: { _id: 1 } },
+    )
+    if (unfinished) {
+      throw new AuthError(409, `Order ${unfinished._id} is still open. You can delete the account once it is delivered, cancelled or refunded.`)
+    }
 
     // The account goes last: if a step before it fails, the customer can still
     // sign in and try again instead of leaving data nobody can reach.

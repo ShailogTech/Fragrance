@@ -185,6 +185,9 @@ export default function InventoryTab({
                       </td>
                       <td className="px-4 py-2.5 font-bold tabular-nums text-[#5E121B]">
                         {p.stock}
+                        {(p.held ?? 0) > 0 && (
+                          <span className="block text-[11px] font-normal text-[#7A5C38]">+ {p.held} held by orders</span>
+                        )}
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-1">

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { getDb } from '@/lib/mongodb'
 import { applyPaymentEvent, type OrderDoc } from '@/lib/order-service'
 import { getPaymentProvider } from '@/lib/payments'
-import { authErrorResponse, requireUserStrict, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, readJsonObject, requireUserStrict, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     return authErrorResponse(e)
   }
   try {
-    const { orderId, outcome } = (await req.json()) as { orderId?: unknown; outcome?: unknown }
+    const { orderId, outcome } = await readJsonObject(req)
     const order = await (await getDb()).collection<OrderDoc>('orders').findOne({ _id: String(orderId), uid: user.uid })
     if (!order) return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 })
     const result = await applyPaymentEvent({
@@ -26,6 +26,7 @@ export async function POST(req: Request) {
       orderId: order._id,
       paymentId: `mockpay_${randomUUID()}`,
       amountPaise: Math.round(order.total * 100),
+      currency: 'INR',
       outcome: outcome === 'paid' ? 'paid' : 'failed',
     })
     return NextResponse.json({ ok: true, result })

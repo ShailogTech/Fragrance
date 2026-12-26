@@ -18,7 +18,7 @@ interface InvoiceOrder {
   createdAt?: number
   status?: string
   payment?: string
-  paymentInfo?: { status?: string; refundDue?: boolean }
+  paymentInfo?: { status?: string; refundDue?: boolean; refund?: { amount: number } }
   total?: number
   subtotal?: number
   discountAmount?: number
@@ -86,6 +86,8 @@ function InvoiceContent() {
     ? 'Not recorded'
     : order.paymentInfo.refundDue
       ? 'Paid, refund due'
+      : order.paymentInfo.refund
+        ? `Paid, ₹${order.paymentInfo.refund.amount.toLocaleString('en-IN')} refunded`
       : paid
         ? 'Paid online'
         : 'Not paid'

@@ -11,7 +11,7 @@ import {
 } from '@/lib/catalog-server'
 import { validateProduct } from '@/lib/catalog-validation'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, readJsonObject, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,10 +26,8 @@ function parseId(value: unknown): number | null {
   return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null
 }
 
-async function readBody(req: Request): Promise<Record<string, unknown> | null> {
-  const body = await req.json().catch(() => null)
-  return body && typeof body === 'object' && !Array.isArray(body) ? body : null
-}
+// Product photos may be embedded in the request.
+const readBody = (req: Request) => readJsonObject(req, 32 * 1024 * 1024)
 
 // GET /api/products              → visible products, customer fields only
 //     ?id= / ?q=                 → one of them / a search over them

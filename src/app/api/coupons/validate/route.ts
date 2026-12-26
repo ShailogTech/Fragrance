@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { evaluateCoupon, normalizeCouponCode, type CouponRecord } from '@/lib/coupons'
-import { clientAddress, createLimiter, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, clientAddress, createLimiter, readJsonObject, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,11 +12,11 @@ const perAddress = createLimiter('coupons:validate', 20, 10 * 60 * 1000)
 // Public checkout helper to validate an optional coupon code against MongoDB
 // and preview the authoritative discount before placing the order.
 export async function POST(req: Request) {
-  let body: { code?: unknown; subtotal?: unknown }
+  let body: Record<string, unknown>
   try {
-    body = (await req.json()) as { code?: unknown; subtotal?: unknown }
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON body.' }, { status: 400 })
+    body = await readJsonObject(req, 4 * 1024)
+  } catch (e) {
+    return authErrorResponse(e)
   }
 
   const code = normalizeCouponCode(body.code)

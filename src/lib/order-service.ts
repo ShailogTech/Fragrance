@@ -16,7 +16,7 @@ import { evaluateCoupon, normalizeCouponCode, type CouponRecord } from './coupon
 import { sendOrderConfirmation, sendOwnerNewOrderAlert, sendShippingNotification, type MailOrderView } from './mailer'
 import { getDb } from './mongodb'
 import type { OrderStatus } from './order-status'
-import type { PaymentEvent } from './payments/types'
+import type { PaymentEvent, PaymentProvider } from './payments/types'
 import { getSettings } from './settings'
 import { getShippingProvider, type ShipmentRecord } from './shipping'
 
@@ -54,16 +54,24 @@ export interface OrderDoc {
     paidAt?: number
     expiresAt?: number
     refundDue?: boolean
+    /** What the shop recorded when it sent money back, all payments together. */
+    refund?: { amount: number; references: string[]; at: number }
     /** What the provider told the browser to do next, for resuming a payment. */
     action?: unknown
     /** Money that does not match the order; the shop has to look at it. */
-    reviewNote?: string
+    reviewNotes?: string[]
+    /** Notes the shop has dealt with; a repeated event does not reopen them. */
+    reviewedNotes?: string[]
   }
   customer?: { name: string; email: string; phone: string }
   shipment?: { address: string; city: string; state: string; pincode: string; notes?: string; method: 'standard' | 'express' }
   shipping?: Partial<ShipmentRecord> & { shiprocketOrderId?: string }
   /** Courier booking for goods that will not be sent this way; cancel it by hand. */
   courierCancelDue?: string
+  /** The courier could not be booked automatically; ship by hand. */
+  bookingFailed?: boolean
+  /** Emails and booking after payment are not finished; when they last started. */
+  followUpAt?: number
   cancelReason?: string
   idempotencyKey?: string
 }
@@ -103,6 +111,7 @@ export function ensureOrderIndexes(db: Db): Promise<void> {
       { key: { uid: 1, createdAt: -1 } },
       { key: { createdAt: -1 } },
       { key: { status: 1, 'paymentInfo.expiresAt': 1 } },
+      { key: { followUpAt: 1 }, sparse: true },
       {
         key: { uid: 1, idempotencyKey: 1 },
         unique: true,
@@ -268,26 +277,51 @@ export async function releaseCoupon(db: Db, code: string | undefined): Promise<v
 
 // ── Transitions ───────────────────────────────────────────────────────────
 
+/** Update expression: `paymentInfo`, with a refund due when money was taken. */
+const REFUND_IF_PAID = {
+  $cond: [{ $eq: ['$paymentInfo.status', 'paid'] }, { $mergeObjects: ['$paymentInfo', { refundDue: true }] }, '$paymentInfo'],
+}
+
+const recordRefundDue = (order: OrderDoc, why: string) =>
+  recordActivity({
+    type: 'order',
+    label: `Refund due for #${order._id}`,
+    detail: `₹${order.total.toLocaleString('en-IN')}, ${why}`,
+    target: 'orders',
+    ref: `refund-due:${order._id}`,
+  })
+
 /**
  * Cancel an order if it is still in one of `from`. Returns the order when this
  * call cancelled it, or null when something else moved it first.
  */
 export async function cancelOrder(db: Db, id: string, from: readonly string[], reason: string): Promise<OrderDoc | null> {
+  // One update, so a crash cannot leave a cancelled order whose refund or
+  // courier booking nobody hears about.
   const before = await orders(db).findOneAndUpdate(
     { _id: id, status: { $in: [...from] } },
-    { $set: { status: 'Cancelled' satisfies OrderStatus, cancelReason: reason, updatedAt: Date.now() } },
+    [
+      {
+        $set: {
+          status: 'Cancelled' satisfies OrderStatus,
+          cancelReason: { $literal: reason },
+          updatedAt: Date.now(),
+          paymentInfo: REFUND_IF_PAID,
+          courierCancelDue: { $ifNull: ['$shipping.reference', '$shipping.shiprocketOrderId', '$courierCancelDue'] },
+        },
+      },
+      { $unset: ['followUpAt', 'bookingFailed'] },
+    ],
     { returnDocument: 'before' },
   )
   if (!before) return null
-  if (before.paymentInfo?.status === 'paid') {
-    await orders(db).updateOne({ _id: id }, { $set: { 'paymentInfo.refundDue': true } })
-  }
-  const booking = before.shipping?.reference ?? before.shipping?.shiprocketOrderId
-  if (booking) await orders(db).updateOne({ _id: id }, { $set: { courierCancelDue: booking } })
+  if (before.paymentInfo?.status === 'paid') await recordRefundDue(before, 'cancelled after payment')
   await releaseStock(db, id, before.items ?? [])
   await releaseCoupon(db, before.couponCode)
   return before
 }
+
+const FOLLOW_UP_RETRY_MS = 5 * 60 * 1000
 
 let lastSweep = 0
 
@@ -302,6 +336,17 @@ export async function expireUnpaidOrders(db: Db, force = false): Promise<void> {
     .toArray()
   for (const { _id } of stale) await cancelOrder(db, _id, ['Pending Payment'], 'payment_expired')
 
+  // The server stopped between taking a payment and finishing what follows.
+  for (let i = 0; i < 50; i++) {
+    const order = await orders(db).findOneAndUpdate(
+      { followUpAt: { $lt: now - FOLLOW_UP_RETRY_MS }, status: { $in: ['Processing', 'Confirmed'] } },
+      { $set: { followUpAt: now } },
+      { returnDocument: 'after' },
+    )
+    if (!order) break
+    await followUpPayment(db, order)
+  }
+
   // A reservation without an open order means the server stopped half-way
   // through placing or cancelling it: give the units back.
   const held = await products(db)
@@ -315,6 +360,26 @@ export async function expireUnpaidOrders(db: Db, force = false): Promise<void> {
   for (const { orderId, quantity, id } of old) {
     if (!open.has(orderId)) await releaseStock(db, orderId, [{ id, quantity, name: '', price: 0 }])
   }
+}
+
+/**
+ * Open a payment for a stored order, or return the one it already has. The
+ * session can be missing when the server stopped right after storing the order.
+ */
+export async function startPayment(db: Db, provider: PaymentProvider | null, order: OrderDoc) {
+  const open = openPayment(order)
+  if (open.payment.action) return open
+  if (!provider || provider.id !== order.paymentInfo?.provider || !order.customer) {
+    throw new OrderError(503, 'PAYMENTS_UNAVAILABLE', 'Online payment is not available right now. Nothing was charged.')
+  }
+  const session = await provider
+    .createSession({ orderId: order._id, amountPaise: Math.round(order.total * 100), currency: 'INR', customer: order.customer })
+    .catch((e: Error) => {
+      console.error(`[payments] ${provider.id} session for ${order._id} failed:`, e.message)
+      throw new OrderError(502, 'PAYMENT_START_FAILED', 'We could not start the payment. Nothing was charged. Please try again.')
+    })
+  await orders(db).updateOne({ _id: order._id }, { $set: { 'paymentInfo.sessionId': session.sessionId, 'paymentInfo.action': session.action } })
+  return { ...open, payment: { ...open.payment, action: session.action } }
 }
 
 /** What the browser needs to pay for an order that is still reserved. */
@@ -339,7 +404,7 @@ export async function applyPaymentEvent(event: PaymentEvent): Promise<PaymentRes
   if (!order || order.paymentInfo?.provider !== event.provider) return 'unknown_order'
   if (order.paymentInfo.status === 'paid') {
     if (event.outcome !== 'paid' || event.paymentId === order.paymentInfo.paymentId) return 'duplicate'
-    return flagForReview(db, order, `Paid twice: a second payment ${event.paymentId} of ₹${event.amountPaise / 100}.`)
+    return flagForReview(db, order, `Paid twice: a second payment ${event.paymentId} of ${event.currency} ${event.amountPaise / 100}.`)
   }
 
   if (event.outcome === 'failed') {
@@ -350,14 +415,14 @@ export async function applyPaymentEvent(event: PaymentEvent): Promise<PaymentRes
     return 'failed'
   }
 
-  if (event.amountPaise !== Math.round(order.total * 100)) {
-    return flagForReview(db, order, `Payment ${event.paymentId} was ₹${event.amountPaise / 100} instead of ₹${order.total}.`)
+  if (event.currency !== 'INR' || event.amountPaise !== Math.round(order.total * 100)) {
+    return flagForReview(db, order, `Payment ${event.paymentId} was ${event.currency} ${event.amountPaise / 100} instead of INR ${order.total}.`)
   }
 
   const paid = { 'paymentInfo.status': 'paid' as const, 'paymentInfo.paymentId': event.paymentId, 'paymentInfo.paidAt': Date.now(), updatedAt: Date.now() }
   const updated = await orders(db).findOneAndUpdate(
     { _id: order._id, status: 'Pending Payment', 'paymentInfo.status': { $ne: 'paid' } },
-    { $set: { status: 'Processing' satisfies OrderStatus, ...paid } },
+    { $set: { status: 'Processing' satisfies OrderStatus, ...paid, followUpAt: Date.now() } },
     { returnDocument: 'after' },
   )
   if (!updated) {
@@ -366,9 +431,20 @@ export async function applyPaymentEvent(event: PaymentEvent): Promise<PaymentRes
       { _id: order._id, status: 'Cancelled', 'paymentInfo.status': { $ne: 'paid' } },
       { $set: { ...paid, 'paymentInfo.refundDue': true } },
     )
-    return late.modifiedCount === 1 ? 'refund_due' : 'duplicate'
+    if (late.modifiedCount !== 1) return 'duplicate'
+    await recordRefundDue(order, 'paid after the order was closed')
+    return 'refund_due'
   }
+  void followUpPayment(db, updated).catch((e: Error) => console.error(`[orders] follow-up of ${updated._id} failed:`, e.message))
+  return 'paid'
+}
 
+/**
+ * Everything that follows a payment. `followUpAt` stays on the order until all
+ * of it ran, so the sweep repeats it after a crash; in that rare case a
+ * customer may get the confirmation twice, but never not at all.
+ */
+async function followUpPayment(db: Db, updated: OrderDoc): Promise<void> {
   // The ordered lines leave the saved cart even if the customer never returns
   // from the payment page. Anything added since stays.
   await db
@@ -383,22 +459,79 @@ export async function applyPaymentEvent(event: PaymentEvent): Promise<PaymentRes
     target: 'orders',
     ref: `order:${updated._id}`,
   })
-  void bookShipment(updated)
-  void Promise.allSettled([sendOrderConfirmation(toMailView(updated)), sendOwnerNewOrderAlert(toMailView(updated))])
-  return 'paid'
+  await Promise.allSettled([bookShipment(updated), sendOrderConfirmation(toMailView(updated)), sendOwnerNewOrderAlert(toMailView(updated))])
+  await orders(db).updateOne({ _id: updated._id }, { $unset: { followUpAt: '' } })
 }
 
 /** Money arrived that cannot be matched to the order: keep it visible to the shop. */
 async function flagForReview(db: Db, order: OrderDoc, reviewNote: string): Promise<PaymentResult> {
   console.error(`[payments] ${order._id}: ${reviewNote}`)
   const res = await orders(db).updateOne(
-    { _id: order._id, 'paymentInfo.reviewNote': { $ne: reviewNote } },
-    { $set: { 'paymentInfo.reviewNote': reviewNote, updatedAt: Date.now() } },
+    { _id: order._id, 'paymentInfo.reviewNotes': { $ne: reviewNote }, 'paymentInfo.reviewedNotes': { $ne: reviewNote } },
+    { $push: { 'paymentInfo.reviewNotes': reviewNote }, $set: { updatedAt: Date.now() } },
   )
   if (res.modifiedCount === 1) {
     await recordActivity({ type: 'order', label: `Check payment for #${order._id}`, detail: reviewNote, target: 'orders', ref: `payment-review:${order._id}` })
   }
   return 'review'
+}
+
+/**
+ * Record money the shop sent back. The refund stays due until the whole total
+ * is back or the shop says this was the `final` part. A reference counts once.
+ */
+export async function recordRefund(db: Db, id: string, amount: number, reference: string, final: boolean): Promise<boolean> {
+  const sum = { $round: [{ $add: [{ $ifNull: ['$paymentInfo.refund.amount', 0] }, amount] }, 2] }
+  const res = await orders(db).updateOne(
+    { _id: id, 'paymentInfo.refundDue': true, 'paymentInfo.refund.references': { $ne: reference }, $expr: { $lte: [sum, '$total'] } },
+    [
+      {
+        $set: {
+          'paymentInfo.refundDue': final ? false : { $lt: [sum, '$total'] },
+          'paymentInfo.refund': {
+            amount: sum,
+            references: { $concatArrays: [{ $ifNull: ['$paymentInfo.refund.references', []] }, [{ $literal: reference }]] },
+            at: Date.now(),
+          },
+          updatedAt: Date.now(),
+        },
+      },
+    ],
+  )
+  if (res.modifiedCount !== 1) return false
+  await recordActivity({ type: 'order', label: `Refund recorded for #${id}`, detail: `₹${amount.toLocaleString('en-IN')} · ${reference}`, target: 'orders' })
+  return true
+}
+
+/** The shop has settled a payment that did not match the order. */
+export async function settlePaymentNote(db: Db, id: string, note: string): Promise<boolean> {
+  const res = await orders(db).updateOne(
+    { _id: id, 'paymentInfo.reviewNotes': note },
+    { $pull: { 'paymentInfo.reviewNotes': note }, $push: { 'paymentInfo.reviewedNotes': note }, $set: { updatedAt: Date.now() } },
+  )
+  if (res.modifiedCount !== 1) return false
+  await recordActivity({ type: 'order', label: `Payment checked for #${id}`, detail: note, target: 'orders' })
+  return true
+}
+
+/** The shop has cancelled the courier booking of an order that will not be sent. */
+export async function settleCourierBooking(db: Db, id: string): Promise<boolean> {
+  const res = await orders(db).updateOne({ _id: id, courierCancelDue: { $exists: true } }, { $unset: { courierCancelDue: '' }, $set: { updatedAt: Date.now() } })
+  return res.modifiedCount === 1
+}
+
+/**
+ * The parcel came back, undelivered or returned. The money is due back; the
+ * units are not put on sale by themselves, because they may be damaged.
+ */
+export async function markReturned(db: Db, id: string, from: readonly string[]): Promise<boolean> {
+  const before = await orders(db).findOneAndUpdate(
+    { _id: id, status: { $in: [...from] } },
+    [{ $set: { status: 'Returned' satisfies OrderStatus, updatedAt: Date.now(), paymentInfo: REFUND_IF_PAID } }],
+    { returnDocument: 'before' },
+  )
+  if (before?.paymentInfo?.status === 'paid') await recordRefundDue(before, 'parcel returned')
+  return Boolean(before)
 }
 
 /** Mark shipped, recording a manually entered courier when one is given. */
@@ -413,7 +546,7 @@ export async function markShipped(
   if (tracking?.awbCode) set['shipping.awbCode'] = tracking.awbCode
   const updated = await orders(db).findOneAndUpdate(
     { _id: id, status: { $in: [...from] } },
-    { $set: set },
+    { $set: set, $unset: { bookingFailed: '', followUpAt: '' } },
     { returnDocument: 'after' },
   )
   if (!updated) return false
@@ -425,7 +558,7 @@ export async function markShipped(
 // Best-effort: a courier outage never blocks a paid order.
 async function bookShipment(order: OrderDoc): Promise<void> {
   const provider = getShippingProvider()
-  if (!provider || !order.customer || !order.shipment) return
+  if (!provider || !order.customer || !order.shipment || order.shipping?.reference) return
   try {
     const shipping = await provider.createShipment({
       orderId: order._id,
@@ -451,6 +584,14 @@ async function bookShipment(order: OrderDoc): Promise<void> {
     if (saved.matchedCount === 0) await col.updateOne({ _id: order._id }, { $set: { courierCancelDue: shipping.reference } })
   } catch (e) {
     console.warn(`[shipping] ${provider.id} could not book ${order._id}:`, (e as Error).message)
+    await orders(await getDb()).updateOne({ _id: order._id, status: { $in: ['Processing', 'Confirmed'] } }, { $set: { bookingFailed: true } })
+    await recordActivity({
+      type: 'order',
+      label: `Courier not booked for #${order._id}`,
+      detail: (e as Error).message.slice(0, 200),
+      target: 'orders',
+      ref: `booking-failed:${order._id}`,
+    })
   }
 }
 

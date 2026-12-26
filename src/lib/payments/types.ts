@@ -27,6 +27,8 @@ export interface PaymentEvent {
   orderId: string
   paymentId: string
   amountPaise: number
+  /** ISO code as the gateway reports it; anything but INR is held for review. */
+  currency: string
   outcome: 'paid' | 'failed'
 }
 

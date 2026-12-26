@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { expireUnpaidOrders, openPayment, OrderError, type OrderDoc } from '@/lib/order-service'
+import { expireUnpaidOrders, OrderError, startPayment, type OrderDoc } from '@/lib/order-service'
+import { getPaymentProvider } from '@/lib/payments'
 import { authErrorResponse, requireUserStrict, serverErrorResponse, type VerifiedUser } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     await expireUnpaidOrders(db)
     const order = await db.collection<OrderDoc>('orders').findOne({ _id: (await params).id, uid: user.uid })
     if (!order) return fail(404, 'Order not found.')
-    return NextResponse.json({ ok: true, ...openPayment(order) })
+    return NextResponse.json({ ok: true, ...(await startPayment(db, getPaymentProvider(req), order)) })
   } catch (e) {
     if (e instanceof OrderError) return NextResponse.json({ ok: false, code: e.code, error: e.message }, { status: e.status })
     return serverErrorResponse(e, 'api/orders/[id]/payment')

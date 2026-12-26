@@ -1,13 +1,21 @@
-// Server-side helper that reconnects historical order line snapshots to the
-// current product catalog. Orders still store the name/price at purchase time,
-// but display surfaces use the live name/image so an admin rename propagates
-// to dashboards, the admin order list, and invoices without touching ids or
-// historical prices.
+// Adds the current product picture to order lines. Name and price stay as they
+// were bought: an invoice must not change when a product is renamed.
 
 import type { Db } from 'mongodb'
 import { BRAND_LOGO_URL, resolveProductImage, type AdminProduct } from './catalog-data'
 
 type ProductDoc = Partial<AdminProduct> & { _id?: number | string }
+
+/** Order fields that never leave the server, or only for the shop itself. */
+export function orderProjection(forShop: boolean): Record<string, 0> {
+  return {
+    idempotencyKey: 0,
+    followUpAt: 0,
+    'paymentInfo.sessionId': 0,
+    'paymentInfo.action': 0,
+    ...(forShop ? {} : { bookingFailed: 0, courierCancelDue: 0, 'paymentInfo.reviewNotes': 0, 'paymentInfo.reviewedNotes': 0 }),
+  }
+}
 
 export interface OrderCatalogSnapshot {
   name: string
@@ -39,7 +47,7 @@ export function withLiveCatalog<T extends { id?: number; name?: string }>(
     const live = Number.isFinite(id) ? catalog.get(id) : undefined
     return {
       ...item,
-      name: live?.name ?? item.name ?? 'Item',
+      name: item.name || live?.name || 'Item',
       image: live?.image ?? BRAND_LOGO_URL,
     }
   })

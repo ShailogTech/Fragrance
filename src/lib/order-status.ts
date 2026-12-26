@@ -2,7 +2,7 @@
 // UIs use these helpers so no screen invents its own rules.
 //
 //   Pending Payment → Processing → Confirmed → Shipped → Delivered
-//          └─────────────┴────────────┴──→ Cancelled
+//          └─────────────┴────────────┴──→ Cancelled   Shipped/Delivered → Returned
 //
 // An order is created as 'Pending Payment' (stock reserved). Only a payment
 // verified by the server moves it to 'Processing'; nobody can do that by hand.
@@ -14,6 +14,7 @@ export const ORDER_STATUSES = [
   'Shipped',
   'Delivered',
   'Cancelled',
+  'Returned',
 ] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
@@ -21,9 +22,10 @@ const ADMIN_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   'Pending Payment': ['Cancelled'],
   Processing: ['Confirmed', 'Shipped', 'Cancelled'],
   Confirmed: ['Shipped', 'Cancelled'],
-  Shipped: ['Delivered'],
-  Delivered: [],
+  Shipped: ['Delivered', 'Returned'],
+  Delivered: ['Returned'],
   Cancelled: [],
+  Returned: [],
 }
 
 const CUSTOMER_CANCELLABLE: ReadonlySet<string> = new Set(['Pending Payment', 'Processing'])
@@ -41,7 +43,7 @@ export function canCustomerCancel(status: string | undefined): boolean {
   return CUSTOMER_CANCELLABLE.has(status ?? '')
 }
 
-/** Whether the order counts as a sale (paid and not cancelled). */
+/** Whether the order counts as a sale (paid, and neither cancelled nor returned). */
 export function countsAsRevenue(status: string | undefined): boolean {
-  return isOrderStatus(status) && status !== 'Pending Payment' && status !== 'Cancelled'
+  return isOrderStatus(status) && status !== 'Pending Payment' && status !== 'Cancelled' && status !== 'Returned'
 }

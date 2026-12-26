@@ -213,6 +213,12 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
       window.location.assign(action.url)
       return
     }
+    // The only page of our own is the simulated one. A gateway that opens its
+    // own window needs its code here; never show the test buttons for it.
+    if (action?.type !== 'mock') {
+      setMessage('The payment page could not be opened. Nothing was charged. Please contact us to finish your order.')
+      return
+    }
     setResumed(order)
     setCreated(result)
     goTo('pay')
@@ -280,7 +286,7 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
   let body
   if (!isHydrated || !accountReady) {
     body = (
-      <p role="status" className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-[#6B4A32]">
+      <p role="status" className="flex min-h-screen items-start pt-24 justify-center gap-2 text-sm text-[#6B4A32]">
         <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Loading checkout…
       </p>
     )

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { clientAddress, requireUser } from '@/lib/server-auth'
+import { authErrorResponse, clientAddress, readJsonObject, requireUser } from '@/lib/server-auth'
 import {
   ANALYTICS_COLLECTION,
   classifyTrafficSource,
@@ -104,13 +104,9 @@ export async function POST(req: Request) {
 
   let raw: Record<string, unknown>
   try {
-    if (Number(req.headers.get('content-length')) > MAX_BODY_CHARS) {
-      return NextResponse.json({ ok: false, error: 'Analytics event is too large.' }, { status: 413 })
-    }
-    raw = (await req.json()) as Record<string, unknown>
-    if (!raw || typeof raw !== 'object') throw new Error('not an object')
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON payload.' }, { status: 400 })
+    raw = await readJsonObject(req, MAX_BODY_CHARS)
+  } catch (e) {
+    return authErrorResponse(e)
   }
 
   const type = raw.type as AnalyticsEventType

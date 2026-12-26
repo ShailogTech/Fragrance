@@ -1,11 +1,14 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { Db } from 'mongodb'
 import { NextResponse } from 'next/server'
+import { normalizeCouponCode } from '@/lib/coupons'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, createLimiter, requireUserStrict, serverErrorResponse, type VerifiedUser } from '@/lib/server-auth'
-import { getOrderCatalog, withLiveCatalog } from '@/lib/order-catalog'
+import { authErrorResponse, createLimiter, readJsonObject, requireUserStrict, serverErrorResponse, type VerifiedUser } from '@/lib/server-auth'
+import { getOrderCatalog, orderProjection, withLiveCatalog } from '@/lib/order-catalog'
 import { getPaymentProvider, type PaymentProvider } from '@/lib/payments'
 import {
   cancelOrder, claimCoupon, ensureOrderIndexes, expireUnpaidOrders, MAX_OPEN_UNPAID_ORDERS, newOrderId, OrderError,
-  openPayment, PAYMENT_WINDOW_MS, priceOrder, releaseCoupon, releaseStock, reserveStock, type OrderDoc,
+  PAYMENT_WINDOW_MS, priceOrder, releaseCoupon, releaseStock, reserveStock, startPayment, type OrderDoc,
 } from '@/lib/order-service'
 
 export const dynamic = 'force-dynamic'
@@ -57,7 +60,7 @@ export async function GET(req: Request) {
     const [docs, catalog] = await Promise.all([
       db
         .collection<OrderDoc>('orders')
-        .find(all ? {} : { uid: user.uid }, { projection: { _id: 0, idempotencyKey: 0, 'paymentInfo.sessionId': 0, 'paymentInfo.action': 0 } })
+        .find(all ? {} : { uid: user.uid }, { projection: { _id: 0, ...orderProjection(all) } })
         .sort({ createdAt: -1 })
         .limit(ADMIN_LIST_LIMIT)
         .toArray(),
@@ -139,9 +142,26 @@ export async function POST(req: Request) {
   return oneAtATime(user.uid, () => placeOrder(req, user, provider))
 }
 
+/** Answer a repeated submission with its order, unless it asks for something else. */
+async function repeated(db: Db, provider: PaymentProvider, order: OrderDoc, input: ReturnType<typeof parseCheckout>) {
+  const quantities = (items: Array<{ id: number; quantity: number }>) => {
+    const byId = new Map<number, number>()
+    for (const { id, quantity } of items) byId.set(id, (byId.get(id) ?? 0) + quantity)
+    return JSON.stringify([...byId].sort(([a], [b]) => a - b))
+  }
+  const same =
+    quantities(order.items) === quantities(input.items) &&
+    order.total === input.expectedTotal &&
+    (order.couponCode ?? '') === normalizeCouponCode(input.couponCode) &&
+    isDeepStrictEqual(order.customer, input.customer) &&
+    isDeepStrictEqual(order.shipment, input.shipment)
+  if (!same) throw new OrderError(409, 'ORDER_CHANGED', 'Your order has changed since you first sent it. Please try again.')
+  return NextResponse.json({ ok: true, ...(await startPayment(db, provider, order)) })
+}
+
 async function placeOrder(req: Request, user: VerifiedUser, provider: PaymentProvider): Promise<NextResponse> {
   try {
-    const input = parseCheckout(((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>)
+    const input = parseCheckout(await readJsonObject(req))
     const db = await getDb()
     await ensureOrderIndexes(db)
     await expireUnpaidOrders(db)
@@ -149,7 +169,7 @@ async function placeOrder(req: Request, user: VerifiedUser, provider: PaymentPro
 
     // A retried or double-clicked submission returns the order it created.
     const existing = await col.findOne({ uid: user.uid, idempotencyKey: input.idempotencyKey })
-    if (existing) return NextResponse.json({ ok: true, ...openPayment(existing) })
+    if (existing) return await repeated(db, provider, existing, input)
 
     const open = await col.countDocuments({ uid: user.uid, status: 'Pending Payment' }, { limit: MAX_OPEN_UNPAID_ORDERS })
     if (open >= MAX_OPEN_UNPAID_ORDERS) {
@@ -199,25 +219,16 @@ async function placeOrder(req: Request, user: VerifiedUser, provider: PaymentPro
       await releaseCoupon(db, priced.couponCode)
       if ((e as { code?: number }).code === 11000) {
         const winner = await col.findOne({ uid: user.uid, idempotencyKey: input.idempotencyKey })
-        if (winner) return NextResponse.json({ ok: true, ...openPayment(winner) })
+        if (winner) return await repeated(db, provider, winner, input)
       }
       throw e
     }
 
     try {
-      const session = await provider.createSession({
-        orderId: id,
-        amountPaise: Math.round(priced.total * 100),
-        currency: 'INR',
-        customer: input.customer,
-      })
-      await col.updateOne({ _id: id }, { $set: { 'paymentInfo.sessionId': session.sessionId, 'paymentInfo.action': session.action } })
-      order.paymentInfo!.action = session.action
-      return NextResponse.json({ ok: true, ...openPayment(order) })
+      return NextResponse.json({ ok: true, ...(await startPayment(db, provider, order)) })
     } catch (e) {
       await cancelOrder(db, id, ['Pending Payment'], 'payment_session_failed')
-      console.error(`[payments] ${provider.id} session for ${id} failed:`, (e as Error).message)
-      throw new OrderError(502, 'PAYMENT_START_FAILED', 'We could not start the payment. Nothing was charged. Please try again.')
+      throw e
     }
   } catch (e) {
     if (e instanceof OrderError) return orderErrorResponse(e)

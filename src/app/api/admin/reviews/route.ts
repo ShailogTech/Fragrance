@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { ObjectId, type Db } from 'mongodb'
 import { invalidateCatalog } from '@/lib/catalog-server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, readJsonObject, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -104,7 +104,7 @@ export async function PATCH(req: Request) {
   if (!isMongoConfigured) return notConfigured()
 
   try {
-    const body = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown } | null
+    const body = (await readJsonObject(req)) as { id?: unknown; status?: unknown } | null
     const id = typeof body?.id === 'string' ? body.id.trim() : ''
     const status = body?.status
     if (status !== 'approved' && status !== 'hidden') {

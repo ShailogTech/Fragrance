@@ -135,6 +135,18 @@ const globalCache = globalThis as { _publicCatalog?: PublicCatalogCache }
 const cache = (globalCache._publicCatalog ??= { loadedAt: 0, generation: 0 })
 
 /**
+ * Unpaid orders give their stock back when somebody looks at the shop, not only
+ * when somebody orders: a sold-out product would otherwise stay sold out.
+ */
+function releaseExpiredStock(): void {
+  if (process.env.NEXT_PHASE === 'phase-production-build') return
+  // Imported late because order-service itself uses this module.
+  void import('./order-service')
+    .then(async ({ expireUnpaidOrders }) => expireUnpaidOrders(await getDb()))
+    .catch((e: Error) => console.error('[catalog] releasing expired orders failed:', e.message))
+}
+
+/**
  * Visible products with customer-needed fields only. Cached in-process for a
  * few seconds; treat the result as read-only. Throws when the database is
  * unreachable and nothing was cached yet.
@@ -146,6 +158,7 @@ export async function getPublicCatalog(): Promise<AdminProduct[]> {
   if (cache.value && Date.now() - cache.loadedAt < PUBLIC_TTL_MS) return cache.value
   if (cache.pending) return cache.pending
 
+  releaseExpiredStock()
   const generation = cache.generation
   const pending = Promise.all([readAll(), disabledCategories()])
     .then(([docs, disabled]) => {
@@ -187,8 +200,19 @@ async function unitsSold(): Promise<Map<number, number>> {
   return new Map(rows.map((r) => [Number(r._id), r.units]))
 }
 
+/** Units taken off `stock` for orders that have not left the shop yet. */
+async function unitsHeld(): Promise<Map<number, number>> {
+  const rows = await (await productsCollection())
+    .aggregate<{ _id: number; units: number }>([
+      { $match: { 'reservations.0': { $exists: true } } },
+      { $project: { units: { $sum: '$reservations.quantity' } } },
+    ])
+    .toArray()
+  return new Map(rows.map((r) => [r._id, r.units]))
+}
+
 /** Every product, hidden ones included, with real units sold. Admin only. */
 export async function getAdminCatalog(): Promise<AdminProduct[]> {
-  const [docs, sold] = await Promise.all([readAll(), unitsSold()])
-  return docs.map((doc) => ({ ...normalize(doc), sales: sold.get(doc._id) ?? 0 }))
+  const [docs, sold, held] = await Promise.all([readAll(), unitsSold(), unitsHeld()])
+  return docs.map((doc) => ({ ...normalize(doc), sales: sold.get(doc._id) ?? 0, held: held.get(doc._id) ?? 0 }))
 }

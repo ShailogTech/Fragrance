@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { serverErrorResponse } from '@/lib/server-auth'
+import { readTextBody, serverErrorResponse } from '@/lib/server-auth'
 import { applyPaymentEvent } from '@/lib/order-service'
 import { getPaymentProvider, PaymentSignatureError } from '@/lib/payments'
 
@@ -12,7 +12,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const provider = getPaymentProvider(req)
   if (!provider || provider.id !== id) return NextResponse.json({ ok: false }, { status: 404 })
   try {
-    const event = await provider.parseWebhook(req.headers, await req.text())
+    const event = await provider.parseWebhook(req.headers, await readTextBody(req, 256 * 1024))
     const result = event ? await applyPaymentEvent(event) : 'ignored'
     return NextResponse.json({ ok: true, result })
   } catch (e) {

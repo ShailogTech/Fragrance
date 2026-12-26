@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { authErrorResponse, requireAdmin } from '@/lib/server-auth'
+import { AuthError, authErrorResponse, readJsonObject, requireAdmin } from '@/lib/server-auth'
 import { sendTestEmail } from '@/lib/mailer'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     return authErrorResponse(e)
   }
   try {
-    const body = (await req.json().catch(() => null)) as { to?: unknown } | null
+    const body = (await readJsonObject(req)) as { to?: unknown } | null
     const to = typeof body?.to === 'string' ? body.to.trim() : ''
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) {
       return NextResponse.json({ ok: false, error: 'Enter one valid recipient email.' }, { status: 400 })
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     await sendTestEmail(to)
     return NextResponse.json({ ok: true })
   } catch (e) {
+    if (e instanceof AuthError) return authErrorResponse(e)
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 502 })
   }
 }

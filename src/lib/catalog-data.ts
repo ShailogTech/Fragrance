@@ -65,6 +65,8 @@ export interface AdminProduct {
   price: string // discounted selling price used for billing/checkout, e.g. "₹150"
   mrp?: string // actual printed price / MRP shown struck through, e.g. "₹210"
   stock: number
+  /** Units in paid or unpaid open orders, already taken off `stock`. Admin list only. */
+  held?: number
   status: string
   sales: number
   rating: number

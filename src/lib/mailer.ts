@@ -7,6 +7,9 @@
 
 import nodemailer, { type Transporter } from 'nodemailer'
 import { ADMIN_EMAILS } from './auth-core'
+import { recordActivity } from './activity-log'
+import { RESET_TTL_MINUTES } from './password-reset'
+import { SITE_URL } from './seo'
 import { getSettings, type EmailSettings } from './settings'
 
 export interface MailOrderView {
@@ -37,6 +40,9 @@ async function getTransport(): Promise<{ cfg: EmailSettings; transporter: Transp
         host: cfg.smtpHost,
         port: cfg.smtpPort || 587,
         secure: cfg.smtpSecure,
+        // Never send the password over a connection that is not encrypted,
+        // except to a mail server on this machine.
+        requireTLS: !cfg.smtpSecure && !/^(localhost|127\.0\.0\.1)$/.test(cfg.smtpHost),
         auth: { user: cfg.username, pass: cfg.password },
         connectionTimeout: 10_000,
         greetingTimeout: 10_000,
@@ -45,6 +51,12 @@ async function getTransport(): Promise<{ cfg: EmailSettings; transporter: Transp
     }
   }
   return cachedTransport
+}
+
+/** Address for links. Older settings may still hold the localhost default. */
+function shopUrl(cfg: EmailSettings): string {
+  const saved = (cfg.siteUrl || '').replace(/\/+$/, '')
+  return saved && !/^https?:\/\/(localhost|127\.)/i.test(saved) ? saved : SITE_URL
 }
 
 export async function isEmailConfigured(): Promise<boolean> {
@@ -66,6 +78,13 @@ async function send(to: string, subject: string, html: string, text: string): Pr
     html,
     text,
   })
+}
+
+/** An email never holds up an order, but the shop must see that it did not go out. */
+async function reportFailure(what: string, orderId: string, e: unknown): Promise<void> {
+  const reason = (e as Error).message
+  console.warn(`[email] ${what} for ${orderId} failed:`, reason)
+  await recordActivity({ type: 'order', label: `${what} for #${orderId} was not sent`, detail: reason.slice(0, 200), target: 'orders' })
 }
 
 function sanitizeHeader(value: string): string {
@@ -137,7 +156,7 @@ export async function sendOrderConfirmation(order: MailOrderView): Promise<void>
       `Order ${order.id} confirmed. Total ₹${order.total}. We'll email tracking when it ships.`,
     )
   } catch (e) {
-    console.warn(`[email] confirmation for ${order.id} failed:`, (e as Error).message)
+    await reportFailure('Order confirmation', order.id, e)
   }
 }
 
@@ -163,7 +182,7 @@ export async function sendOwnerNewOrderAlert(order: MailOrderView): Promise<void
       `New order ${order.id}, ₹${order.total}, from ${order.customer?.name || order.customer?.email || 'customer'}.`,
     )
   } catch (e) {
-    console.warn(`[email] owner alert for ${order.id} failed:`, (e as Error).message)
+    await reportFailure('Your new-order alert', order.id, e)
   }
 }
 
@@ -172,7 +191,7 @@ export async function sendShippingNotification(order: MailOrderView): Promise<vo
   const to = order.customer?.email
   if (!to || !(await isEmailConfigured())) return
   const t = (await getTransport())!
-  const trackLink = `${(t.cfg.siteUrl || '').replace(/\/+$/, '')}/dashboard`
+  const trackLink = `${shopUrl(t.cfg)}/dashboard`
   try {
     await send(
       to,
@@ -192,8 +211,32 @@ export async function sendShippingNotification(order: MailOrderView): Promise<vo
       `Your order ${order.id} has shipped${order.shipping?.awbCode ? ` (tracking ${order.shipping.awbCode})`.trim() : ''}. Track it at ${trackLink}`,
     )
   } catch (e) {
-    console.warn(`[email] shipping notice for ${order.id} failed:`, (e as Error).message)
+    await reportFailure('Shipping notice', order.id, e)
   }
+}
+
+/**
+ * Customer: link to choose a new password. Throws on failure. The address of
+ * the site comes from the settings, never from the request, so nobody can make
+ * this email point to their own server.
+ */
+export async function sendPasswordReset(to: string, name: string, token: string): Promise<void> {
+  const t = await getTransport()
+  if (!t) return
+  const link = `${shopUrl(t.cfg)}/reset-password#token=${token}`
+  await send(
+    to,
+    'Choose a new password — Shri Fragrance',
+    wrap(`
+      <p>Vanakkam${name ? ` ${escapeHtml(name)}` : ''},</p>
+      <p>Somebody asked to reset the password of your Shri Fragrance account.</p>
+      <p style="margin:16px 0">
+        <a href="${escapeHtml(link)}" style="background:#5E121B;color:#fff;padding:10px 22px;border-radius:8px;
+           text-decoration:none;font-weight:bold;display:inline-block">Choose a new password</a>
+      </p>
+      <p>The link works once, for ${RESET_TTL_MINUTES} minutes. If this was not you, ignore this email: your password stays the same.</p>`),
+    `Choose a new password: ${link}\n\nThe link works once, for ${RESET_TTL_MINUTES} minutes. If this was not you, ignore this email.`,
+  )
 }
 
 /** Admin: verify the SMTP settings with a test message. Throws on failure. */

@@ -55,6 +55,11 @@ function LoginInner() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/forgot-password" className="inline-block py-2 font-semibold text-[#8A5A1C] underline underline-offset-2">
+            Forgot password?
+          </Link>
+        </p>
         <SubmitButton busy={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</SubmitButton>
       </form>
 

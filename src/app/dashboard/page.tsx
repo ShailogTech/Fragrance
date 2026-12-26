@@ -130,6 +130,7 @@ const STATUS_STYLES: Record<string, { className: string; icon: React.ComponentTy
   Shipped: { className: 'bg-blue-50 text-blue-700 border-blue-200', icon: Truck },
   Delivered: { className: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
   Cancelled: { className: 'bg-red-50 text-red-700 border-red-200', icon: XCircle },
+  Returned: { className: 'bg-stone-50 text-stone-700 border-stone-200', icon: Package },
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -147,9 +148,11 @@ function StatusBadge({ status }: { status: string }) {
 
 /** What the customer should know about the money, or null when it is settled. */
 function paymentNote(order: StoredOrder): string | null {
-  if (order.paymentInfo?.refundDue) {
-    return 'Refund due: this order was cancelled after you paid. The store will return your payment.'
+  const { refundDue, refund } = order.paymentInfo ?? {}
+  if (refundDue) {
+    return `Refund due: this order was ${order.status === 'Returned' ? 'returned' : 'cancelled after you paid'}. ${refund ? `₹${refund.amount.toLocaleString('en-IN')} is already refunded, the rest will follow.` : 'The store will return your payment.'}`
   }
+  if (refund) return `Refunded: ₹${refund.amount.toLocaleString('en-IN')}. Reference: ${refund.references.join(', ')}.`
   if (order.status === 'Pending Payment') {
     return order.paymentInfo?.status === 'failed'
       ? 'Payment was not completed. You have not been charged.'

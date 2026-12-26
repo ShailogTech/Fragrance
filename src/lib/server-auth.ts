@@ -9,11 +9,13 @@
 //
 // Server-only — never import from a client component.
 
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { ObjectId, type Collection } from 'mongodb'
 import { NextResponse } from 'next/server'
 import {
+  ADMIN_EMAILS,
   accountRole,
+  isAdminEmail,
   newTokenVersion,
   signDevice,
   signToken,
@@ -87,16 +89,37 @@ export function assertSameOrigin(req: Request): void {
   throw new AuthError(403, 'This request was blocked because it came from another site.')
 }
 
+/**
+ * Read a request body of limited size. Counts while reading, because the
+ * Content-Length header may be missing: parsing a huge body would block the
+ * one process that serves everybody.
+ */
+export async function readTextBody(req: Request, maxBytes: number): Promise<string> {
+  const tooLarge = () => new AuthError(413, 'Request is too large.')
+  if (Number(req.headers.get('content-length')) > maxBytes) throw tooLarge()
+  const reader = req.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {})
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
 /** Read a small JSON object body; anything else is a 400/413, never a crash. */
 export async function readJsonObject(
   req: Request,
   maxBytes = 64 * 1024,
 ): Promise<Record<string, unknown>> {
-  if (Number(req.headers.get('content-length')) > maxBytes) {
-    throw new AuthError(413, 'Request is too large.')
-  }
-  const text = await req.text()
-  if (text.length > maxBytes) throw new AuthError(413, 'Request is too large.')
+  const text = await readTextBody(req, maxBytes)
   let body: unknown
   try {
     body = JSON.parse(text)
@@ -109,21 +132,42 @@ export async function readJsonObject(
   return body as Record<string, unknown>
 }
 
+// Only the signed part counts: the last character of the signature can be
+// changed without making the token invalid.
+const revokedKey = (token: string) => createHash('sha256').update(token.slice(0, token.lastIndexOf('.'))).digest('hex')
+type RevokedSession = { _id: string; expiresAt: Date }
+let revokedIndex: Promise<unknown> | null = null
+
+/** End this one session on the server, so that a copied token is useless too. */
+export async function revokeSession(req: Request): Promise<void> {
+  const token = bearerToken(req) ?? cookieValue(req, SESSION_COOKIE)
+  const claims = token && verifyToken(token)
+  if (!token || !claims || !isMongoConfigured) return
+  const revoked = (await getDb()).collection<RevokedSession>('revoked_sessions')
+  revokedIndex ??= revoked.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }).catch(() => (revokedIndex = null))
+  await revoked.updateOne({ _id: revokedKey(token) }, { $set: { expiresAt: new Date(claims.exp * 1000) } }, { upsert: true })
+}
+
 // A token is only as valid as the account it was issued for: the user must
 // still exist and carry the same token version, so deleting the account or
 // changing its password ends every one of its sessions at once. E-mail and role
 // come from the account too, so a token never outlives a change to either.
 // A database failure throws (→ 500): reporting it as an invalid session would
 // sign everybody out during an outage.
-async function currentAccount(claims: TokenClaims): Promise<UserDoc | null> {
+async function currentAccount(claims: TokenClaims, token: string): Promise<UserDoc | null> {
   if (!isMongoConfigured) throw new AuthError(503, 'Sign-in is temporarily unavailable.')
   if (!ObjectId.isValid(claims.sub)) return null
   const db = await getDb()
-  const user = await db.collection<UserDoc>('users').findOne(
-    { _id: new ObjectId(claims.sub) },
-    { projection: { tokenVersion: 1, email: 1, name: 1, role: 1 } },
-  )
-  return user && user.tokenVersion === claims.tv ? user : null
+  const [user, revoked] = await Promise.all([
+    db.collection<UserDoc>('users').findOne(
+      { _id: new ObjectId(claims.sub) },
+      { projection: { tokenVersion: 1, email: 1, name: 1, role: 1 } },
+    ),
+    db.collection<RevokedSession>('revoked_sessions').findOne({ _id: revokedKey(token) }),
+  ])
+  // The proxy trusts the role in the token, so one that no longer matches the
+  // account must end: the two would send the visitor back and forth.
+  return user && !revoked && user.tokenVersion === claims.tv && accountRole(user) === claims.role ? user : null
 }
 
 /**
@@ -139,7 +183,7 @@ export async function requireUser(req: Request): Promise<VerifiedUser | null> {
   if (!bearer) assertSameOrigin(req)
 
   const claims = verifyToken(token)
-  const account = claims && (await currentAccount(claims))
+  const account = claims && (await currentAccount(claims, token))
   if (!claims || !account) {
     throw new AuthError(401, 'Invalid or expired session. Please sign in again.')
   }
@@ -187,6 +231,7 @@ export function authErrorResponse(e: unknown): NextResponse {
  * the client gets a message that reveals nothing about the inside.
  */
 export function serverErrorResponse(e: unknown, context: string): NextResponse {
+  if (e instanceof AuthError) return authErrorResponse(e)
   console.error(`[api] ${context}:`, e)
   return NextResponse.json(
     { ok: false, error: 'Something went wrong on our side. Please try again.' },
@@ -290,6 +335,9 @@ const perAccount = createLimiter('sign-in:account', 10, SIGN_IN_WINDOW_MS)
 const perDevice = createLimiter('sign-in:device', 10, SIGN_IN_WINDOW_MS)
 const reauth = createLimiter('sign-in:reauth', 10, SIGN_IN_WINDOW_MS)
 
+/** Accounts created later never become admin by their address alone. */
+const ROLE_REQUIRED_SINCE = new Date('2026-12-27T00:00:00Z')
+
 const DEVICE_COOKIE = 'shri_device'
 const DEVICE_TTL_SECONDS = 365 * 24 * 60 * 60
 
@@ -356,7 +404,24 @@ export async function passwordSignIn(req: Request, options: { adminOnly?: boolea
     const users = (await getDb()).collection<UserDoc>('users')
     const user = await users.findOne({ email })
     const passwordOk = await verifyPassword(password, user?.passwordHash)
-    if (!user || !passwordOk || (options.adminOnly && accountRole(user) !== 'admin')) {
+    if (!user || !passwordOk) {
+      return NextResponse.json({ ok: false, error: 'Incorrect email or password.' }, { status: 401 })
+    }
+    // Until this version the listed address alone made an account the admin's.
+    // Such an account keeps that right only while the shop has no other admin,
+    // so that the update cannot lock the owner out. Everybody else needs
+    // scripts/seed-admin.mjs (see accountRole).
+    if (
+      user.role !== 'admin' &&
+      isAdminEmail(email) &&
+      !(user.createdAt >= ROLE_REQUIRED_SINCE) &&
+      !(await users.findOne({ role: 'admin', email: { $in: [...ADMIN_EMAILS] } }, { projection: { _id: 1 } }))
+    ) {
+      console.warn('[auth] admin role stored for an account from before roles were required')
+      await users.updateOne({ _id: user._id }, { $set: { role: 'admin' } })
+      user.role = 'admin'
+    }
+    if (options.adminOnly && accountRole(user) !== 'admin') {
       return NextResponse.json({ ok: false, error: 'Incorrect email or password.' }, { status: 401 })
     }
     perAddress.refund(address)
@@ -379,6 +444,9 @@ export async function passwordSignIn(req: Request, options: { adminOnly?: boolea
     return authErrorResponse(e)
   }
 }
+
+/** After a password reset the earlier wrong tries no longer count. */
+export const resetSignInLimit = (email: string) => perAccount.reset(email)
 
 /** Re-check the password of a signed-in user before a sensitive change. */
 export async function confirmPassword(user: UserDoc, password: unknown): Promise<void> {

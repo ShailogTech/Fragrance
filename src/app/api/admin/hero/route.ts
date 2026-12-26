@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { isMongoConfigured } from '@/lib/mongodb'
 import { getHeroAdminRecord, HeroValidationError, publishHero, saveHeroDraft } from '@/lib/hero'
-import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, readJsonObject, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,9 +48,9 @@ export async function PUT(req: Request) {
 
   let body: { action?: unknown; config?: unknown }
   try {
-    body = (await req.json()) as { action?: unknown; config?: unknown }
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON body.' }, { status: 400 })
+    body = (await readJsonObject(req, 256 * 1024)) as { action?: unknown; config?: unknown }
+  } catch (e) {
+    return authErrorResponse(e)
   }
 
   const action = body?.action

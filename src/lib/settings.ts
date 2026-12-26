@@ -79,6 +79,7 @@ export function publicSettings(s: StoreSettings) {
           fromAddress: s.email.fromAddress,
           ownerEmail: s.email.ownerEmail,
           siteUrl: s.email.siteUrl,
+          hasPassword: Boolean(s.email.password),
         }
       : null,
   }

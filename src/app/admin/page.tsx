@@ -10,7 +10,8 @@ import InventoryTab from './_components/InventoryTab'
 import CouponsTab from './_components/CouponsTab'
 import ReviewsTab from './_components/ReviewsTab'
 import ReportsTab from './_components/ReportsTab'
-import OrderStatusControl, { RefundDueBadge, type TrackingInput } from './_components/OrderStatusControl'
+import OrderStatusControl, { RefundDueBadge, SettleControl, type TrackingInput } from './_components/OrderStatusControl'
+import EmailSettingsCard from './_components/EmailSettingsCard'
 import { downloadCsv } from './_components/csv'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
@@ -324,7 +325,7 @@ function OrderStatusBadge({ status, compact = false }: { status: string; compact
               ? 'bg-slate-100 text-slate-700 border-slate-300'
             : status === 'Confirmed'
               ? 'bg-[#EAE4FF] text-[#4C3AA8] border-[#D4C9FC]'
-              : status === 'Cancelled'
+              : status === 'Cancelled' || status === 'Returned'
                 ? 'bg-[#FDE4E4] text-[#B91C1C] border-[#F8C6C6]'
                 : 'bg-[#F4EBDC] text-[#5E121B] border-[#E6DAC4]'
     return (
@@ -1028,6 +1029,13 @@ export default function AdminDashboard() {
   )
 
   // ====== ORDER STATUS UPDATE ======
+  const reloadOrders = useCallback(async () => {
+    const latest = await fetchAllOrdersResult()
+    if (!latest.ok) return
+    setAdminOrders(latest.orders)
+    setOrderDetail((prev) => (prev ? (latest.orders.find((o) => o.id === prev.id) ?? prev) : prev))
+  }, [])
+
   const handleUpdateOrderStatus = useCallback(
     async (orderId: string, nextStatus: string, tracking?: TrackingInput): Promise<boolean> => {
       setUpdatingOrderId(orderId)
@@ -1473,7 +1481,7 @@ export default function AdminDashboard() {
         recentActivities.push({
           label: `New order #${o.id}`,
           time: formatRelativeTime(o.createdAt ? new Date(o.createdAt).toISOString() : o.date),
-          tone: o.status === 'Cancelled' ? 'bg-red-500' : 'bg-[#22A06B]',
+          tone: o.status === 'Cancelled' || o.status === 'Returned' ? 'bg-red-500' : 'bg-[#22A06B]',
           target: 'orders',
         })
       }
@@ -2366,6 +2374,7 @@ export default function AdminDashboard() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <OrderStatusBadge status={order.status} compact />
                         <RefundDueBadge order={order} />
+                        <SettleControl order={order} onChanged={reloadOrders} />
                         <OrderStatusControl
                           order={order}
                           busy={updatingOrderId === order.id}
@@ -2990,6 +2999,8 @@ export default function AdminDashboard() {
         </CardContent>
       </Card>
 
+      <EmailSettingsCard />
+
       {/* Admin Password Change */}
       <Card className="border-[#E6DAC4] bg-white shadow-xs">
         <CardHeader className="pb-3">
@@ -3587,7 +3598,7 @@ export default function AdminDashboard() {
                 <p className="text-[10px] text-[#7A5C38]/80 mt-1">Shown struck through on storefront</p>
               </div>
               <div>
-                <label htmlFor="admin-stock-quantity" className="text-xs font-medium text-[#7A5C38] mb-1 block">Stock Quantity</label>
+                <label htmlFor="admin-stock-quantity" className="text-xs font-medium text-[#7A5C38] mb-1 block">Stock to sell (without units held by open orders)</label>
                 <Input
                   id="admin-stock-quantity"
                   type="number"
@@ -4057,6 +4068,7 @@ export default function AdminDashboard() {
                 <div className="flex items-center gap-2">
                   <OrderStatusBadge status={orderDetail.status} compact />
                   <RefundDueBadge order={orderDetail} />
+                  <SettleControl order={orderDetail} onChanged={reloadOrders} />
                   <OrderStatusControl
                     order={orderDetail}
                     busy={updatingOrderId === orderDetail.id}

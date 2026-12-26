@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { MAX_PRICE } from '@/lib/catalog-validation'
 import { normalizeCouponCode } from '@/lib/coupons'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, readJsonObject, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
   if (!isMongoConfigured) return notConfigured()
 
   try {
-    const fields = readCoupon(await req.json().catch(() => null))
+    const fields = readCoupon(await readJsonObject(req))
     if (typeof fields === 'string') return fail(400, fields)
 
     const now = new Date().toISOString()
@@ -149,7 +149,7 @@ export async function PUT(req: Request) {
   if (!isMongoConfigured) return notConfigured()
 
   try {
-    const body = await req.json().catch(() => null)
+    const body = await readJsonObject(req)
     const id = typeof body?.id === 'string' ? body.id.trim() : ''
     if (!id) return fail(400, 'Coupon id is required.')
 

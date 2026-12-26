@@ -41,9 +41,11 @@ export interface StoredOrder {
     refundDue?: boolean
     paidAt?: number
     expiresAt?: number
-    reviewNote?: string
+    reviewNotes?: string[]
+    refund?: { amount: number; references: string[]; at: number }
   }
   courierCancelDue?: string
+  bookingFailed?: boolean
   shipping?: { provider?: string; reference?: string; awbCode?: string; courierName?: string; status?: string }
   customer?: CustomerDetails
   shipment?: ShipmentDetails

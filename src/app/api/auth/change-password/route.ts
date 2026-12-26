@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     // device, including the one making this request.
     await users.updateOne(
       { _id: doc._id },
-      { $set: { passwordHash: await hashPassword(newPassword), tokenVersion: newTokenVersion() } },
+      { $set: { passwordHash: await hashPassword(newPassword), tokenVersion: newTokenVersion() }, $unset: { passwordReset: '' } },
     )
     return clearSessionCookie(NextResponse.json({ ok: true }))
   } catch (e) {

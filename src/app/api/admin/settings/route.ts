@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'
 import { MAX_PRICE } from '@/lib/catalog-validation'
 import { isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
+import { authErrorResponse, readJsonObject, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 import { getSettings, publicSettings, saveSettings } from '@/lib/settings'
 import { ADMIN_EMAILS } from '@/lib/auth-core'
+import { SITE_URL } from '@/lib/seo'
 import { MIN_ORDER_VALUE } from '@/lib/constants'
 
 export const dynamic = 'force-dynamic'
@@ -65,10 +66,9 @@ export async function PUT(req: Request) {
     minOrderValue?: number
   }
   try {
-    body = await req.json()
-    if (!body || typeof body !== 'object') throw new Error('not an object')
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON body.' }, { status: 400 })
+    body = await readJsonObject(req)
+  } catch (e) {
+    return authErrorResponse(e)
   }
 
   if (!isMongoConfigured) return notConfigured()
@@ -139,7 +139,7 @@ export async function PUT(req: Request) {
       const username = (inc.username ?? current.email?.username ?? '').trim()
       const fromAddress = (inc.fromAddress ?? current.email?.fromAddress ?? '').trim()
       const ownerEmail = (inc.ownerEmail ?? current.email?.ownerEmail ?? [...ADMIN_EMAILS][0] ?? '').trim()
-      const siteUrl = (inc.siteUrl ?? current.email?.siteUrl ?? 'http://localhost:3000').trim().replace(/\/+$/, '')
+      const siteUrl = (inc.siteUrl ?? current.email?.siteUrl ?? SITE_URL).trim().replace(/\/+$/, '')
       const smtpPort = Number(inc.smtpPort ?? current.email?.smtpPort ?? 587)
       if (!smtpHost || !username || !fromAddress) {
         return NextResponse.json(
@@ -158,6 +158,13 @@ export async function PUT(req: Request) {
         return NextResponse.json({ ok: false, error: 'SMTP password is required on first setup.' }, { status: 400 })
       }
       const existing = current.email
+      // The stored password only goes to the server it was entered for.
+      if (!password && existing && (smtpHost !== existing.smtpHost || smtpPort !== existing.smtpPort || username !== existing.username)) {
+        return NextResponse.json(
+          { ok: false, error: 'Enter the SMTP password again when you change the host, port or username.' },
+          { status: 400 },
+        )
+      }
       patch.email = {
         smtpHost,
         smtpPort: Number.isFinite(smtpPort) && smtpPort > 0 ? Math.round(smtpPort) : 587,
