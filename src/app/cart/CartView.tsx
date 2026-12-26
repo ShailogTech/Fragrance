@@ -62,11 +62,12 @@ export function CartView({ minOrderValue }: { minOrderValue: number }) {
       <Navbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {!isHydrated ? (
-          <div className="min-h-[60vh]" aria-busy="true">
+          // Own key, so that the browser does not count the swap as a layout shift.
+          <div key="loading" className="min-h-screen" aria-busy="true">
             <h1 className="text-xl font-bold text-[#5E121B]">Your cart</h1>
           </div>
         ) : lines.length === 0 ? (
-          <div className="mx-auto max-w-xl py-14 text-center">
+          <div key="empty" className="mx-auto max-w-xl py-14 text-center">
             <ShoppingBag className="mx-auto mb-5 h-12 w-12 text-[#B88A3B]" aria-hidden="true" />
             <h1 className="text-2xl font-bold text-[#5E121B]">Your cart is empty</h1>
             <p className="mb-6 mt-2 text-sm text-[#6B4A32]">Find a fragrance for your daily pooja, or a combo to gift.</p>

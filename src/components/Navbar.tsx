@@ -383,18 +383,16 @@ export function Navbar() {
     }
   }, [pathname, router, setSearchQuery])
 
-  const renderSuggestionsDropdown = () => {
+  const renderSuggestionsDropdown = (listId: string) => {
     const trimmed = searchQuery.trim()
     if (!suggestionsOpen || !trimmed) return null
 
     return (
       <div
-        role="listbox"
-        aria-label="Product search suggestions"
         className="absolute left-0 right-0 top-full z-[60] mt-2 max-h-[55vh] w-full overflow-hidden rounded-2xl border border-[#D4A853]/45 bg-[#FBF7F0] shadow-2xl"
       >
         <div className="px-3.5 py-2 border-b border-[#E6DAC4] flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7A5C38] bg-white/80">
-          <span>
+          <span role="status">
             {`${searchResults.length} matching ${searchResults.length === 1 ? 'product' : 'products'}`}
           </span>
         </div>
@@ -417,13 +415,14 @@ export function Navbar() {
             </Link>
           </div>
         ) : (
-          <ul className="max-h-[65vh] overflow-y-auto divide-y divide-[#E6DAC4]/75 bg-white">
+          <ul id={listId} role="listbox" aria-label="Product suggestions" className="max-h-[65vh] overflow-y-auto divide-y divide-[#E6DAC4]/75 bg-white">
             {searchResults.map((item, idx) => {
               const active = idx === highlightedIndex
               return (
-                <li key={item.id} role="option" aria-selected={active}>
+                <li key={item.id} id={`${listId}-${idx}`} role="option" aria-selected={active}>
                   <button
                     type="button"
+                    tabIndex={-1}
                     onClick={() => handleSelectSuggestion(item)}
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer ${
@@ -497,7 +496,7 @@ export function Navbar() {
         {displaySession ? (
           <>
             <div className="border-b border-[#E6DAC4] bg-white/60 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9A6B2E]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#85591F]">
                 Signed in
               </p>
               <p className="mt-0.5 truncate text-sm font-semibold text-[#5E121B]">
@@ -603,11 +602,10 @@ export function Navbar() {
               href="/"
               onClick={closeOverlayForNav}
               className="flex shrink-0 items-center gap-3"
-              aria-label="Shri Fragrance Home"
-            >
+                          >
               <Image
                 src={BRAND_LOGO_URL}
-                alt="Shri Fragrance"
+                alt=""
                 width={56}
                 height={44}
                 priority
@@ -617,7 +615,7 @@ export function Navbar() {
                 <span className="whitespace-nowrap text-[17px] font-semibold tracking-[0.08em] text-[#5E121B] xl:text-[19px]">
                   SHRI FRAGRANCE
                 </span>
-                <span className="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#9A6B2E] xl:text-[10.5px]">
+                <span className="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#85591F] xl:text-[10.5px]">
                   Since 2025
                 </span>
               </span>
@@ -662,8 +660,11 @@ export function Navbar() {
                     }
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  aria-label="Search fragrances and categories"
-                  aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
+                  role="combobox"
+                  aria-label="Search products"
+                  aria-expanded={suggestionsOpen && searchResults.length > 0}
+                  aria-controls="search-options"
+                  aria-activedescendant={suggestionsOpen && highlightedIndex >= 0 ? `search-options-${highlightedIndex}` : undefined}
                   aria-autocomplete="list"
                   className="h-[52px] w-full rounded-full border-2 border-[#D4A853]/45 bg-white pl-[52px] pr-28 text-[15px] text-[#2D1410] shadow-[0_6px_18px_-12px_rgba(94,18,27,0.35)] transition-colors placeholder:text-[#7A5C38]/70 focus:border-[#5E121B] xl:text-base"
                 />
@@ -687,7 +688,7 @@ export function Navbar() {
                   <Search className="h-[18px] w-[18px]" />
                 </button>
               </form>
-              {renderSuggestionsDropdown()}
+              {renderSuggestionsDropdown('search-options')}
             </div>
 
             {/* Right: Account menu (contains Wishlist + Sign Out) + Cart */}
@@ -715,7 +716,6 @@ export function Navbar() {
                     }
                     setAccountMenuOpen((v) => !v)
                   }}
-                  aria-label="Account menu"
                   aria-haspopup="menu"
                   aria-expanded={accountMenuOpen}
                   className={`inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-left transition-colors xl:px-4 ${
@@ -729,6 +729,7 @@ export function Navbar() {
                     {displayWishlistCount > 0 && (
                       <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#B88A3B] px-1 text-[9px] font-bold leading-none text-white tabular-nums">
                         {displayWishlistCount}
+                        <span className="sr-only"> in wishlist,</span>
                       </span>
                     )}
                   </span>
@@ -767,13 +768,13 @@ export function Navbar() {
               <Link
                 href="/cart"
                 onClick={closeOverlayForNav}
-                aria-label={displayCartCount > 0 ? `Cart, ${displayCartCount} items` : 'Cart'}
+                aria-label={displayCartCount > 0 ? `Your bag, cart, ${displayCartCount} items` : 'Your bag, cart'}
                 className="inline-flex h-12 items-center gap-2.5 rounded-xl border border-[#E6DAC4] bg-white/65 px-3.5 text-[#3D1D17] transition-colors hover:border-[#D4A853]/60 hover:bg-white hover:text-[#5E121B] xl:px-4"
               >
                 <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#5E121B]/8 text-[#5E121B]">
                   <ShoppingBag className="h-[20px] w-[20px] shrink-0" />
                   {displayCartCount > 0 && (
-                    <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#5E121B] px-1 text-[10px] font-bold leading-none text-[#FAF6EE] tabular-nums">
+                    <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#5E121B] px-1 text-[10px] font-bold leading-none text-[#FAF6EE] tabular-nums">
                       {displayCartCount}
                     </span>
                   )}
@@ -1099,8 +1100,11 @@ export function Navbar() {
                     }
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  aria-label="Search fragrances and categories"
-                  aria-expanded={suggestionsOpen && searchQuery.trim().length > 0}
+                  role="combobox"
+                  aria-label="Search products"
+                  aria-expanded={suggestionsOpen && searchResults.length > 0}
+                  aria-controls="search-options-mobile"
+                  aria-activedescendant={suggestionsOpen && highlightedIndex >= 0 ? `search-options-mobile-${highlightedIndex}` : undefined}
                   aria-autocomplete="list"
                   className="h-9 rounded-full border border-[#E6DAC4] bg-white pl-8.5 pr-16 text-[13px] text-[#2D1410] shadow-none transition-colors placeholder:text-[#7A5C38]/65 focus:border-[#5E121B]"
                 />
@@ -1124,7 +1128,7 @@ export function Navbar() {
                   <Search className="h-3.5 w-3.5" />
                 </button>
               </form>
-              {renderSuggestionsDropdown()}
+              {renderSuggestionsDropdown('search-options-mobile')}
             </div>
       </div>
 
