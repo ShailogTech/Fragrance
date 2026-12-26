@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Shri Fragrance',
     short_name: 'Shri Fragrance',
     description:
-      'Premium handcrafted agarbathi, sambrani cups, and traditional South Indian pooja essentials since 1948.',
+      'Premium handcrafted agarbathi, sambrani cups, and traditional South Indian pooja essentials.',
     start_url: '/',
     display: 'standalone',
     background_color: '#FAF6EE',
