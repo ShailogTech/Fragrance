@@ -4,7 +4,7 @@
 
 export const ADMIN_PRODUCTS_KEY = 'shri:admin:products'
 export const CATALOG_VERSION_KEY = 'shri:admin:catalog_version'
-export const CATALOG_VERSION = 'v11-photoshoot-02-images'
+export const CATALOG_VERSION = 'v12-no-placeholder-figures'
 
 export const BRAND_LOGO_URL =
   '/assets/aistudio/WhatsApp_Image_2026-09-09_at_11.48.19_AM_02f77946.png'
@@ -95,8 +95,6 @@ interface SeedProductInput {
   image?: string
   keywords?: string[]
   stock?: number
-  sales?: number
-  rating?: number
   status?: string
   visible?: boolean
   showOnHomepage?: boolean
@@ -152,8 +150,9 @@ function seedProduct(input: SeedProductInput): AdminProduct {
     ...(input.mrp ? { mrp: input.mrp } : {}),
     stock: input.stock ?? 100,
     status: input.status ?? 'Active',
-    sales: input.sales ?? 80,
-    rating: input.rating ?? 4.8,
+    // Real figures only: these fill in from orders and customer ratings.
+    sales: 0,
+    rating: 0,
     ...(input.image ? { image: input.image, images: [input.image] } : {}),
     description: input.description ?? defaultDescription,
     benefits: input.benefits ?? defaultBenefits,
@@ -179,8 +178,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹150',
     mrp: '₹210',
     stock: 150,
-    sales: 264,
-    rating: 4.9,
     image: '/assets/aistudio/image_03d49030.png',
     sortOrder: 1,
     showOnHomepage: true,
@@ -196,8 +193,6 @@ export const adminProductsSeed: AdminProduct[] = [
     subcategory: 'Sambrani',
     price: '₹50',
     stock: 300,
-    sales: 340,
-    rating: 4.9,
     image: '/assets/aistudio/image_969cdce9.png',
     visible: false,
     showOnHomepage: false,
@@ -212,8 +207,6 @@ export const adminProductsSeed: AdminProduct[] = [
     subcategory: 'Gift Hampers',
     price: '₹699',
     stock: 80,
-    sales: 195,
-    rating: 4.9,
     image: '/assets/aistudio/image_236a1368.png',
     visible: false,
     showOnHomepage: false,
@@ -228,8 +221,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹150',
     mrp: '₹225',
     stock: 180,
-    sales: 285,
-    rating: 4.8,
     image: '/assets/aistudio/image_89db4973.png',
     sortOrder: 3,
     showOnHomepage: true,
@@ -246,8 +237,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹200',
     mrp: '₹300',
     stock: 160,
-    sales: 210,
-    rating: 4.8,
     image: '/assets/aistudio/image_7223406a.png',
     sortOrder: 4,
     showOnHomepage: true,
@@ -264,8 +253,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹100',
     mrp: '₹120',
     stock: 220,
-    sales: 312,
-    rating: 4.9,
     image: '/assets/aistudio/image_b8350062.png',
     sortOrder: 5,
     showOnHomepage: false,
@@ -282,8 +269,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹150',
     mrp: '₹210',
     stock: 140,
-    sales: 248,
-    rating: 4.9,
     image: '/assets/aistudio/image_5195317e.png',
     sortOrder: 2,
     showOnHomepage: true,
@@ -300,8 +285,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 175,
-    sales: 230,
-    rating: 4.9,
     image: '/images/products/sambarani-02-photoshoot.jpg',
     sortOrder: 12,
     isBestSeller: false,
@@ -316,8 +299,6 @@ export const adminProductsSeed: AdminProduct[] = [
     subcategory: 'Deepam & Pooja',
     price: '₹249',
     stock: 110,
-    sales: 142,
-    rating: 4.8,
     image: '/images/drive/karthigai-deepam.png',
     visible: false,
     showOnHomepage: false,
@@ -332,8 +313,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 210,
-    sales: 198,
-    rating: 4.7,
     image: '/images/products/champa-02-photoshoot.jpg',
     sortOrder: 7,
     isBestSeller: true,
@@ -349,8 +328,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 260,
-    sales: 276,
-    rating: 4.9,
     image: '/images/products/jasmine-02-photoshoot.jpg',
     sortOrder: 8,
     isBestSeller: true,
@@ -366,8 +343,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 165,
-    sales: 154,
-    rating: 4.7,
     image: '/images/products/lavender-02-photoshoot.jpg',
     sortOrder: 9,
     isBestSeller: false,
@@ -383,8 +358,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 145,
-    sales: 168,
-    rating: 4.8,
     image: '/images/products/thalampoo-02-photoshoot.jpg',
     sortOrder: 11,
     isBestSeller: false,
@@ -400,8 +373,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 200,
-    sales: 188,
-    rating: 4.8,
     image: '/images/products/rose-02-photoshoot.jpg',
     sortOrder: 10,
     isBestSeller: true,
@@ -417,8 +388,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 190,
-    sales: 170,
-    rating: 4.8,
     image: '/images/products/sandal-02-photoshoot.jpg',
     sortOrder: 13,
     isBestSeller: false,
@@ -434,8 +403,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹20',
     mrp: '₹20',
     stock: 180,
-    sales: 162,
-    rating: 4.8,
     image: '/images/products/javathu-02-photoshoot.jpg',
     sortOrder: 14,
     isBestSeller: false,
@@ -451,8 +418,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹70',
     stock: 130,
-    sales: 150,
-    rating: 4.8,
     image: '/images/products/chandana-raaja-02-photoshoot.jpg',
     sortOrder: 15,
     isBestSeller: true,
@@ -468,8 +433,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹70',
     stock: 135,
-    sales: 148,
-    rating: 4.8,
     image: '/images/products/raja-parimala-champa-02-photoshoot.jpg',
     sortOrder: 16,
     isBestSeller: false,
@@ -485,8 +448,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹70',
     stock: 130,
-    sales: 146,
-    rating: 4.8,
     image: '/images/products/divya-gandha-02-photoshoot.jpg',
     sortOrder: 18,
     isBestSeller: false,
@@ -502,8 +463,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹100',
     mrp: '₹100',
     stock: 140,
-    sales: 190,
-    rating: 4.9,
     image: '/images/products/chandan-02-photoshoot.jpg',
     sortOrder: 17,
     isBestSeller: true,
@@ -519,8 +478,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹70',
     stock: 130,
-    sales: 152,
-    rating: 4.8,
     image: '/images/products/sakthi-02-photoshoot.jpg',
     sortOrder: 19,
     isBestSeller: false,
@@ -536,8 +493,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹70',
     stock: 130,
-    sales: 150,
-    rating: 4.8,
     image: '/images/products/mukthi-02-photoshoot.jpg',
     sortOrder: 20,
     isBestSeller: false,
@@ -553,8 +508,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹70',
     stock: 130,
-    sales: 148,
-    rating: 4.8,
     image: '/images/products/bhakthi.jpg',
     sortOrder: 21,
     isBestSeller: false,
@@ -570,8 +523,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹150',
     mrp: '₹210',
     stock: 100,
-    sales: 160,
-    rating: 4.9,
     image: '/images/products/divine-fragrance-collections-02-photoshoot.jpg',
     sortOrder: 6,
     showOnHomepage: false,
@@ -588,8 +539,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹50',
     mrp: '₹120',
     stock: 120,
-    sales: 110,
-    rating: 4.8,
     image: '/images/products/turmeric-cup.jpg',
     sortOrder: 24,
     isBestSeller: false,
@@ -605,8 +554,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹50',
     mrp: '₹120',
     stock: 120,
-    sales: 108,
-    rating: 4.8,
     image: '/images/products/chandanmala-cup.jpg',
     sortOrder: 25,
     isBestSeller: false,
@@ -622,8 +569,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹400',
     mrp: '₹1000',
     stock: 60,
-    sales: 95,
-    rating: 4.9,
     image: '/images/products/big-stick-5-feet.jpg',
     sortOrder: 22,
     isBestSeller: false,
@@ -639,8 +584,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹250',
     mrp: '₹500',
     stock: 80,
-    sales: 88,
-    rating: 4.8,
     image: '/images/products/big-stick-2-5-feet.jpg',
     sortOrder: 23,
     isBestSeller: false,
@@ -656,8 +599,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹300',
     mrp: '₹400',
     stock: 100,
-    sales: 60,
-    rating: 4.8,
     image: '/images/products/gift-box.jpg',
     sortOrder: 26,
     isBestSeller: false,
@@ -675,8 +616,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹80',
     mrp: '₹100',
     stock: 100,
-    sales: 65,
-    rating: 4.8,
     image: '/images/products/white-loban.jpg',
     sortOrder: 27,
     isBestSeller: false,
@@ -700,8 +639,6 @@ export const adminProductsSeed: AdminProduct[] = [
     price: '₹60',
     mrp: '₹80',
     stock: 100,
-    sales: 70,
-    rating: 4.8,
     image: '/images/products/tikki.jpg',
     sortOrder: 28,
     isBestSeller: false,
@@ -759,8 +696,8 @@ export interface ProductDetailsView {
   stock: number
   inStock: boolean
   status: string
+  /** Average of real customer ratings; 0 when there are none. */
   rating: number
-  reviews: number
   image: string
   images: string[]
   description: string
@@ -769,7 +706,6 @@ export interface ProductDetailsView {
   burnTime: string
   weight: string
   numberOfSticks?: number
-  offers: string[]
 }
 
 export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetailsView {
@@ -783,19 +719,6 @@ export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetail
   const inStock = status !== 'Out of Stock' && stock > 0
   const images = resolveProductImages(p, index)
 
-  const defaultDesc =
-    parentCategory === 'Sambrani Cups'
-      ? `${p.name} is handcrafted with pure natural resins and traditional South Indian botanicals to bring an authentic temple aroma into your home.`
-      : parentCategory === 'Combos'
-        ? `${p.name} brings together thoughtfully paired Shri Fragrance blends crafted in small batches from sacred temple traditions.`
-        : `${p.name} is hand-rolled with natural botanicals and sacred temple fragrance oils for a clean, calming daily prayer experience.`
-
-  const defaultBenefits = [
-    'Crafted using heritage South Indian temple fragrance traditions since 1948',
-    'Charcoal-free, low-smoke formulation for comfortable indoor rituals',
-    'Small-batch quality packed to preserve freshness and natural aroma',
-  ]
-
   return {
     id: p.id,
     name: p.name,
@@ -806,32 +729,38 @@ export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetail
     stock,
     inStock,
     status,
-    rating: p.rating ?? seed?.rating ?? 4.8,
-    reviews: p.sales ?? seed?.sales ?? 0,
+    rating: p.rating || 0,
     image: images[0],
     images,
-    description: p.description || seed?.description || defaultDesc,
-    benefits: (p.benefits && p.benefits.length > 0 ? p.benefits : seed?.benefits) ?? defaultBenefits,
-    fragranceNotes: p.fragranceNotes || seed?.fragranceNotes || `${subcategory} · Sacred Temple Blend`,
-    burnTime: p.burnTime || seed?.burnTime || (parentCategory === 'Sambrani Cups' ? '20–25 mins per cup' : '45 mins per stick'),
-    weight: p.weight || seed?.weight || 'Standard Pack',
+    // Text the shop owner has not entered stays empty; pages leave it out
+    // instead of showing a generated claim about the product.
+    description: p.description || seed?.description || '',
+    benefits: p.benefits ?? [],
+    fragranceNotes: p.fragranceNotes || seed?.fragranceNotes || '',
+    burnTime: p.burnTime ?? '',
+    weight: p.weight ?? '',
     numberOfSticks:
-      typeof p.numberOfSticks === 'number' && p.numberOfSticks > 0
-        ? p.numberOfSticks
-        : seed?.numberOfSticks,
-    offers: [
-      'Minimum order value ₹500 across the store',
-      'Orders ship within 24–48 business hours with tracking',
-      '100% authentic South Indian craftsmanship since 1948',
-    ],
+      typeof p.numberOfSticks === 'number' && p.numberOfSticks > 0 ? p.numberOfSticks : undefined,
   }
 }
 
 export function parseProductPrice(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0
   if (typeof value !== 'string') return 0
-  const n = parseInt(value.replace(/[^\d]/g, ''), 10)
-  return Number.isFinite(n) ? n : 0
+  // First amount in the text: "₹1,299.50" is 1300 rupees, not 129950.
+  const match = value.match(/\d[\d,]*(?:\.\d+)?/)
+  return match ? Math.round(Number(match[0].replace(/,/g, ''))) : 0
+}
+
+/** "₹2 per stick" or "₹56 per 100 g", only when the pack size is known. */
+export function resolveUnitPrice(d: Pick<ProductDetailsView, 'price' | 'numberOfSticks' | 'weight'>): string | null {
+  const money = (n: number) => `₹${n < 10 ? Number(n.toFixed(2)) : Math.round(n)}`
+  if (d.price <= 0) return null
+  if (d.numberOfSticks && d.numberOfSticks > 1) return `${money(d.price / d.numberOfSticks)} per stick`
+  const grams = d.weight.match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|grams)\b/i)
+  if (!grams) return null
+  const weight = Number(grams[1]) * (grams[2].toLowerCase() === 'kg' ? 1000 : 1)
+  return weight > 0 ? `${money((d.price / weight) * 100)} per 100 g` : null
 }
 
 // Actual printed price / MRP. Falls back to the selling price when no higher
@@ -856,16 +785,16 @@ export function isProductOnHomepage(p: AdminProduct, index: number): boolean {
   return index < 7
 }
 
+/** Chosen by the shop in the admin panel; not derived from sales figures. */
 export function isProductBestSeller(p: AdminProduct): boolean {
-  if (typeof p.isBestSeller === 'boolean') return p.isBestSeller
-  return (p.sales ?? 0) >= 200
+  return p.isBestSeller === true
 }
 
 export function normalizeCategoryParam(value: string): string {
   const trimmed = value.trim()
   const lower = trimmed.toLowerCase()
   if (!lower || lower === 'all') return 'All'
-  if (lower === 'best sellers' || lower === 'bestsellers') return 'Best Sellers'
+  if (['best sellers', 'bestsellers', 'our picks'].includes(lower)) return 'Best Sellers'
   if (lower === 'combos' || lower === 'combo') return 'Combos'
   if (
     lower === 'bathis' ||
@@ -1019,29 +948,65 @@ export function matchesAgarbathisSubcategory(
   return sub === target || cat === target
 }
 
-function editDistanceAtMostOne(a: string, b: string): boolean {
-  if (a === b) return true
-  if (Math.abs(a.length - b.length) > 1) return false
-  let i = 0
-  let j = 0
-  let edits = 0
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++
-      j++
-    } else {
-      edits++
-      if (edits > 1) return false
-      if (a.length > b.length) i++
-      else if (b.length > a.length) j++
-      else {
-        i++
-        j++
+/** Levenshtein distance, or `max + 1` as soon as it must exceed `max`. */
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(
+        prev[j] + 1,
+        row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      )
+    }
+    if (Math.min(...row) > max) return max + 1
+    prev = row
+  }
+  return prev[b.length]
+}
+
+// Other spellings, Tamil and Hindi words shoppers type → the word used in the
+// catalog.
+const SEARCH_ALIASES: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    agarbathi: 'agarbatti agarbattis agarbathies agarbati bathi bathis incense oodhubathi udhubathi oothupathi ஊதுபத்தி ஊதுவத்தி அகர்பத்தி',
+    sambrani: 'sambarani sambirani samrani samprani benzoin சாம்பிராணி',
+    dhoop: 'dhup dhoopam தூபம் தூப்',
+    sandal: 'chandanam chandhanam santhanam sandhanam சந்தனம்',
+    jasmine: 'malli malligai mallige mogra மல்லிகை மல்லி',
+    rose: 'roja gulab ரோஜா',
+    champa: 'champak sampangi shenbagam சம்பா செண்பகம் சம்பங்கி',
+    turmeric: 'manjal haldi மஞ்சள்',
+    thalampoo: 'thazhampoo thazhampu kewda தாழம்பூ',
+    javathu: 'javvadhu javvathu javadhu ஜவ்வாது',
+    lavender: 'லாவண்டர் லாவெண்டர்',
+    loban: 'lobaan',
+    gift: 'gifts hamper hampers present பரிசு',
+    cup: 'cups கப்',
+    combo: 'combos காம்போ',
+    stick: 'sticks',
+  }).flatMap(([word, variants]) => variants.split(' ').map((v) => [v, word])),
+)
+
+const SEARCH_VOCABULARY = [
+  ...new Set(Object.entries(SEARCH_ALIASES).flat()),
+]
+
+/** The word itself plus the catalog spelling it stands for. */
+function searchTerms(token: string, fuzzy: boolean): string[] {
+  const terms = [token]
+  if (SEARCH_ALIASES[token]) terms.push(SEARCH_ALIASES[token])
+  if (fuzzy && token.length >= 4) {
+    const max = token.length >= 7 ? 2 : 1
+    for (const word of SEARCH_VOCABULARY) {
+      if (word[0] === token[0] && editDistance(token, word, max) <= max) {
+        terms.push(SEARCH_ALIASES[word] ?? word)
       }
     }
   }
-  if (i < a.length || j < b.length) edits++
-  return edits <= 1
+  return terms
 }
 
 export interface SearchResultItem {
@@ -1062,77 +1027,59 @@ export function searchCatalogProducts(
   rawQuery: string,
   limit = 10,
 ): SearchResultItem[] {
-  const q = rawQuery.trim().toLowerCase()
-  if (!q) return []
+  const q = rawQuery.normalize('NFC').trim().toLowerCase()
+  const tokens = q
+    .split(/\s+/)
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, ''))
+    .filter(Boolean)
+  if (tokens.length === 0) return []
 
-  const tokens = q.split(/\s+/).filter(Boolean)
-  const visible = sortCatalogProducts(rawProducts).filter(isProductVisible)
-  const results: SearchResultItem[] = []
+  const entries = sortCatalogProducts(rawProducts)
+    .filter(isProductVisible)
+    .map((p, idx) => {
+      const details = resolveProductDetails(p, idx)
+      const keywords = [...(p.keywords ?? []), ...(SEED_BY_ID.get(p.id)?.keywords ?? [])]
+      const name = p.name.toLowerCase()
+      const category = `${details.parentCategory} ${details.subcategory}`.toLowerCase()
+      const haystack = [name, p.category, category, details.fragranceNotes, details.description, ...keywords]
+        .join(' ')
+        .toLowerCase()
+      return { details, name, category, haystack, words: haystack.split(/[^\p{L}\p{M}\p{N}]+/u) }
+    })
 
-  for (let idx = 0; idx < visible.length; idx++) {
-    const p = visible[idx]
-    const details = resolveProductDetails(p, idx)
-    const seed = SEED_BY_ID.get(p.id)
-    const keywords = [...(p.keywords ?? []), ...(seed?.keywords ?? [])]
-    const haystack = [
-      p.name,
-      p.category,
-      details.parentCategory,
-      details.subcategory,
-      details.fragranceNotes,
-      details.description,
-      ...keywords,
-    ]
-      .join(' ')
-      .toLowerCase()
-    const words = haystack.split(/[^a-z0-9]+/).filter(Boolean)
-
-    let score = 0
-    let allTokensMatch = true
-
-    for (const token of tokens) {
-      const nameLower = p.name.toLowerCase()
-      const catLower = `${details.parentCategory} ${details.subcategory}`.toLowerCase()
-
-      if (nameLower.startsWith(token) || nameLower.split(/\s+/).some((w) => w.startsWith(token))) {
-        score += 40
-      } else if (nameLower.includes(token)) {
-        score += 30
-      } else if (catLower.includes(token)) {
-        score += 24
-      } else if (haystack.includes(token)) {
-        score += 14
-      } else if (
-        token.length >= 4 &&
-        words.some((w) => w.length >= 4 && (w.startsWith(token.slice(0, 3)) && editDistanceAtMostOne(w, token)))
-      ) {
-        score += 8
-      } else {
-        allTokensMatch = false
-        break
-      }
+  const scoreTerm = (e: (typeof entries)[number], term: string, fuzzy: boolean): number => {
+    if (e.name.split(/\s+/).some((w) => w.startsWith(term))) return 40
+    if (e.name.includes(term)) return 30
+    if (e.category.includes(term)) return 24
+    if (e.haystack.includes(term)) return 14
+    if (fuzzy && term.length >= 4) {
+      const max = term.length >= 7 ? 2 : 1
+      if (e.words.some((w) => w.length >= 4 && w[0] === term[0] && editDistance(w, term, max) <= max)) return 8
     }
-
-    if (allTokensMatch && score > 0) {
-      if (p.name.toLowerCase().includes(q)) score += 25
-      results.push({
-        id: details.id,
-        name: details.name,
-        category: details.parentCategory,
-        subcategory: details.subcategory,
-        price: details.price,
-        originalPrice: details.originalPrice,
-        image: details.image,
-        inStock: details.inStock,
-        description: details.description,
-        score,
-      })
-    }
+    return 0
   }
 
-  return results
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
+  const run = (fuzzy: boolean): SearchResultItem[] => {
+    const terms = tokens.map((t) => searchTerms(t, fuzzy))
+    const results: SearchResultItem[] = []
+    for (const entry of entries) {
+      let score = entry.name.includes(q) ? 25 : 0
+      const matchesAll = terms.every((options) => {
+        const best = Math.max(...options.map((term) => scoreTerm(entry, term, fuzzy)))
+        score += best
+        return best > 0
+      })
+      if (!matchesAll) continue
+      const { id, name, parentCategory, subcategory, price, originalPrice, image, inStock, description } =
+        entry.details
+      results.push({ id, name, category: parentCategory, subcategory, price, originalPrice, image, inStock, description, score })
+    }
+    return results.sort((a, b) => b.score - a.score)
+  }
+
+  // Typo matching only when nothing matches as typed, so it never adds noise.
+  const exact = run(false)
+  return (exact.length > 0 ? exact : run(true)).slice(0, limit)
 }
 
 export function sortCatalogProducts(list: AdminProduct[]): AdminProduct[] {
@@ -1238,7 +1185,7 @@ export function buildCategoryTree(rawProducts: AdminProduct[]): CategoryTreeNode
   return [
     {
       key: 'Best Sellers',
-      label: 'Best Sellers',
+      label: 'Our Picks',
       href: '/collection?category=Best+Sellers',
       image: bestSellers[0] ? resolveProductImage(bestSellers[0], 0) : '/assets/aistudio/image_03d49030.png',
       count: bestSellers.length,

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, useRef, useCallback, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import { trackAnalyticsEvent } from '@/lib/analytics-client'
@@ -48,6 +48,9 @@ interface ClientStateContextValue {
   catalogProducts: AdminProduct[]
   categoryTree: CategoryTreeNode[]
   isHydrated: boolean
+  /** True once the list came from the server, not from the built-in copy. */
+  catalogReady: boolean
+  refreshCatalog: () => Promise<AdminProduct[]>
   addToCart: (
     product: { id: number; name: string; price: number; image: string },
     silent?: boolean,
@@ -78,7 +81,18 @@ interface ClientStateContextValue {
 
 const ClientStateContext = createContext<ClientStateContextValue | null>(null)
 
-export function ClientStateProvider({ children }: { children: ReactNode }) {
+// Last list received from the server, so moving between pages neither flashes
+// older data nor downloads the catalog again.
+const CATALOG_FRESH_MS = 60_000
+let liveCatalog: { list: AdminProduct[]; at: number } | null = null
+
+interface ClientStateProviderProps {
+  children: ReactNode
+  /** Catalog rendered by the server. Pages that pass it need no extra request. */
+  initialCatalog?: AdminProduct[]
+}
+
+export function ClientStateProvider({ children, initialCatalog }: ClientStateProviderProps) {
   const { toast } = useToast()
   const router = useRouter()
   const [session, setSession] = useState<Session | null>(null)
@@ -86,9 +100,9 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
   const cartRef = useRef<CartItem[]>([])
   const [wishlistItems, setWishlistItems] = useState<WishEntry[]>([])
   const [wishlistLoading, setWishlistLoading] = useState(false)
-  const [catalogProducts, setCatalogProducts] = useState<AdminProduct[]>(adminProductsSeed)
-  const [catalogReady, setCatalogReady] = useState(false)
-  const [categoryTree, setCategoryTree] = useState<CategoryTreeNode[]>([])
+  const [catalogProducts, setCatalogProducts] = useState<AdminProduct[]>(initialCatalog ?? adminProductsSeed)
+  const [catalogReady, setCatalogReady] = useState(Boolean(initialCatalog))
+  const categoryTree = useMemo(() => buildCategoryTree(catalogProducts), [catalogProducts])
   const [isHydrated, setIsHydrated] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -197,29 +211,38 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const applyCatalog = useCallback((list: AdminProduct[]) => {
+    liveCatalog = { list, at: Date.now() }
+    setCatalogProducts(list)
+    setCatalogReady(true)
+  }, [])
+
+  const refreshCatalog = useCallback(async () => {
+    const list = await fetchCatalog()
+    applyCatalog(list)
+    return list
+  }, [applyCatalog])
+
   useEffect(() => {
     let active = true
-    const refresh = () => {
-      if (!active) return
-      const list = loadAdminCatalog()
-      setCatalogProducts(list)
-      setCategoryTree(buildCategoryTree(list))
+    const refreshCached = () => {
+      if (active) setCatalogProducts(loadAdminCatalog())
     }
-    queueMicrotask(refresh)
-    void fetchCatalog().then((list) => {
-      if (!active) return
-      setCatalogProducts(list)
-      setCategoryTree(buildCategoryTree(list))
-      setCatalogReady(true)
-    })
-    window.addEventListener('storage', refresh)
-    window.addEventListener('shri:catalog-change', refresh)
+    if (initialCatalog) {
+      liveCatalog = { list: initialCatalog, at: Date.now() }
+    } else if (liveCatalog && Date.now() - liveCatalog.at < CATALOG_FRESH_MS) {
+      const { list } = liveCatalog
+      queueMicrotask(() => active && applyCatalog(list))
+    } else {
+      queueMicrotask(refreshCached)
+      void fetchCatalog().then((list) => active && applyCatalog(list))
+    }
+    window.addEventListener('shri:catalog-change', refreshCached)
     return () => {
       active = false
-      window.removeEventListener('storage', refresh)
-      window.removeEventListener('shri:catalog-change', refresh)
+      window.removeEventListener('shri:catalog-change', refreshCached)
     }
-  }, [])
+  }, [initialCatalog, applyCatalog])
 
   // Re-hydrate cart snapshots from the live catalog so old names/images never
   // linger after an admin rename or image correction. Quantity and ids are
@@ -246,9 +269,10 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
     })
     if (!changed) return
     const normalized = normalizeCart(next)
+    // Display only. Saving here would mark the cart as edited and push this
+    // browser's older copy over the one in the account.
     cartRef.current = normalized
     setCart(normalized)
-    saveCart(normalized as CartLine[])
   }, [catalogProducts, catalogReady])
 
   useEffect(() => {
@@ -300,7 +324,21 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
         toast({ title: 'Price unavailable', description: 'This product has no price set.' })
         return false
       }
-      const addQty = Math.min(99, Math.max(1, Math.round(quantity || 1)))
+      const live = catalogReady ? catalogProducts.find((p) => p.id === product.id) : undefined
+      const available = live ? (live.status === 'Out of Stock' ? 0 : Math.max(0, live.stock)) : 99
+      const inCart = cartRef.current.find((i) => i.id === product.id)?.quantity ?? 0
+      const wanted = Math.min(99, Math.max(1, Math.round(quantity || 1)))
+      const addQty = Math.min(wanted, available - inCart, 99 - inCart)
+      if (addQty < 1) {
+        toast({
+          title: available === 0 ? 'Out of stock' : 'No more available',
+          description:
+            available === 0
+              ? `${product.name} is sold out right now.`
+              : `All ${inCart} available packs of ${product.name} are already in your bag.`,
+        })
+        return false
+      }
       commitCart((prev) =>
         addLine(prev, {
           id: product.id,
@@ -325,7 +363,7 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
       }
       return true
     },
-    [commitCart, toast],
+    [catalogProducts, catalogReady, commitCart, toast],
   )
 
   const handleToggleWishlist = useCallback(
@@ -400,6 +438,8 @@ export function ClientStateProvider({ children }: { children: ReactNode }) {
     catalogProducts,
     categoryTree,
     isHydrated,
+    catalogReady,
+    refreshCatalog,
     addToCart,
     updateCartQuantity,
     removeFromCart,

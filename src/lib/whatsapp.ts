@@ -133,7 +133,7 @@ export function buildGiftHamperWhatsAppMessage(payload: GiftHamperOrderPayload):
 }
 
 export function buildGreetingCtaWhatsAppMessage(): string {
-  return 'Hello Sri Fragrance! I received your greeting and would like to explore your products and place an order.'
+  return 'Hello Sri Fragrance! I would like to know more about your products.'
 }
 
 export function buildVisitorGreetingText(siteUrl: string = getProductionSiteUrl()): string {

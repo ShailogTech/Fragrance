@@ -1,18 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import {
-  ChevronLeft,
-  ChevronRight,
-  ShoppingBag,
-  Heart,
-  Star,
-  Check,
-  ArrowRight,
-  Leaf,
-} from 'lucide-react'
-import { motion, type PanInfo } from 'framer-motion'
+import { Check, ChevronLeft, ChevronRight, Heart, ShoppingBag } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
 
 export interface CarouselProduct {
@@ -26,8 +16,6 @@ export interface CarouselProduct {
   image: string
   status: string
   stock: number
-  rating: number
-  reviews: number
 }
 
 interface BestsellerCarousel3DProps<T extends CarouselProduct> {
@@ -38,8 +26,9 @@ interface BestsellerCarousel3DProps<T extends CarouselProduct> {
   onAddToCart: (product: T) => void
 }
 
-const CARD_GAP = 20
+const focusRing = 'focus-visible:outline-3 focus-visible:outline-offset-2'
 
+/** Products the shop marked in the admin panel, in a native scrolling row. */
 export function BestsellerCarousel3D<T extends CarouselProduct>({
   products,
   wishlist,
@@ -47,311 +36,144 @@ export function BestsellerCarousel3D<T extends CarouselProduct>({
   onToggleWishlist,
   onAddToCart,
 }: BestsellerCarousel3DProps<T>) {
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const [viewportWidth, setViewportWidth] = useState(0)
-  const [offsetIndex, setOffsetIndex] = useState(0)
+  const rowRef = useRef<HTMLUListElement>(null)
+  const [edges, setEdges] = useState({ start: true, end: false })
 
   useEffect(() => {
-    const el = viewportRef.current
-    if (!el) return
-
+    const row = rowRef.current
+    if (!row) return
     const update = () => {
-      setViewportWidth(el.clientWidth)
+      const start = row.scrollLeft < 8
+      const end = row.scrollLeft + row.clientWidth > row.scrollWidth - 8
+      setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
     }
-    update()
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(update)
-      observer.observe(el)
-      return () => observer.disconnect()
+    const observer = new ResizeObserver(update)
+    observer.observe(row)
+    row.addEventListener('scroll', update, { passive: true })
+    return () => {
+      observer.disconnect()
+      row.removeEventListener('scroll', update)
     }
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [])
-
-  const visibleCount =
-    viewportWidth >= 1280 ? 4 : viewportWidth >= 900 ? 3 : viewportWidth >= 600 ? 2 : 1
-  const cardWidth =
-    viewportWidth > 0
-      ? Math.max(220, (viewportWidth - CARD_GAP * (visibleCount - 1)) / visibleCount)
-      : 270
-  const stepSize = cardWidth + CARD_GAP
-  const maxIndex = Math.max(0, products.length - visibleCount)
-  const safeIndex = Math.min(offsetIndex, maxIndex)
-  const translateX = -(safeIndex * stepSize)
-
-  const canShiftLeft = safeIndex > 0
-  const canShiftRight = safeIndex < maxIndex
-
-  const shiftLeft = useCallback(() => {
-    setOffsetIndex((prev) => Math.max(0, prev - 1))
-  }, [])
-
-  const shiftRight = useCallback(() => {
-    setOffsetIndex((prev) => Math.min(maxIndex, prev + 1))
-  }, [maxIndex])
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
-      if (e.key === 'ArrowRight') shiftRight()
-      else if (e.key === 'ArrowLeft') shiftLeft()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [shiftLeft, shiftRight])
-
-  const handleDragEnd = (
-    _event: MouseEvent | TouchEvent | PointerEvent,
-    info: PanInfo,
-  ) => {
-    if (info.offset.x < -50 && canShiftRight) {
-      shiftRight()
-    } else if (info.offset.x > 50 && canShiftLeft) {
-      shiftLeft()
-    }
-  }
+  }, [products.length])
 
   if (products.length === 0) return null
+
+  const scrollByPage = (direction: 1 | -1) => {
+    const row = rowRef.current
+    if (!row) return
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: calm ? 'auto' : 'smooth' })
+  }
+
+  const arrow = `hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#D4A853]/60 text-[#FAF6EE] transition-colors hover:bg-[#450B12] disabled:cursor-default disabled:opacity-40 sm:flex ${focusRing} focus-visible:outline-[#E5C16C]`
 
   return (
     <section
       id="best-sellers"
-      aria-label="Best Sellers Carousel"
-      className="relative py-8 sm:py-10 overflow-hidden bg-[#5E121B] text-[#FAF6EE] border-y-2 border-[#D4A853]/45"
+      aria-labelledby="our-picks-title"
+      className="border-y-2 border-[#D4A853]/45 bg-[#5E121B] py-8 text-[#FAF6EE] sm:py-10"
     >
-      {/* Subtle Golden Aura */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-3xl opacity-45"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(212, 168, 83, 0.30) 0%, rgba(184, 138, 59, 0.14) 48%, rgba(94, 18, 27, 0) 72%)',
-          }}
-        />
-      </div>
-
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Hover.dev Blog-Post-Carousel Style Header + Controls */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
-          <div className="text-center sm:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#FAF6EE]/10 border border-[#D4A853]/35 text-[10px] font-semibold tracking-wider uppercase text-[#E5C16C] mb-2 shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D4A853] animate-pulse" />
-              <span>Trusted by 500+ South Indian Temples</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#FAF6EE]">
-              Best <span className="text-[#E5C16C]">Sellers</span>
-            </h2>
-          </div>
-
-          <div className="flex items-center justify-center sm:justify-end gap-2">
-            <button
-              id="carousel-prev-btn"
-              type="button"
-              onClick={shiftLeft}
-              disabled={!canShiftLeft}
-              title="Previous Bestseller"
-              aria-label="Previous Bestseller"
-              className={`h-10 w-10 rounded-full border border-[#D4A853]/60 flex items-center justify-center transition-all ${
-                canShiftLeft
-                  ? 'bg-[#450B12] hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#3D0D14] cursor-pointer shadow-md'
-                  : 'bg-[#450B12]/40 text-[#FAF6EE]/35 border-[#D4A853]/20 cursor-not-allowed'
-              }`}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-5 flex items-end justify-between gap-4">
+          <h2 id="our-picks-title" className="text-2xl font-bold sm:text-3xl">
+            Our picks
+          </h2>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/collection?category=Best+Sellers"
+              className={`inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#E5C16C] underline underline-offset-4 hover:text-white ${focusRing} focus-visible:outline-[#E5C16C]`}
             >
-              <ChevronLeft className="w-5 h-5" />
+              See all our picks
+            </Link>
+            <button
+              type="button"
+              onClick={() => scrollByPage(-1)}
+              disabled={edges.start}
+              aria-label="Previous products"
+              className={arrow}
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
-              id="carousel-next-btn"
               type="button"
-              onClick={shiftRight}
-              disabled={!canShiftRight}
-              title="Next Bestseller"
-              aria-label="Next Bestseller"
-              className={`h-10 w-10 rounded-full border border-[#D4A853]/60 flex items-center justify-center transition-all ${
-                canShiftRight
-                  ? 'bg-[#450B12] hover:bg-[#D4A853] text-[#FAF6EE] hover:text-[#3D0D14] cursor-pointer shadow-md'
-                  : 'bg-[#450B12]/40 text-[#FAF6EE]/35 border-[#D4A853]/20 cursor-not-allowed'
-              }`}
+              onClick={() => scrollByPage(1)}
+              disabled={edges.end}
+              aria-label="Next products"
+              className={arrow}
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Sliding Card Track */}
-        <div ref={viewportRef} className="overflow-hidden">
-          <motion.div
-            id="bestseller-carousel-stage"
-            className="flex cursor-grab active:cursor-grabbing"
-            style={{ gap: `${CARD_GAP}px` }}
-            animate={{ x: translateX }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-            drag="x"
-            dragConstraints={{ left: -(maxIndex * stepSize), right: 0 }}
-            dragElastic={0.12}
-            onDragEnd={handleDragEnd}
-          >
-            {products.map((p) => {
-              const isWished = wishlist.includes(p.id)
-              const isAdded = justAdded === p.id
-              const isOutOfStock = p.status === 'Out of Stock' || p.stock === 0
-
-              return (
-                <article
-                  key={`bestseller-${p.id}`}
-                  style={{ width: `${cardWidth}px`, minWidth: `${cardWidth}px` }}
-                  className="group shrink-0 rounded-2xl bg-[#FFFDF8] text-[#2D1410] border-2 border-[#B88A3B]/80 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.35)] overflow-hidden transition-transform duration-300 hover:-translate-y-1"
-                >
-                  {/* Top Category & Rating Strip */}
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#FAF6EE] border-b border-[#E6DAC4]">
-                    <span className="px-2 py-0.5 rounded-full bg-[#5E121B] text-[#FAF6EE] text-[9px] font-bold uppercase tracking-wider truncate">
-                      {p.parentCategory} · Best Seller
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5E121B] tabular-nums shrink-0">
-                      <Star className="w-3 h-3 fill-[#D4A853] text-[#D4A853]" />
-                      {p.rating}
-                    </span>
+        <ul
+          ref={rowRef}
+          className="-mx-4 flex snap-x snap-proximity gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:thin] sm:mx-0 sm:scroll-px-0 sm:gap-5 sm:px-0"
+        >
+          {products.map((p) => {
+            const isWished = wishlist.includes(p.id)
+            const isAdded = justAdded === p.id
+            const soldOut = p.status === 'Out of Stock' || p.stock <= 0
+            const saving = p.originalPrice - p.price
+            return (
+              <li key={p.id} className="flex w-[62vw] max-w-[270px] shrink-0 snap-start sm:w-[260px] sm:max-w-none">
+                <article className="relative flex w-full flex-col overflow-hidden rounded-xl bg-[#FFFDF8] text-[#2D1410]">
+                  <div className="relative aspect-square w-full bg-[#F5EFE4]">
+                    <ProductImage src={p.image} alt="" sizes="(max-width: 639px) 62vw, 260px" fit="contain" />
                   </div>
-
-                  {/* Contained Square Product Image */}
-                  <div className="relative aspect-square w-full bg-[#FAF6EE] border-b border-[#E6DAC4] overflow-hidden p-2.5 sm:p-3">
-                    <Link
-                      href={`/products/${p.id}`}
-                      className="relative z-10 block w-full h-full"
-                    >
-                      <ProductImage
-                        src={p.image}
-                        alt={p.name}
-                        sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 25vw"
-                        fit="contain"
-                        className="transition-transform duration-500 group-hover:scale-[1.04]"
-                      />
-                    </Link>
-
-                    {/* Wishlist Heart */}
+                  <div className="flex flex-1 flex-col p-3 sm:p-4">
+                    <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-[#3D0D14]">
+                      <Link
+                        href={`/products/${p.id}`}
+                        className="underline-offset-2 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-[#5E121B]"
+                      >
+                        {p.name}
+                      </Link>
+                    </h3>
+                    <p className="mt-1 text-xs text-[#6B4A35]">{p.subcategory}</p>
+                    <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3 tabular-nums">
+                      <span className="text-lg font-bold text-[#5E121B]">₹{p.price}</span>
+                      {saving > 0 && (
+                        <>
+                          <s className="text-xs text-[#6B4A35]">
+                            <span className="sr-only">MRP </span>₹{p.originalPrice}
+                          </s>
+                          <span className="text-xs font-semibold text-emerald-800">Save ₹{saving}</span>
+                        </>
+                      )}
+                    </p>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onToggleWishlist(p)
-                      }}
-                      title={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
-                      aria-label={isWished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
-                      className="absolute top-2 right-2 z-20 h-6 px-2 rounded-full bg-white/95 border border-[#B88A3B]/30 flex items-center justify-center gap-1 text-[10px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-colors shadow-xs cursor-pointer"
+                      disabled={soldOut}
+                      onClick={() => onAddToCart(p)}
+                      className={`relative z-10 mt-3 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#5E121B] text-sm font-semibold text-[#FAF6EE] transition-colors hover:bg-[#450B12] disabled:cursor-not-allowed disabled:bg-[#E6DAC4] disabled:text-[#5A3A1E] ${focusRing} focus-visible:outline-[#5E121B]`}
                     >
-                      <Heart
-                        className={`w-3 h-3 shrink-0 ${
-                          isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''
-                        }`}
-                      />
-                      <span>{isWished ? 'Saved' : 'Wishlist'}</span>
+                      {!soldOut &&
+                        (isAdded ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                        ))}
+                      {soldOut ? 'Sold out' : isAdded ? 'Added' : 'Add to bag'}
+                      <span className="sr-only">: {p.name}</span>
                     </button>
-
-                    {/* Subcategory Pill */}
-                    <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-full bg-[#450B12]/90 text-[#E5C16C] text-[9px] font-semibold">
-                      {isOutOfStock ? 'Sold Out' : p.subcategory}
-                    </span>
-
-                    {/* Carbon-Free Badge */}
-                    <span className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50/95 text-emerald-800 border border-emerald-200/80 text-[9px] font-semibold shadow-xs">
-                      <Leaf className="w-2.5 h-2.5 shrink-0" />
-                      Carbon-Free
-                    </span>
                   </div>
-
-                  {/* Compact Card Body */}
-                  <div className="p-3">
-                    <div className="text-left mb-2">
-                      <div className="flex items-center justify-between gap-2 text-[10px]">
-                        <span className="font-semibold text-[#7A5C38] truncate">
-                          {p.subcategory}
-                        </span>
-                        <span className="font-semibold text-emerald-700 shrink-0">
-                          {isOutOfStock ? '● Out of Stock' : '● In Stock'}
-                        </span>
-                      </div>
-                      <Link href={`/products/${p.id}`} className="block">
-                        <h3 className="text-sm sm:text-[15px] font-semibold text-[#3D0D14] leading-tight line-clamp-1 mt-0.5 hover:text-[#5E121B]">
-                          {p.name}
-                        </h3>
-                      </Link>
-                    </div>
-
-                    <div className="pt-2 border-t border-[#B88A3B]/25 flex items-center justify-between gap-1.5">
-                      <div className="flex flex-col items-start min-w-0">
-                        <span className="text-base sm:text-lg font-bold text-[#5E121B] tabular-nums leading-none">
-                          ₹{p.price}
-                        </span>
-                        {p.originalPrice > p.price && (
-                          <span className="text-[10px] sm:text-[11px] text-[#7A5C38] line-through tabular-nums mt-1">
-                            ₹{p.originalPrice}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Link
-                          href={`/products/${p.id}`}
-                          className="px-2.5 py-1.5 rounded-full border border-[#B88A3B]/45 bg-[#F5EFE4] hover:bg-[#5E121B] hover:text-[#FAF6EE] text-[10px] font-semibold text-[#5E121B] transition-colors"
-                        >
-                          Details
-                        </Link>
-                        <button
-                          type="button"
-                          disabled={isOutOfStock}
-                          onClick={() => onAddToCart(p)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-50 text-[#FAF6EE] text-[11px] font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
-                        >
-                          {isAdded ? (
-                            <>
-                              <Check className="w-3 h-3 text-[#E5C16C]" />
-                              <span>Added</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingBag className="w-3 h-3" />
-                              <span>Add</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onToggleWishlist(p)}
+                    aria-pressed={isWished}
+                    aria-label={`Save ${p.name} to wishlist`}
+                    className={`absolute right-1 top-1 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full ${focusRing} focus-visible:-outline-offset-2 focus-visible:outline-[#5E121B]`}
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E6DAC4] bg-white text-[#5E121B]">
+                      <Heart className={`h-4 w-4 ${isWished ? 'fill-current' : ''}`} aria-hidden="true" />
+                    </span>
+                  </button>
                 </article>
-              )
-            })}
-          </motion.div>
-        </div>
-
-        {/* Dot Indicators & View All Link */}
-        <div className="mt-6 flex flex-col items-center gap-4">
-          {maxIndex > 0 && (
-            <div className="flex items-center gap-1.5" aria-label="Carousel pages">
-              {Array.from({ length: maxIndex + 1 }).map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setOffsetIndex(idx)}
-                  aria-label={`Go to slide ${idx + 1}`}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    idx === safeIndex
-                      ? 'w-6 bg-[#E5C16C]'
-                      : 'w-2 bg-[#E5C16C]/35 hover:bg-[#E5C16C]/65'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
-
-          <Link
-            href="/collection?category=Best+Sellers"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#450B12] hover:bg-[#2E0810] text-[#FAF6EE] text-xs sm:text-sm font-semibold tracking-wide shadow-lg transition-all hover:-translate-y-0.5 border border-[#D4A853]/55"
-          >
-            <span>View All Best Sellers</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
+              </li>
+            )
+          })}
+        </ul>
       </div>
     </section>
   )

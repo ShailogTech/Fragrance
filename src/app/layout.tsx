@@ -1,52 +1,48 @@
 import type { Metadata } from "next";
-import { Inter, Geist_Mono, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
+import { LazyToaster } from "@/components/LazyToaster";
 import { WhatsAppEngagement } from "@/components/WhatsAppEngagement";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
+import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
-const inter = Inter({
-  variable: "--font-inter",
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  variable: "--font-inter-latin",
+  weight: "100 900",
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const rupee = localFont({
+  src: "./fonts/inter-rupee.woff2",
+  variable: "--font-rupee",
+  weight: "100 900",
   display: "swap",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
 });
 
-const playfairDisplay = Playfair_Display({
+// Only the hero headlines use it.
+const playfairDisplay = localFont({
+  src: [
+    { path: "./fonts/playfair-latin.woff2", style: "normal", weight: "400 900" },
+    { path: "./fonts/playfair-latin-italic.woff2", style: "italic", weight: "400 900" },
+  ],
   variable: "--font-playfair",
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
-  subsets: ["latin"],
   display: "swap",
+  preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://shrifragrance.in"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Shri Fragrance - Sacred South Indian Agarbathi & Pooja Essentials",
+    default: "Agarbathi, Sambrani Cups & Pooja Essentials | Shri Fragrance",
     template: "%s | Shri Fragrance",
   },
   description:
-    "Premium handcrafted agarbathi, sambrani cups, and traditional pooja essentials inspired by South Indian temples. Sandalwood, jasmine, nag champa and more.",
-  keywords: [
-    "shri fragrance",
-    "agarbathi",
-    "incense",
-    "sambrani",
-    "pooja",
-    "south indian",
-    "temple",
-    "sandalwood",
-    "jasmine",
-  ],
-  authors: [{ name: "Shri Fragrance" }],
-  alternates: { canonical: "https://shrifragrance.in/" },
+    "Agarbathi, sambrani cups and combo packs for daily pooja, festivals and gifting, by Shri Fragrance of Salem, Tamil Nadu. Jasmine, sandal, rose, champa and more.",
+  // No canonical here: every page would inherit it and point at the home page.
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -59,11 +55,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "https://shrifragrance.in/",
-    siteName: "Shri Fragrance",
-    title: "Shri Fragrance - Sacred South Indian Agarbathi & Pooja Essentials",
-    description:
-      "Premium handcrafted agarbathi, sambrani cups, and traditional pooja essentials inspired by South Indian temples.",
+    siteName: SITE_NAME,
+    locale: "en_IN",
     images: [
       {
         url: "/icon-512x512.png",
@@ -81,14 +74,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en-IN" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${geistMono.variable} ${playfairDisplay.variable} antialiased bg-background text-foreground`}
+        className={`${inter.variable} ${rupee.variable} ${playfairDisplay.variable} antialiased bg-background text-foreground`}
       >
         <AnalyticsTracker />
         {children}
         <WhatsAppEngagement />
-        <Toaster />
+        <LazyToaster />
       </body>
     </html>
   );

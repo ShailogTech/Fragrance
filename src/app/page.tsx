@@ -1,6 +1,10 @@
+import type { Metadata } from 'next'
 import HomeClient from './HomeClient'
 import { getPublishedHeroSafe } from '@/lib/hero'
 import { createDefaultHeroConfig } from '@/lib/hero-shared'
+import { JsonLd } from '@/components/JsonLd'
+import { organizationLd, websiteLd } from '@/lib/seo'
+import { loadCatalogForPage } from '@/lib/storefront'
 
 // The homepage hero is managed in Admin → Hero Section Manager. Rendering the
 // page dynamically means a published change is visible on the very next
@@ -10,8 +14,15 @@ import { createDefaultHeroConfig } from '@/lib/hero-shared'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+export const metadata: Metadata = { alternates: { canonical: '/' } }
+
 export default async function HomePage() {
-  const published = await getPublishedHeroSafe()
+  const [published, catalog] = await Promise.all([getPublishedHeroSafe(), loadCatalogForPage()])
   const hero = published ?? createDefaultHeroConfig()
-  return <HomeClient hero={hero} />
+  return (
+    <>
+      <JsonLd graph={[organizationLd, websiteLd]} />
+      <HomeClient hero={hero} catalog={catalog} />
+    </>
+  )
 }

@@ -27,6 +27,9 @@ export function WhatsAppEngagement() {
   const isSuppressedRoute = SUPPRESSED_PREFIXES.some((prefix) => pathname?.startsWith(prefix))
   if (isSuppressedRoute) return null
 
+  // On phones the button would cover the controls of these pages.
+  const coversButtons = pathname?.startsWith('/products/') || pathname === '/collection' || pathname === '/gifts'
+
   const whatsappUrl = buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())
 
   return (
@@ -34,9 +37,9 @@ export function WhatsAppEngagement() {
       href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Chat with Sri Fragrance on WhatsApp"
-      title="Chat with Sri Fragrance on WhatsApp"
-      className="fixed bottom-5 right-5 z-40 w-13 h-13 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-xl border-2 border-[#FAF6EE] flex items-center justify-center transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
+      aria-label="Chat with Shri Fragrance on WhatsApp"
+      title="Chat with Shri Fragrance on WhatsApp"
+      className={`fixed bottom-5 right-5 z-40 w-13 h-13 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-xl border-2 border-[#FAF6EE] ${coversButtons ? 'hidden lg:flex' : 'flex'} items-center justify-center transition-transform hover:scale-105 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#5E121B]`}
     >
       <WhatsAppLogoIcon className="w-7 h-7" />
     </a>

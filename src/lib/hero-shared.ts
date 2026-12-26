@@ -165,7 +165,7 @@ const DEFAULT_SLIDES: ReadonlyArray<Omit<HeroSlide, 'id'>> = [
     subtitle: 'Sacred temple fragrances crafted since 2025',
     description: '',
     highlights: ['Mukthi', 'Bhakthi', 'Sakthi'],
-    ctaLabel: 'View Best Sellers',
+    ctaLabel: 'View Our Picks',
     ctaHref: '/collection?category=Best+Sellers',
     secondaryCtaLabel: '',
     secondaryCtaHref: '',

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import {
   HERO_VIDEO_POSTER,
   HERO_VIDEO_SRC,
@@ -711,6 +711,9 @@ export function PromoHero({
   const [transitionId, setTransitionId] = useState(0)
   const [outgoing, setOutgoing] = useState<OutgoingSlide | null>(null)
   const [held, setHeld] = useState(false)
+  // A slide must not change under a keyboard user who is about to follow it.
+  const [focused, setFocused] = useState(false)
+  const [paused, setPaused] = useState(false)
   const touchStartX = useRef<number | null>(null)
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const transitionRef = useRef(0)
@@ -793,12 +796,13 @@ export function PromoHero({
     : SLIDE_INTERVAL_MS
 
   useEffect(() => {
-    if (count <= 1 || held || !autoPlay) return
+    if (count <= 1 || held || focused || paused || !autoPlay) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = setTimeout(() => {
       showSlide(safeIndex + 1, 'next')
     }, intervalMs)
     return () => clearTimeout(timer)
-  }, [count, held, safeIndex, showSlide, intervalMs, autoPlay])
+  }, [count, held, focused, paused, safeIndex, showSlide, intervalMs, autoPlay])
 
   useEffect(() => {
     return () => {
@@ -806,21 +810,24 @@ export function PromoHero({
     }
   }, [])
 
-  // Defer heavy hero video download until after initial paint/LCP so the
-  // lightweight poster image renders immediately.
+  // The film is decoration and by far the heaviest file on the page. The poster
+  // stands in for it on phones, on slow or metered connections and for visitors
+  // who prefer less motion; everyone else gets it once the page has loaded.
   useEffect(() => {
     if (!showVideoLayer) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-      cancelIdleCallback?: (id: number) => void
+    if (!window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)').matches) return
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+    if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return
+    let timer: number | undefined
+    const schedule = () => {
+      timer = window.setTimeout(() => setVideoReady(true), 1500)
     }
-    if (typeof win.requestIdleCallback === 'function') {
-      const idleId = win.requestIdleCallback(() => setVideoReady(true), { timeout: 1200 })
-      return () => win.cancelIdleCallback?.(idleId)
+    if (document.readyState === 'complete') schedule()
+    else window.addEventListener('load', schedule, { once: true })
+    return () => {
+      window.removeEventListener('load', schedule)
+      window.clearTimeout(timer)
     }
-    const timeoutId = window.setTimeout(() => setVideoReady(true), 600)
-    return () => window.clearTimeout(timeoutId)
   }, [showVideoLayer])
 
   // The film has no audio track; keep it muted and start playback reliably on
@@ -829,10 +836,14 @@ export function PromoHero({
     if (!showVideoElement) return
     const video = videoRef.current
     if (!video) return
+    if (paused) {
+      video.pause()
+      return
+    }
     video.muted = true
     const playPromise = video.play()
     if (playPromise) playPromise.catch(() => {})
-  }, [showVideoElement, backgroundVideoSrc, videoReady])
+  }, [showVideoElement, backgroundVideoSrc, videoReady, paused])
 
   if (!current) return null
 
@@ -894,6 +905,8 @@ export function PromoHero({
           goNext()
         }
       }}
+      onFocus={(event) => setFocused(event.target.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
       onTouchStart={(event) => {
         touchStartX.current = event.touches[0]?.clientX ?? null
         suppressClickUntilRef.current = 0
@@ -943,7 +956,6 @@ export function PromoHero({
             className="absolute inset-0 h-full w-full object-cover object-center"
             src={backgroundVideoSrc}
             poster={backgroundPosterSrc || undefined}
-            autoPlay
             muted
             loop
             playsInline
@@ -994,7 +1006,8 @@ export function PromoHero({
             </div>
           )}
 
-          <div className="relative z-10 col-start-1 row-start-1 flex items-center">
+          {/* The key restarts the enter animation on every change. */}
+          <div key={`promo-copy-in-${transitionId}`} className="relative z-10 col-start-1 row-start-1 flex items-center">
             {renderSlide(current, {
               animationClassName: `promo-hero-enter-${direction}`,
               priority: safeIndex === 0 && transitionId === 0,
@@ -1010,6 +1023,14 @@ export function PromoHero({
             role="group"
             aria-label="Hero slide controls"
           >
+            <button
+              type="button"
+              onClick={() => setPaused((value) => !value)}
+              aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-[#FFF8EC]/80 hover:text-white focus-visible:outline-2 focus-visible:outline-[#F3D58A]"
+            >
+              {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            </button>
             {slides.map((slide, idx) => (
               <button
                 key={`${slide.id ?? slide.badge}-${idx}`}

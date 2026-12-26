@@ -1,77 +1,44 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft, ChevronsRight } from 'lucide-react'
 import { ClientStateProvider } from '@/lib/client-state'
 import { Navbar } from '@/components/Navbar'
-import { PromoHero, type PromoHeroSlide } from '@/components/PromoHero'
 import { Footer } from '@/components/Footer'
+import { JsonLd } from '@/components/JsonLd'
+import { organizationLd } from '@/lib/seo'
+import { loadCatalogForPage } from '@/lib/storefront'
+import { PageHero } from './_components/PageHero'
 
-const STORY_HERO_SLIDES: PromoHeroSlide[] = [
-  {
-    badge: 'Our Belief',
-    headline: 'Rooted in devotion. Inspired by nature.',
-    subtext: 'Thoughtful fragrances honouring tradition and the connection between people and nature.',
-    highlights: ['Devotion', 'Tradition', 'Nature'],
-    ctaLabel: 'Read Our Journey',
-    ctaHref: '#story',
-    images: [
-      { src: '/images/products/champa-02-photoshoot.jpg', alt: 'Champa Divine Fragrance pack' },
-      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chadhana Raajaa agarbathi pack' },
-      { src: '/images/products/chandan-02-photoshoot.jpg', alt: 'Chandanmala pack' },
-      { src: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', alt: 'Divine Fragrance Collections box' },
-    ],
-  },
-  {
-    badge: 'A Purposeful Beginning',
-    headline: 'Giving temple flowers a new purpose',
-    subtext: 'Bringing devotion and sustainability together through thoughtful innovation.',
-    highlights: ['Temple Flowers', 'A Renewed Purpose', 'Thoughtful Innovation'],
-    ctaLabel: 'Discover Our Purpose',
-    ctaHref: '#story',
-    images: [
-      { src: '/images/products/jasmine-02-photoshoot.jpg', alt: 'Jasmine fragrance pack' },
-      { src: '/images/products/sandal-02-photoshoot.jpg', alt: 'Sandal fragrance pack' },
-      { src: '/images/products/rose-02-photoshoot.jpg', alt: 'Rose fragrance pack' },
-      { src: '/images/products/lavender-02-photoshoot.jpg', alt: 'Lavender fragrance pack' },
-    ],
-  },
-  {
-    badge: 'Our Promise',
-    headline: 'Tradition with a purpose',
-    subtext: 'Quality, devotion and more responsible use of the resources nature provides.',
-    highlights: ['Quality', 'Devotion', 'Sustainability'],
-    ctaLabel: 'Read Our Promise',
-    ctaHref: '#story',
-    images: [
-      { src: '/images/products/mukthi-02-photoshoot.jpg', alt: 'Mukthi agarbathi pack' },
-      { src: '/images/products/bhakthi.jpg', alt: 'Bhakthi agarbathi pack' },
-      { src: '/images/products/sakthi-02-photoshoot.jpg', alt: 'Sakthi agarbathi pack' },
-      { src: '/images/products/chandana-raaja-02-photoshoot.jpg', alt: 'Chandana Raaja agarbathi pack' },
-    ],
-  },
-]
+export const metadata: Metadata = {
+  title: 'Our story',
+  description:
+    'SHRI is the consumer brand of Arudhra Creations Private Limited, Salem, started in 2025 to give temple flowers a new purpose in agarbathis and pooja essentials.',
+  alternates: { canonical: '/our-story' },
+}
 
-export default function OurStoryPage() {
+// Text is fixed; the menu lists products, so refresh it now and then.
+export const revalidate = 60
+
+export default async function OurStoryPage() {
   return (
-    <ClientStateProvider>
+    <ClientStateProvider initialCatalog={await loadCatalogForPage()}>
+      <JsonLd graph={[organizationLd]} />
       <div className="min-h-screen bg-[#FAF6EE] text-[#2D1410] flex flex-col">
         <Navbar />
 
         <main className="flex-1">
-          {/* Nirmalaya-Inspired Editorial Hero */}
-          <PromoHero
-            slides={STORY_HERO_SLIDES}
-            backLink={{ href: '/', label: 'Back to Home' }}
-            ariaLabel="Our story hero"
+          <PageHero
+            title="Rooted in devotion, inspired by nature"
+            text="How a question about temple flowers became SHRI."
+            cta={{ href: '/collection', label: 'See our fragrances' }}
           />
 
           {/* Story Content */}
           <article id="story" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
             {/* Section 1: Rooted in devotion and nature */}
             <section className="rounded-2xl bg-white border border-[#E6DAC4] p-6 sm:p-10 shadow-xs space-y-5">
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">
-                Rooted in Devotion. Inspired by Nature.
-              </h2>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B]">Why We Began</h2>
               <div className="space-y-4 text-base text-[#2D1410]/90 leading-relaxed">
                 <p>
                   At SHRI, we believe that fragrance is more than just a pleasant aroma; it is an expression of devotion, tradition and the beautiful connection between people and nature.
@@ -213,14 +180,14 @@ export default function OurStoryPage() {
               <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#FAF6EE]/50 text-[#FAF6EE] hover:bg-white/10 text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-2 px-6 min-h-11 rounded-full border border-[#FAF6EE]/50 text-[#FAF6EE] hover:bg-white/10 text-sm font-medium transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back to Home</span>
                 </Link>
                 <Link
                   href="/collection"
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#FAF6EE] text-[#5E121B] hover:bg-[#F0E3CC] text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-6 min-h-11 rounded-full bg-[#FAF6EE] text-[#5E121B] hover:bg-[#F0E3CC] text-sm font-semibold transition-colors"
                 >
                   <span>Explore Our Collection</span>
                   <ChevronsRight className="w-4 h-4" />

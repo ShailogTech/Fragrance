@@ -1,10 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { AnimatePresence, motion } from 'framer-motion'
 import { X, ChevronDown, ChevronRight, ArrowRight, Home, Gift } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
 import {
@@ -33,11 +32,44 @@ export function MobileCategoryNav({
 }: MobileCategoryNavProps) {
   const router = useRouter()
   const [expandedKey, setExpandedKey] = useState<string | null>('Agarbathis')
-  const [isHydrated, setIsHydrated] = useState(false)
+  // Categories opened at least once stay mounted so closing animates as well.
+  const [everExpanded, setEverExpanded] = useState<ReadonlySet<string>>(new Set(['Agarbathis']))
+  const [painted, setPainted] = useState(false)
+  const drawerRef = useRef<HTMLElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
 
+  // Paint once off-screen so the first opening slides in too.
   useEffect(() => {
-    queueMicrotask(() => setIsHydrated(true))
+    const frame = requestAnimationFrame(() => setPainted(true))
+    return () => cancelAnimationFrame(frame)
   }, [])
+  const shown = open && painted
+
+  // Move focus into the dialog, keep it there, and hand it back on close.
+  useEffect(() => {
+    if (!shown) return
+    const opener = document.activeElement as HTMLElement | null
+    closeRef.current?.focus()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const nodes = drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+      if (!nodes?.length) return
+      const first = nodes[0]
+      const last = nodes[nodes.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      opener?.focus?.()
+    }
+  }, [shown])
 
   useEffect(() => {
     if (!open) return
@@ -61,6 +93,7 @@ export function MobileCategoryNav({
   }, [open, onClose])
 
   const toggleExpand = useCallback((key: string) => {
+    setEverExpanded((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
     setExpandedKey((curr) => (curr === key ? null : key))
   }, [])
 
@@ -68,53 +101,28 @@ export function MobileCategoryNav({
     (href: string) => {
       if (onNavigateCleanup) onNavigateCleanup()
       else onClose()
-      router.push(href)
+      // The drawer added a history entry; reuse it so Back needs one press.
+      if (window.history.state?.__shriOverlay) router.replace(href)
+      else router.push(href)
     },
     [onClose, onNavigateCleanup, router],
   )
 
-  if (!isHydrated) {
-    return (
-      <div
-        className={`fixed inset-0 z-50 w-screen overflow-hidden lg:hidden transition-opacity duration-200 ${
-          open ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
-        }`}
-        aria-hidden={!open}
-        suppressHydrationWarning
-      >
-        <aside className="relative flex h-full w-screen max-w-none flex-col bg-gradient-to-b from-[#4F0916] via-[#5E121B] to-[#38060E] text-[#FAF6EE] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] -translate-x-full">
-          <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#D4A853]/25 bg-[#450B12]">
-            <span className="text-lg font-bold tracking-[0.06em] text-[#FAF6EE] truncate">
-              SHRI FRAGRANCE
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close navigation menu"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4A853]/40 bg-[#5E121B] text-[#FAF6EE]"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </aside>
-      </div>
-    )
-  }
-
   return (
     <div
       className={`fixed inset-0 z-50 w-screen overflow-hidden lg:hidden transition-opacity duration-200 ${
-        open ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
+        shown ? 'visible pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0'
       }`}
-      aria-hidden={!open}
+      inert={!shown}
     >
       {/* Full-Screen (100vw) Deep Maroon Drawer */}
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Store Navigation"
         className={`relative flex h-full w-screen max-w-none flex-col overflow-x-hidden bg-gradient-to-b from-[#4F0916] via-[#5E121B] to-[#38060E] text-[#FAF6EE] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          open ? 'translate-x-0' : '-translate-x-full'
+          shown ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Top Drawer Header */}
@@ -138,13 +146,14 @@ export function MobileCategoryNav({
               <span className="block text-base font-bold tracking-[0.08em] text-[#FAF6EE] truncate">
                 SHRI FRAGRANCE
               </span>
-              <span className="block text-[10px] font-medium tracking-wider uppercase text-[#E5C16C]">
+              <span className="block text-xs font-medium tracking-wider uppercase text-[#E5C16C]">
                 Sacred Temple Aroma
               </span>
             </div>
           </Link>
 
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
@@ -187,7 +196,7 @@ export function MobileCategoryNav({
             </button>
           </div>
 
-          <p className="px-1 pt-2 pb-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
+          <p className="px-1 pt-2 pb-0.5 text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
             Shop by Category
           </p>
 
@@ -217,7 +226,7 @@ export function MobileCategoryNav({
                         <span className="block text-base font-bold tracking-wide text-[#5E121B]">
                           {node.label}
                         </span>
-                        <span className="block text-[11px] font-semibold text-[#7A5C38] tabular-nums">
+                        <span className="block text-xs font-semibold text-[#7A5C38] tabular-nums">
                           {node.count} products available
                         </span>
                       </div>
@@ -252,7 +261,7 @@ export function MobileCategoryNav({
                       <span className="block text-[15px] font-bold text-[#FAF6EE] truncate">
                         {node.label}
                       </span>
-                      <span className="block text-[11px] font-medium text-[#E5C16C] tabular-nums">
+                      <span className="block text-xs font-medium text-[#E5C16C] tabular-nums">
                         {node.count} {node.count === 1 ? 'item' : 'items'}
                       </span>
                     </div>
@@ -287,16 +296,14 @@ export function MobileCategoryNav({
                 </div>
 
                 {/* Expandable Subcategories Tree with Smooth Accordion Animation */}
-                <AnimatePresence initial={false}>
-                  {hasChildren && isExpanded && (
-                    <motion.div
-                      key={`${node.key}-sub`}
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden border-t border-[#D4A853]/25 bg-[#440914]/90"
+                  {hasChildren && everExpanded.has(node.key) && (
+                    <div
+                      inert={!isExpanded}
+                      className={`grid bg-[#440914]/90 transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none ${
+                        isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      }`}
                     >
+                      <div className="overflow-hidden">
                       <div className="pl-5 pr-3 py-2.5 space-y-1.5">
                         <div className="border-l border-[#D4A853]/40 pl-3 space-y-1">
                           <button
@@ -339,7 +346,7 @@ export function MobileCategoryNav({
                                   </span>
                                 </div>
                                 {child.count > 0 && (
-                                  <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
+                                  <span className="text-xs font-semibold text-[#E5C16C] tabular-nums shrink-0">
                                     {child.count}
                                   </span>
                                 )}
@@ -366,7 +373,7 @@ export function MobileCategoryNav({
                                         <span className="truncate">{grandchild.label}</span>
                                       </span>
                                       {grandchild.count > 0 && (
-                                        <span className="text-[11px] font-semibold text-[#E5C16C] tabular-nums shrink-0">
+                                        <span className="text-xs font-semibold text-[#E5C16C] tabular-nums shrink-0">
                                           {grandchild.count}
                                         </span>
                                       )}
@@ -384,17 +391,14 @@ export function MobileCategoryNav({
                           if (featured.length === 0) return null
                           return (
                             <div className="mt-2.5 pt-2.5 border-t border-[#D4A853]/25">
-                              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
+                              <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-[#E5C16C]">
                                 Featured {node.label}
                               </p>
                               <div className="grid grid-cols-2 gap-2">
                                 {featured.map((prod, pIdx) => (
-                                  <motion.button
+                                  <button
                                     key={prod.id}
                                     type="button"
-                                    initial={{ opacity: 0, y: 8 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.22, delay: pIdx * 0.05 }}
                                     onClick={() => handleNavigate(`/products/${prod.id}`)}
                                     className="rounded-xl bg-[#FFFDF8] border border-[#E6DAC4] p-2 text-left transition-transform active:scale-[0.98]"
                                   >
@@ -406,22 +410,22 @@ export function MobileCategoryNav({
                                         fit="contain"
                                       />
                                     </div>
-                                    <p className="text-[11px] font-bold text-[#3D0D14] line-clamp-1">
+                                    <p className="text-xs font-bold text-[#3D0D14] line-clamp-1">
                                       {prod.name}
                                     </p>
-                                    <p className="text-[11px] font-extrabold text-[#5E121B] tabular-nums mt-0.5">
+                                    <p className="text-xs font-extrabold text-[#5E121B] tabular-nums mt-0.5">
                                       ₹{parseProductPrice(prod.price)}
                                     </p>
-                                  </motion.button>
+                                  </button>
                                 ))}
                               </div>
                             </div>
                           )
                         })()}
                       </div>
-                    </motion.div>
+                      </div>
+                    </div>
                   )}
-                </AnimatePresence>
               </div>
             )
           })}

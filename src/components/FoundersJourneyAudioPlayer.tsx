@@ -7,12 +7,13 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react'
 
 const AUDIO_SRC = '/audio/founders-journey.mp3'
+// Known up front so nobody downloads a 45 MB file just to read its length.
+const AUDIO_SECONDS = 1133
 
 const VERTEX_SHADER = `
   attribute vec2 a_position;
@@ -192,9 +193,10 @@ export function FoundersJourneyAudioPlayer() {
 
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
+  const [duration, setDuration] = useState(AUDIO_SECONDS)
   const [playbackRate, setPlaybackRate] = useState<number>(1)
   const [muted, setMuted] = useState(false)
+  const [showVisual, setShowVisual] = useState(false)
   const [audioError, setAudioError] = useState<string | null>(null)
 
   const isPlayingRef = useRef(false)
@@ -245,6 +247,7 @@ export function FoundersJourneyAudioPlayer() {
       try {
         await audio.play()
         setIsPlaying(true)
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setShowVisual(true)
       } catch {
         setAudioError('Unable to start audio playback. Please try again.')
         setIsPlaying(false)
@@ -286,8 +289,9 @@ export function FoundersJourneyAudioPlayer() {
     setMuted(nextMuted)
   }, [muted])
 
-  // WebGL 3D Shader Render Loop + Live Audio Spectrum Uniforms
+  // The moving visual starts with the first play and stops drawing on pause.
   useEffect(() => {
+    if (!showVisual || !isPlaying) return
     const canvas = canvasRef.current
     if (!canvas) return
 
@@ -450,7 +454,7 @@ export function FoundersJourneyAudioPlayer() {
       disposed = true
       cancelAnimationFrame(rafId)
     }
-  }, [])
+  }, [showVisual, isPlaying])
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
 
@@ -462,31 +466,31 @@ export function FoundersJourneyAudioPlayer() {
       <div className="relative overflow-hidden rounded-[1.75rem] border border-[#D4A853]/35 bg-gradient-to-br from-[#3D0A13] via-[#5E121B] to-[#2B060D] text-[#FAF6EE] shadow-[0_24px_65px_-30px_rgba(54,16,19,0.75)]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* 3D WebGL Shader Visualizer Canvas */}
-          <div className="relative lg:col-span-6 min-h-[260px] sm:min-h-[320px] lg:min-h-[360px] bg-[#24040A] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#D4A853]/25">
-            <canvas
-              ref={canvasRef}
-              className="w-full h-full block"
-              aria-label="3D audio reactive shader visualizer"
+          <div className="relative lg:col-span-6 min-h-[180px] sm:min-h-[260px] lg:min-h-[320px] bg-[#24040A] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#D4A853]/25">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[radial-gradient(circle,rgba(229,193,108,0.45)_0%,rgba(94,18,27,0.9)_34%,#24040A_72%)]"
             />
-            <div className="pointer-events-none absolute top-4 left-4 inline-flex items-center gap-2 rounded-full border border-[#E5C16C]/40 bg-[#2B060D]/75 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#F2D99A] backdrop-blur-sm">
-              <Sparkles className="w-3 h-3 text-[#E5C16C]" />
-              <span>{isPlaying ? '3D Shader Live' : '3D Audio Visualizer'}</span>
-            </div>
+            {showVisual ? (
+              <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 block h-full w-full" />
+            ) : (
+              <Headphones
+                aria-hidden="true"
+                className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 text-[#F2D99A]"
+              />
+            )}
           </div>
 
           {/* Story Details & Functional Audio Controls */}
           <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#E5C16C]/40 bg-[#2B060D]/55 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#E5C16C] mb-3">
-                <Headphones className="w-3.5 h-3.5" />
-                <span>Audio Journal · SHRI Heritage</span>
-              </div>
               <h2 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#FFF9EE]">
                 Founder&apos;s Journey
               </h2>
               <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#F8EEDD]/85">
                 Listen to the story behind Shri Fragrance — from our roots in South Indian temple
-                traditions to crafting pure, charcoal-free devotional aromas for every home.
+                traditions to devotional aromas for every home. 18 minutes 53 seconds. The recording is 45 MB and
+                streams only when you press play.
               </p>
             </div>
 
@@ -494,7 +498,7 @@ export function FoundersJourneyAudioPlayer() {
             <audio
               ref={audioRef}
               src={AUDIO_SRC}
-              preload="metadata"
+              preload="none"
               onLoadedMetadata={(e) => {
                 const dur = e.currentTarget.duration
                 if (Number.isFinite(dur) && dur > 0) setDuration(dur)
@@ -520,19 +524,20 @@ export function FoundersJourneyAudioPlayer() {
                   value={Math.min(currentTime, duration || 100)}
                   onChange={(e) => handleSeek(Number(e.target.value))}
                   aria-label="Seek Founder's Journey audio"
-                  className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[#E5C16C]"
+                  aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+                  className="w-full h-6 rounded appearance-none cursor-pointer accent-[#E5C16C]"
                   style={{
-                    background: `linear-gradient(to right, #E5C16C ${progressPct}%, rgba(250,246,238,0.2) ${progressPct}%)`,
+                    background: `linear-gradient(to right, #E5C16C ${progressPct}%, rgba(250,246,238,0.3) ${progressPct}%) center / 100% 8px no-repeat`,
                   }}
                 />
                 <div className="flex items-center justify-between text-xs font-medium text-[#E5C16C] tabular-nums">
                   <span>{formatTime(currentTime)}</span>
-                  <span>{duration > 0 ? formatTime(duration) : 'Loading...'}</span>
+                  <span>{formatTime(duration)}</span>
                 </div>
               </div>
 
               {audioError && (
-                <p className="text-xs text-red-200 bg-red-950/50 border border-red-400/30 rounded-lg px-3 py-2">
+                <p role="alert" className="text-sm text-red-100 bg-red-950/50 border border-red-400/30 rounded-lg px-3 py-2">
                   {audioError}
                 </p>
               )}

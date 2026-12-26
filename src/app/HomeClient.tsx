@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Check,
   Package,
-  Leaf,
 } from 'lucide-react'
 import {
   BRAND_LOGO_URL,
@@ -48,8 +47,6 @@ interface StoreProduct {
   image: string
   status: string
   stock: number
-  rating: number
-  reviews: number
   showOnHomepage: boolean
   isBestSeller: boolean
 }
@@ -70,8 +67,6 @@ function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
         image: resolveProductImage(p, idx),
         status: p.status || 'Active',
         stock: p.stock ?? 0,
-        rating: p.rating ?? 4.5,
-        reviews: p.sales ?? 0,
         showOnHomepage: isProductOnHomepage(p, idx),
         isBestSeller: isProductBestSeller(p),
       }
@@ -82,14 +77,12 @@ function ProductShowcaseCard({
   product,
   isWished,
   justAdded,
-  eager,
   onToggleWishlist,
   onAddToCart,
 }: {
   product: StoreProduct
   isWished: boolean
   justAdded: boolean
-  eager?: boolean
   onToggleWishlist: (p: StoreProduct) => void
   onAddToCart: (p: StoreProduct) => void
 }) {
@@ -108,7 +101,6 @@ function ProductShowcaseCard({
               src={product.image}
               alt={product.name}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              priority={eager}
               fit="contain"
             />
           </Link>
@@ -121,30 +113,23 @@ function ProductShowcaseCard({
             }}
             title={isWished ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
             aria-label={isWished ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-            className="absolute top-2.5 right-2.5 z-10 h-7 px-2.5 rounded-full bg-white/95 border border-[#E6DAC4] flex items-center justify-center gap-1 text-[11px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-all cursor-pointer shadow-xs"
+            className="absolute top-2.5 right-2.5 z-10 h-11 w-11 rounded-full bg-white/95 border border-[#E6DAC4] flex items-center justify-center gap-1 text-[11px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-all cursor-pointer shadow-xs"
           >
             <Heart className={`w-3.5 h-3.5 shrink-0 ${isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''}`} />
-            <span>{isWished ? 'Saved' : 'Wishlist'}</span>
           </button>
 
           {isOutOfStock && (
-            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#5E121B] text-[#FAF6EE] text-[10px] font-semibold uppercase tracking-wider">
+            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#5E121B] text-[#FAF6EE] text-[11px] font-semibold uppercase tracking-wider">
               Sold Out
             </span>
           )}
-
-          {/* Carbon-Free Badge */}
-          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50/95 text-emerald-800 border border-emerald-200/80 text-[10px] font-semibold shadow-xs pointer-events-none">
-            <Leaf className="w-3 h-3 shrink-0" />
-            Carbon-Free
-          </span>
         </div>
 
         <Link
           href={`/products/${product.id}`}
           className="block w-full text-center pt-3 px-3 focus-visible:outline-none"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7A5C38] truncate">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7A5C38] truncate">
             {product.parentCategory}
             {product.subcategory && product.subcategory !== product.parentCategory
               ? ` · ${product.subcategory}`
@@ -171,7 +156,7 @@ function ProductShowcaseCard({
           type="button"
           disabled={isOutOfStock}
           onClick={() => onAddToCart(product)}
-          className="inline-flex items-center justify-center gap-1.5 px-6 h-8 sm:h-9 rounded-full bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-50 text-[#FAF6EE] text-xs font-medium tracking-wide transition-colors cursor-pointer shadow-xs"
+          className="inline-flex items-center justify-center gap-1.5 w-full max-w-56 h-11 rounded-full bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-50 text-[#FAF6EE] text-sm font-semibold transition-colors cursor-pointer shadow-xs"
         >
           {justAdded ? (
             <>
@@ -181,7 +166,7 @@ function ProductShowcaseCard({
           ) : (
             <>
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Add to Bag</span>
+              <span>{isOutOfStock ? 'Sold out' : 'Add to Bag'}</span>
             </>
           )}
         </button>
@@ -259,8 +244,8 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
         alt: 'Divine Fragrance Collections gift box',
       },
       {
-        title: 'Best Sellers',
-        subtitle: 'Devotee Favorites',
+        title: 'Our Picks',
+        subtitle: 'Popular picks',
         href: '/collection?category=Best+Sellers',
         image: '/images/products/jasmine-02-photoshoot.jpg',
         alt: 'Jasmine Divine Fragrance agarbathi pack',
@@ -296,7 +281,7 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
-              {ritualCategories.map((cat, idx) => (
+              {ritualCategories.map((cat) => (
                 <Link
                   key={cat.title}
                   href={cat.href}
@@ -306,13 +291,12 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
                     src={cat.image}
                     alt={cat.alt}
                     sizes="(max-width: 1023px) 50vw, 360px"
-                    priority={idx < 2}
                     className="transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#1A0508]/92 via-[#1A0508]/30 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 z-[3] p-3.5 sm:p-4 flex items-end justify-between gap-2 text-[#FAF6EE]">
                     <div className="min-w-0">
-                      <p className="text-[9.5px] sm:text-[10px] uppercase tracking-[0.1em] text-[#E5C16C] opacity-95">
+                      <p className="text-xs uppercase tracking-[0.1em] text-[#E5C16C] opacity-95">
                         {cat.subtitle}
                       </p>
                       <h3 className="text-base sm:text-lg font-semibold leading-tight mt-0.5">
@@ -478,9 +462,9 @@ function HomeContent({ hero }: { hero: HeroConfig }) {
   )
 }
 
-export default function HomeClient({ hero }: { hero: HeroConfig }) {
+export default function HomeClient({ hero, catalog }: { hero: HeroConfig; catalog?: AdminProduct[] }) {
   return (
-    <ClientStateProvider>
+    <ClientStateProvider initialCatalog={catalog}>
       <HomeContent hero={hero} />
     </ClientStateProvider>
   )

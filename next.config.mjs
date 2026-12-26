@@ -85,10 +85,10 @@ const nextConfig = {
     qualities: [75, 85, 90],
     
     // Device widths for responsive images
-    deviceSizes: [320, 420, 640, 768, 1024, 1280, 1536, 1920, 2560, 3840],
+    deviceSizes: [420, 640, 768, 1024, 1280, 1536, 1920],
     
     // Image widths for responsive images
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384, 512, 768, 1024, 1280, 1536, 1920, 2560],
+    imageSizes: [48, 64, 96, 128, 192, 256, 320],
     
     // Enable loader for local images
     loader: "default",
@@ -156,8 +156,8 @@ const nextConfig = {
 
   // Compiler options
   compiler: {
-    // Remove console.log in production
-    removeConsole: process.env.NODE_ENV === "production",
+    // Keep errors and warnings: server failures are reported through them.
+    removeConsole: isProd && { exclude: ["error", "warn"] },
   },
 };
 

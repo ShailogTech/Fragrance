@@ -51,8 +51,8 @@ export default function SiteFooter() {
                 height={42}
                 className="object-contain"
               />
-              <span className="text-[11px] font-medium tracking-[0.28em] text-[#E5C16C] uppercase">
-                Established 1948 · South India
+              <span className="text-xs font-medium tracking-[0.28em] text-[#E5C16C] uppercase">
+                Since 2025 · South India
               </span>
             </div>
             <h2
@@ -62,15 +62,12 @@ export default function SiteFooter() {
               Shri Fragrance
             </h2>
             <p className="text-xs sm:text-sm text-white/60 leading-relaxed max-w-md">
-              Handcrafted in small batches with Mysore sandalwood, Madurai jasmine, and sacred
-              temple resins — bringing timeless devotion into every home.
+              Agarbathis, sambrani cups and floral blends for homes and temples.
             </p>
-            <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] tracking-[0.14em] text-[#E5C16C]/75 uppercase">
-              <span>100% Natural</span>
+            <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs tracking-[0.14em] text-[#E5C16C]/75 uppercase">
+              <span>Handcrafted</span>
               <span className="text-temple-gold/30">·</span>
-              <span>500+ Temples</span>
-              <span className="text-temple-gold/30">·</span>
-              <span>Free Delivery Above ₹500</span>
+              <span>Prepaid orders</span>
             </div>
           </div>
 
@@ -78,7 +75,7 @@ export default function SiteFooter() {
           <div className="lg:col-span-6 lg:pl-6">
             <div className="rounded-xl border border-temple-gold/20 bg-white/[0.03] p-6 sm:p-7 space-y-4">
               <div className="space-y-1.5">
-                <span className="text-[10px] font-semibold tracking-[0.24em] text-[#E5C16C] uppercase">
+                <span className="text-xs font-semibold tracking-[0.24em] text-[#E5C16C] uppercase">
                   We&apos;re Here to Help
                 </span>
                 <h3
@@ -104,7 +101,7 @@ export default function SiteFooter() {
                   <span>Chat on WhatsApp</span>
                 </a>
                 <a
-                  href="tel:+919876543210"
+                  href="tel:+919080321831"
                   className="h-11 flex-1 rounded-lg border border-temple-gold/30 bg-white/[0.04] px-6 inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#FFF8E7] hover:bg-white/[0.08] transition-colors"
                 >
                   <Phone className="w-4 h-4 shrink-0" />
@@ -118,7 +115,7 @@ export default function SiteFooter() {
         {/* 4-Column Minimal Editorial Navigation */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-y-10 gap-x-8 py-12 border-b border-temple-gold/15">
           <div>
-            <h3 className="text-[11px] font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
+            <h3 className="text-xs font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
               Collections
             </h3>
             <ul className="space-y-3 text-xs sm:text-[13px] text-white/65">
@@ -139,7 +136,7 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="text-[11px] font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
+            <h3 className="text-xs font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
               The House
             </h3>
             <ul className="space-y-3 text-xs sm:text-[13px] text-white/65">
@@ -159,7 +156,7 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="text-[11px] font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
+            <h3 className="text-xs font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
               Client Care
             </h3>
             <ul className="space-y-3 text-xs sm:text-[13px] text-white/65">
@@ -180,18 +177,18 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="text-[11px] font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
+            <h3 className="text-xs font-semibold tracking-[0.22em] text-[#E5C16C] uppercase mb-5">
               Atelier &amp; Dispatch
             </h3>
             <ul className="space-y-3 text-xs sm:text-[13px] text-white/65">
               <li className="leading-relaxed">
-                42, Temple Street, T. Nagar
+                Sona Incubation Foundation, Sona College of Technology Campus
                 <br />
-                Chennai 600017, Tamil Nadu
+                Salem 636 005, Tamil Nadu
               </li>
               <li>
-                <a href="tel:+919876543210" className="hover:text-[#F7D560] transition-colors">
-                  +91 98765 43210
+                <a href="tel:+919080321831" className="hover:text-[#F7D560] transition-colors">
+                  +91 90803 21831
                 </a>
               </li>
               <li>
@@ -202,7 +199,6 @@ export default function SiteFooter() {
                   info@shrifragrance.com
                 </a>
               </li>
-              <li className="text-white/45 text-[11px] pt-1">Mon – Sat · 9:00 AM – 7:00 PM IST</li>
             </ul>
           </div>
         </div>
@@ -215,10 +211,10 @@ export default function SiteFooter() {
 
       {/* Colophon / Legal Bar */}
       <div className="max-w-7xl mx-auto px-5 sm:px-8 pb-16 sm:pb-10">
-        <div className="pt-2 sm:pr-16 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] tracking-[0.12em] text-white/45 uppercase">
+        <div className="pt-2 sm:pr-16 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs tracking-[0.12em] text-white/45 uppercase">
           <p>© {new Date().getFullYear()} Shri Fragrance. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-            <span>Chennai · India</span>
+            <span>Salem · India</span>
             <span className="text-temple-gold/25">·</span>
             <span>Min. Order ₹500</span>
           </div>
