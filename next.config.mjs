@@ -17,6 +17,11 @@ const nextConfig = {
   // take down the serving .next directory.
   distDir: process.env.NEXT_DIST_DIR || ".next",
 
+  // Type-check only the candidate build, never stale serving route validators.
+  typescript: {
+    tsconfigPath: process.env.NEXT_DIST_DIR === ".next-new" ? "tsconfig.deploy.json" : "tsconfig.json",
+  },
+
   // Don't advertise the framework version in responses.
   poweredByHeader: false,
 

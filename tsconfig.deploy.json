@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next-new/types/**/*.ts",
+    ".next-new/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "prisma",
+    "examples",
+    "skills",
+    "scripts",
+    "custom-server.py",
+    ".zscripts",
+    ".next",
+    ".next-old"
+  ]
+}

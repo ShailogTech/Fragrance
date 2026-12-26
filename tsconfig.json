@@ -34,9 +34,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    ".next-new/types/**/*.ts",
-    ".next-new/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
@@ -45,6 +43,8 @@
     "skills",
     "scripts",
     "custom-server.py",
-    ".zscripts"
+    ".zscripts",
+    ".next-new",
+    ".next-old"
   ]
 }

@@ -36,8 +36,20 @@ test('admin APIs refuse customers and guests', async () => {
 
 test('settings never return secrets', async () => {
   const boss = await admin()
-  const text = JSON.stringify((await boss('GET', '/api/admin/settings')).data)
-  assert.doesNotMatch(text, /password"|"token"/i)
+  const response = await boss('GET', '/api/admin/settings')
+  assert.equal(response.status, 200)
+  assert.equal(response.data.ok, true)
+  // Concurrent mail tests may configure SMTP. The boolean hasPassword flag
+  // is intentional write-only metadata, never the stored password itself.
+  function assertNoSecrets(value) {
+    if (!value || typeof value !== 'object') return
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === 'hasPassword') assert.equal(typeof entry, 'boolean')
+      else assert.doesNotMatch(key, /password$|token$/i)
+      assertNoSecrets(entry)
+    }
+  }
+  assertNoSecrets(response.data.settings)
 })
 
 test('requests from another site are refused', async () => {
