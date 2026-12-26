@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { clientAddress, requireUser } from '@/lib/server-auth'
@@ -50,15 +51,31 @@ function cleanStr(val: unknown, maxLen: number): string | undefined {
   return s || undefined
 }
 
+/** Path only: no query, and no order number that would identify a customer. */
 function cleanPath(val: unknown): string {
   const s = cleanStr(val, 240) || '/'
   if (!s.startsWith('/')) return '/'
-  return s.split('?')[0] || '/'
+  return s.split(/[?#]/)[0].replace(/ORD-[A-Z0-9]+/gi, ':order') || '/'
 }
+
+/** Origin of the referring site: full URLs can carry emails and tokens. */
+function cleanReferrer(val: unknown): string | undefined {
+  try {
+    const url = new URL(cleanStr(val, 2000) ?? '')
+    return /^https?:$/.test(url.protocol) ? url.origin.slice(0, 200) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const ID_RE = /^[A-Za-z0-9-]{6,64}$/
+const MAX_BODY_CHARS = 8_000
 
 let indexesEnsured = false
 
-// POST /api/analytics/track → non-blocking public event ingestion
+// POST /api/analytics/track → non-blocking public event ingestion.
+// Anyone can post here, so events only describe browsing behaviour: amounts
+// and order numbers are not accepted, and revenue is computed from orders.
 export async function POST(req: Request) {
   if (!isMongoConfigured) {
     return NextResponse.json({ ok: true, ignored: 'db_unconfigured' }, { status: 202 })
@@ -87,7 +104,11 @@ export async function POST(req: Request) {
 
   let raw: Record<string, unknown>
   try {
+    if (Number(req.headers.get('content-length')) > MAX_BODY_CHARS) {
+      return NextResponse.json({ ok: false, error: 'Analytics event is too large.' }, { status: 413 })
+    }
     raw = (await req.json()) as Record<string, unknown>
+    if (!raw || typeof raw !== 'object') throw new Error('not an object')
   } catch {
     return NextResponse.json({ ok: false, error: 'Invalid JSON payload.' }, { status: 400 })
   }
@@ -104,11 +125,11 @@ export async function POST(req: Request) {
 
   const visitorId = cleanStr(raw.visitorId, 80)
   const sessionId = cleanStr(raw.sessionId, 80)
-  if (!visitorId || !sessionId) {
-    return NextResponse.json({ ok: false, error: 'visitorId and sessionId are required.' }, { status: 400 })
+  if (!visitorId || !sessionId || !ID_RE.test(visitorId) || !ID_RE.test(sessionId)) {
+    return NextResponse.json({ ok: false, error: 'Valid visitorId and sessionId are required.' }, { status: 400 })
   }
 
-  const referrer = cleanStr(raw.referrer, 400)
+  const referrer = cleanReferrer(raw.referrer)
   const utmSource = cleanStr(raw.utmSource, 100)
   const utmMedium = cleanStr(raw.utmMedium, 100)
   const utmCampaign = cleanStr(raw.utmCampaign, 120)
@@ -125,31 +146,23 @@ export async function POST(req: Request) {
     ...(utmMedium ? { utmMedium } : {}),
     ...(utmCampaign ? { utmCampaign } : {}),
     device: detectDeviceCategory(ua, cleanStr(raw.device, 16)),
-    ...(typeof raw.productId === 'number' && Number.isFinite(raw.productId)
-      ? { productId: Math.trunc(raw.productId) }
+    ...(typeof raw.productId === 'number' && Number.isInteger(raw.productId) && raw.productId > 0
+      ? { productId: raw.productId }
       : {}),
-    ...(cleanStr(raw.productName, 160) ? { productName: cleanStr(raw.productName, 160) } : {}),
     ...(typeof raw.quantity === 'number' && Number.isFinite(raw.quantity) && raw.quantity > 0
       ? { quantity: Math.min(999, Math.trunc(raw.quantity)) }
       : {}),
-    ...(typeof raw.value === 'number' && Number.isFinite(raw.value) && raw.value >= 0
-      ? { value: Math.round(raw.value * 100) / 100 }
-      : {}),
-    ...(cleanStr(raw.orderId, 40) ? { orderId: cleanStr(raw.orderId, 40) } : {}),
     ...(typeof raw.durationMs === 'number' && Number.isFinite(raw.durationMs) && raw.durationMs >= 0
       ? { durationMs: Math.min(24 * 60 * 60 * 1000, Math.round(raw.durationMs)) }
       : {}),
     createdAt: Date.now(),
   }
 
-  const explicitDedupe = cleanStr(raw.dedupeKey, 120)
-  if (explicitDedupe) {
-    doc.dedupeKey = explicitDedupe
-  } else if (type === 'purchase' && doc.orderId) {
-    doc.dedupeKey = `purchase:${doc.orderId}`
-  } else if (type === 'session_start') {
-    doc.dedupeKey = `session_start:${sessionId}`
-  }
+  // Keys are scoped to the session, so nobody can block another visitor's event.
+  const dedupe =
+    cleanStr(raw.dedupeKey, 120) ?? (type === 'session_start' || type === 'purchase' ? type : undefined)
+  // Hashed because clients put order numbers in it.
+  if (dedupe) doc.dedupeKey = createHash('sha256').update(`${sessionId}:${dedupe}`).digest('base64url')
 
   try {
     if (!indexesEnsured) {

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { authHeaders } from '@/lib/client-auth'
+import { adminApi } from './admin-api'
 import { useToast } from '@/hooks/use-toast'
 
 export interface AdminCategoryItem {
@@ -21,10 +21,18 @@ export interface AdminCategoryItem {
   updatedAt: string
 }
 
-export default function CategoriesTab({ globalSearch }: { globalSearch: string }) {
+export default function CategoriesTab({
+  globalSearch,
+  onChanged,
+}: {
+  globalSearch: string
+  /** Called when names changed, so product lists can catch up. */
+  onChanged: () => void
+}) {
   const { toast } = useToast()
   const [categories, setCategories] = useState<AdminCategoryItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disabled'>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -32,48 +40,37 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState({ name: '', description: '', image: '', active: true })
 
-  const loadCategories = useCallback(async (withSpinner = false) => {
-    if (withSpinner) setLoading(true)
+  const loadCategories = useCallback(async () => {
     try {
-      const headers = await authHeaders()
-      const res = await fetch('/api/admin/categories', {
-        headers,
-        cache: 'no-store',
-      })
-      const data = (await res.json()) as { ok?: boolean; categories?: AdminCategoryItem[]; error?: string }
-      if (res.ok && data.ok && Array.isArray(data.categories)) {
-        setCategories(data.categories)
-      }
-    } catch {
-      toast({ title: 'Could not load categories', variant: 'destructive' })
+      const data = await adminApi<{ categories: AdminCategoryItem[] }>('/api/admin/categories')
+      setCategories(data.categories)
+      setLoadError(null)
+    } catch (e) {
+      setLoadError((e as Error).message)
     } finally {
       setLoading(false)
     }
-  }, [toast])
+  }, [])
 
   useEffect(() => {
-    let active = true
-    void (async () => {
-      try {
-        const headers = await authHeaders()
-        const res = await fetch('/api/admin/categories', {
-          headers,
-          cache: 'no-store',
-        })
-        const data = (await res.json()) as { ok?: boolean; categories?: AdminCategoryItem[] }
-        if (active && res.ok && data.ok && Array.isArray(data.categories)) {
-          setCategories(data.categories)
-        }
-      } catch {
-        // handled cleanly
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
+    queueMicrotask(() => void loadCategories())
+  }, [loadCategories])
+
+  /** Run a change, report the outcome, then show what the server has now. */
+  const run = async (change: () => Promise<unknown>, success: string): Promise<boolean> => {
+    setSaving(true)
+    try {
+      await change()
+      toast({ title: success })
+      return true
+    } catch (e) {
+      toast({ title: 'Nothing was changed', description: (e as Error).message, variant: 'destructive' })
+      return false
+    } finally {
+      setSaving(false)
+      await loadCategories()
     }
-  }, [])
+  }
 
   const filtered = useMemo(() => {
     const q = (search || globalSearch).trim().toLowerCase()
@@ -106,62 +103,37 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
 
   const saveCategory = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!draft.name.trim()) return
-    setSaving(true)
-    try {
-      const headers = await authHeaders()
-      const res = await fetch('/api/admin/categories', {
-        method: editing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(editing ? { id: editing.id, ...draft } : draft),
-      })
-      const data = (await res.json()) as { ok?: boolean; error?: string }
-      if (!res.ok || !data.ok) {
-        toast({ title: 'Save failed', description: data.error || 'Could not save category', variant: 'destructive' })
-        return
-      }
-      toast({ title: editing ? 'Category updated' : 'Category created' })
+    const saved = await run(
+      () => adminApi('/api/admin/categories', editing ? 'PUT' : 'POST', editing ? { id: editing.id, ...draft } : draft),
+      editing ? 'Category updated' : 'Category created',
+    )
+    if (saved) {
       setDialogOpen(false)
-      await loadCategories()
-    } finally {
-      setSaving(false)
+      onChanged()
     }
   }
 
   const toggleActive = async (cat: AdminCategoryItem) => {
-    try {
-      const headers = await authHeaders()
-      const res = await fetch('/api/admin/categories', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify({ id: cat.id, name: cat.name, active: !cat.active }),
-      })
-      if (res.ok) {
-        toast({ title: `${cat.name} ${!cat.active ? 'enabled' : 'disabled'}` })
-        await loadCategories()
-      }
-    } catch {
-      toast({ title: 'Update failed', variant: 'destructive' })
+    if (
+      cat.active &&
+      cat.productCount > 0 &&
+      !window.confirm(`Disable ${cat.name}? Its ${cat.productCount} product(s) will be hidden from the store.`)
+    ) {
+      return
     }
+    await run(
+      () => adminApi('/api/admin/categories', 'PUT', { id: cat.id, active: !cat.active }),
+      `${cat.name} ${cat.active ? 'disabled' : 'enabled'}`,
+    )
   }
 
   const deleteCategory = async (cat: AdminCategoryItem) => {
-    try {
-      const headers = await authHeaders()
-      const res = await fetch(`/api/admin/categories?id=${encodeURIComponent(cat.id)}`, {
-        method: 'DELETE',
-        headers,
-      })
-      const data = (await res.json()) as { ok?: boolean; error?: string }
-      if (!res.ok || !data.ok) {
-        toast({ title: 'Cannot delete category', description: data.error, variant: 'destructive' })
-        return
-      }
-      toast({ title: `${cat.name} deleted` })
-      await loadCategories()
-    } catch {
-      toast({ title: 'Delete failed', variant: 'destructive' })
-    }
+    if (!window.confirm(`Delete category ${cat.name}? This cannot be undone.`)) return
+    const deleted = await run(
+      () => adminApi(`/api/admin/categories?id=${encodeURIComponent(cat.id)}`, 'DELETE'),
+      `${cat.name} deleted`,
+    )
+    if (deleted) onChanged()
   }
 
   return (
@@ -177,11 +149,14 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void loadCategories(true)}
+            onClick={() => {
+              setLoading(true)
+              void loadCategories()
+            }}
             disabled={loading}
             className="h-9 border-[#E6DAC4] bg-white text-[#5E121B] text-xs gap-1.5"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : (loadError ?? '')}`} />
             <span>Refresh</span>
           </Button>
           <Button
@@ -203,6 +178,7 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search categories..."
+              aria-label="Search categories"
               className="pl-9 h-9 text-sm border-[#E6DAC4]"
             />
           </div>
@@ -258,6 +234,8 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
                     <button
                       type="button"
                       onClick={() => void toggleActive(cat)}
+                      disabled={saving}
+                      aria-label={`${cat.active ? 'Disable' : 'Enable'} category ${cat.name}`}
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer ${
                         cat.active
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -274,6 +252,7 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
                         variant="ghost"
                         size="sm"
                         onClick={() => openEdit(cat)}
+                        aria-label={`Edit category ${cat.name}`}
                         className="h-8 px-2.5 text-xs text-[#9E6822]"
                       >
                         <Edit3 className="w-3.5 h-3.5 mr-1" />
@@ -283,6 +262,8 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
                         variant="ghost"
                         size="sm"
                         onClick={() => void deleteCategory(cat)}
+                        disabled={saving}
+                        aria-label={`Delete category ${cat.name}`}
                         className="h-8 px-2.5 text-xs text-red-600 hover:bg-red-50"
                       >
                         <Trash2 className="w-3.5 h-3.5 mr-1" />
@@ -305,17 +286,18 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-md">
+        <DialogContent className="bg-white border-[#E6DAC4] sm:max-w-md">
           <DialogTitle className="text-base font-bold text-[#5E121B]">
             {editing ? 'Edit Category' : 'Add Category'}
           </DialogTitle>
           <DialogDescription className="text-xs text-[#7A5C38]">
-            Manage category visibility and details in MongoDB.
+            Renaming a category also moves its products to the new name.
           </DialogDescription>
           <form onSubmit={(e) => void saveCategory(e)} className="space-y-3 mt-2">
             <div>
-              <label className="text-xs font-medium text-[#5E121B] block mb-1">Category Name *</label>
+              <label htmlFor="category-category-name" className="text-xs font-medium text-[#5E121B] block mb-1">Category Name *</label>
               <Input
+                id="category-category-name"
                 required
                 value={draft.name}
                 onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
@@ -324,8 +306,9 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[#5E121B] block mb-1">Description</label>
+              <label htmlFor="category-description" className="text-xs font-medium text-[#5E121B] block mb-1">Description</label>
               <Input
+                id="category-description"
                 value={draft.description}
                 onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
                 placeholder="Short category summary"
@@ -338,7 +321,7 @@ export default function CategoriesTab({ globalSearch }: { globalSearch: string }
                 checked={draft.active}
                 onChange={(e) => setDraft((d) => ({ ...d, active: e.target.checked }))}
               />
-              <span>Active &amp; visible</span>
+              <span>Active (its products show in the store)</span>
             </label>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(false)}>

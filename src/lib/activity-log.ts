@@ -29,3 +29,23 @@ export async function recordActivity(entry: Omit<ActivityLogDoc, 'createdAt'>): 
     console.warn('[activity] failed to record event:', (e as Error).message)
   }
 }
+
+let indexReady = false
+
+/** Newest events first, ready for the admin dashboard. */
+export async function listRecentActivity(limit: number) {
+  const col = (await getDb()).collection<ActivityLogDoc>('activity_log')
+  if (!indexReady) {
+    await col.createIndex({ createdAt: -1 })
+    indexReady = true
+  }
+  const docs = await col.find().sort({ createdAt: -1 }).limit(limit).toArray()
+  return docs.map(({ _id, type, label, detail, target, createdAt }) => ({
+    id: String(_id),
+    type,
+    label,
+    detail,
+    target,
+    createdAt: new Date(createdAt).toISOString(),
+  }))
+}

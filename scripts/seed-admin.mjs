@@ -70,8 +70,8 @@ if (!adminEmail) {
 
 const given = process.argv[2]
 const password = given || generatePassphrase()
-if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-  console.error('Password must be at least 8 characters and contain letters and numbers.')
+if (password.length < 8 || password.length > 200 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+  console.error('Password must be 8 to 200 characters and contain letters and numbers.')
   process.exit(1)
 }
 

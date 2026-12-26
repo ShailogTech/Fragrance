@@ -5,7 +5,7 @@
 // heart have their selected item held in `PENDING_WISHLIST_KEY` until they
 // sign in or create an account, after which it is synchronized to the server.
 
-import { getSession } from './auth'
+import { expireSession, getSession } from './auth'
 import { authHeaders, isSignedIn } from './client-auth'
 
 export const WISHLIST_KEY = 'shri:wishlist'
@@ -81,16 +81,6 @@ export function saveWishlist(items: WishEntry[]): void {
   }
 }
 
-export function clearWishlistSessionCache(): void {
-  if (typeof window === 'undefined') return
-  try {
-    localStorage.removeItem(WISHLIST_KEY)
-  } catch {
-    /* ignore */
-  }
-  emitWishlistChange()
-}
-
 export function savePendingWishlistItem(entry: WishEntry): void {
   if (typeof window === 'undefined') return
   try {
@@ -130,6 +120,7 @@ export function clearPendingWishlistItems(): void {
  */
 export async function fetchWishlist(): Promise<WishEntry[]> {
   if (!isSignedIn()) return []
+  const owner = userCacheKey()
   const pending = loadPendingWishlistItems()
 
   try {
@@ -139,6 +130,7 @@ export async function fetchWishlist(): Promise<WishEntry[]> {
         headers: await authHeaders(),
         body: JSON.stringify({ items: pending, merge: true }),
       })
+      if (userCacheKey() !== owner) return loadWishlist() // account changed meanwhile
       if (mergeRes.ok) {
         const mergeData = (await mergeRes.json()) as { ok?: boolean; items?: WishEntry[] }
         clearPendingWishlistItems()
@@ -150,6 +142,12 @@ export async function fetchWishlist(): Promise<WishEntry[]> {
     }
 
     const res = await fetch('/api/wishlist', { headers: await authHeaders() })
+    if (userCacheKey() !== owner) return loadWishlist()
+    if (res.status === 401) {
+      // The cookie expired or was revoked: stop showing a signed-in account.
+      expireSession()
+      return []
+    }
     if (res.status === 503) {
       // Backend DB unconfigured fallback: keep per-account local cache isolated by email
       const local = loadWishlist()
@@ -172,51 +170,41 @@ export async function fetchWishlist(): Promise<WishEntry[]> {
   }
 }
 
-export async function addToWishlistServer(entry: WishEntry): Promise<WishEntry[]> {
-  if (!isSignedIn()) return []
-  const current = loadWishlist()
-  const optimistic = normalizeWishlist([entry, ...current])
+// Show the change at once, then settle on what the server says. If it refuses
+// or cannot be reached, the change is undone rather than shown as saved.
+async function changeOnServer(optimistic: WishEntry[], path: string, method: string, body?: unknown): Promise<boolean> {
+  const owner = userCacheKey()
+  const previous = loadWishlist()
   saveWishlist(optimistic)
+  let settled = previous
+  let saved = false
   try {
-    const res = await fetch('/api/wishlist', {
-      method: 'POST',
+    const res = await fetch(path, {
+      method,
       headers: await authHeaders(),
-      body: JSON.stringify({ productId: entry.id }),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    if (!res.ok) return optimistic
+    if (res.status === 401 && userCacheKey() === owner) {
+      expireSession()
+      return false
+    }
     const data = (await res.json()) as { ok?: boolean; items?: WishEntry[] }
-    if (data.ok && Array.isArray(data.items)) {
-      const synced = normalizeWishlist(data.items)
-      saveWishlist(synced)
-      return synced
+    if (res.ok && data.ok && Array.isArray(data.items)) {
+      settled = normalizeWishlist(data.items)
+      saved = true
     }
   } catch {
-    /* keep optimistic */
+    /* undone below */
   }
-  return optimistic
+  if (userCacheKey() === owner) saveWishlist(settled)
+  return saved
 }
 
-export async function removeFromWishlistServer(id: number): Promise<WishEntry[]> {
-  if (!isSignedIn()) return []
+/** Add an item and wait until the server has it. False when it was not saved. */
+export async function addToWishlist(entry: WishEntry): Promise<boolean> {
   const current = loadWishlist()
-  const optimistic = current.filter((i) => i.id !== id)
-  saveWishlist(optimistic)
-  try {
-    const res = await fetch(`/api/wishlist?productId=${encodeURIComponent(String(id))}`, {
-      method: 'DELETE',
-      headers: await authHeaders(),
-    })
-    if (!res.ok) return optimistic
-    const data = (await res.json()) as { ok?: boolean; items?: WishEntry[] }
-    if (data.ok && Array.isArray(data.items)) {
-      const synced = normalizeWishlist(data.items)
-      saveWishlist(synced)
-      return synced
-    }
-  } catch {
-    /* keep optimistic */
-  }
-  return optimistic
+  if (current.some((i) => i.id === entry.id)) return true
+  return changeOnServer(normalizeWishlist([entry, ...current]), '/api/wishlist', 'POST', { productId: entry.id })
 }
 
 /** Toggle an item by id. Returns the new full list. */
@@ -224,18 +212,18 @@ export function toggleWishlist(entry: WishEntry): WishEntry[] {
   const current = loadWishlist()
   const exists = current.some((i) => i.id === entry.id)
   if (exists) {
-    void removeFromWishlistServer(entry.id)
-    return current.filter((i) => i.id !== entry.id)
+    return removeFromWishlist(entry.id)
   }
-  void addToWishlistServer(entry)
-  return normalizeWishlist([entry, ...current])
+  const next = normalizeWishlist([entry, ...current])
+  void changeOnServer(next, '/api/wishlist', 'POST', { productId: entry.id })
+  return next
 }
 
 /** Remove an item by id. Returns the new full list. */
 export function removeFromWishlist(id: number): WishEntry[] {
-  const current = loadWishlist()
-  void removeFromWishlistServer(id)
-  return current.filter((i) => i.id !== id)
+  const next = loadWishlist().filter((i) => i.id !== id)
+  void changeOnServer(next, `/api/wishlist?productId=${encodeURIComponent(String(id))}`, 'DELETE')
+  return next
 }
 
 export function isWished(id: number): boolean {

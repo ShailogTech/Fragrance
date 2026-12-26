@@ -203,7 +203,7 @@ export async function publishHero(input: unknown, actor: string): Promise<HeroAd
 }
 
 export function getHeroUploadDir(): string {
-  return path.join(process.cwd(), 'public', 'uploads', 'hero')
+  return path.join(/* turbopackIgnore: true */ process.cwd(), 'public', 'uploads', 'hero')
 }
 
 /**
@@ -214,7 +214,7 @@ export function getHeroUploadDir(): string {
 export async function cleanupUnusedHeroUploads(configs: HeroConfig[]): Promise<void> {
   const dir = getHeroUploadDir()
   try {
-    const entries = await fs.readdir(dir, { withFileTypes: true })
+    const entries = await fs.readdir(/* turbopackIgnore: true */ dir, { withFileTypes: true })
     if (entries.length === 0) return
     const referenced = new Set<string>()
     const serialized = JSON.stringify(configs)
@@ -232,7 +232,7 @@ export async function cleanupUnusedHeroUploads(configs: HeroConfig[]): Promise<v
         const name = entry.name
         if (name === '.gitkeep' || referenced.has(name) || !isSafeHeroUploadFileName(name)) return
         try {
-          await fs.unlink(path.join(dir, name))
+          await fs.unlink(path.join(/* turbopackIgnore: true */ dir, name))
         } catch {
           /* best-effort cleanup */
         }

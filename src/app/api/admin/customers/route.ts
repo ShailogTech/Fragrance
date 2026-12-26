@@ -27,7 +27,8 @@ export async function GET(req: Request) {
       .collection<UserDoc>('users')
       .find(
         { role: { $ne: 'admin' } },
-        { projection: { passwordHash: 0, tokenVersion: 0 } },
+        // Allow-list: account secrets added later can't leak by default.
+        { projection: { name: 1, email: 1, phone: 1, role: 1, addresses: 1, createdAt: 1 } },
       )
       .sort({ createdAt: -1 })
       .limit(1000)

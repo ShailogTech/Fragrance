@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { authHeaders } from '@/lib/client-auth'
+import { adminApi } from './admin-api'
 import { useToast } from '@/hooks/use-toast'
 
 export interface AdminCouponItem {
@@ -26,6 +26,7 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
   const { toast } = useToast()
   const [coupons, setCoupons] = useState<AdminCouponItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<AdminCouponItem | null>(null)
@@ -41,48 +42,37 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
     active: true,
   })
 
-  const loadCoupons = useCallback(async (withSpinner = false) => {
-    if (withSpinner) setLoading(true)
+  const loadCoupons = useCallback(async () => {
     try {
-      const headers = await authHeaders()
-      const res = await fetch('/api/admin/coupons', {
-        headers,
-        cache: 'no-store',
-      })
-      const data = (await res.json()) as { ok?: boolean; coupons?: AdminCouponItem[] }
-      if (res.ok && data.ok && Array.isArray(data.coupons)) {
-        setCoupons(data.coupons)
-      }
-    } catch {
-      toast({ title: 'Could not load coupons', variant: 'destructive' })
+      const data = await adminApi<{ coupons: AdminCouponItem[] }>('/api/admin/coupons')
+      setCoupons(data.coupons)
+      setLoadError(null)
+    } catch (e) {
+      setLoadError((e as Error).message)
     } finally {
       setLoading(false)
     }
-  }, [toast])
+  }, [])
 
   useEffect(() => {
-    let active = true
-    void (async () => {
-      try {
-        const headers = await authHeaders()
-        const res = await fetch('/api/admin/coupons', {
-          headers,
-          cache: 'no-store',
-        })
-        const data = (await res.json()) as { ok?: boolean; coupons?: AdminCouponItem[] }
-        if (active && res.ok && data.ok && Array.isArray(data.coupons)) {
-          setCoupons(data.coupons)
-        }
-      } catch {
-        // handled cleanly
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
+    queueMicrotask(() => void loadCoupons())
+  }, [loadCoupons])
+
+  /** Run a change, report the outcome, then show what the server has now. */
+  const run = async (change: () => Promise<unknown>, success: string): Promise<boolean> => {
+    setSaving(true)
+    try {
+      await change()
+      toast({ title: success })
+      return true
+    } catch (e) {
+      toast({ title: 'Nothing was changed', description: (e as Error).message, variant: 'destructive' })
+      return false
+    } finally {
+      setSaving(false)
+      await loadCoupons()
     }
-  }, [])
+  }
 
   const filtered = useMemo(() => {
     const q = (search || globalSearch).trim().toLowerCase()
@@ -127,61 +117,33 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
 
   const saveCoupon = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
-    try {
-      const payload = {
-        ...(editing ? { id: editing.id } : {}),
-        code: draft.code.trim().toUpperCase(),
-        discountType: draft.discountType,
-        discountValue: Number(draft.discountValue),
-        minOrderValue: Number(draft.minOrderValue) || 0,
-        usageLimit: draft.usageLimit ? Number(draft.usageLimit) : null,
-        expiresAt: draft.expiresAt || null,
-        description: draft.description.trim(),
-        active: draft.active,
-      }
-      const headers = await authHeaders()
-      const res = await fetch('/api/admin/coupons', {
-        method: editing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(payload),
-      })
-      const data = (await res.json()) as { ok?: boolean; error?: string }
-      if (!res.ok || !data.ok) {
-        toast({ title: 'Save failed', description: data.error, variant: 'destructive' })
-        return
-      }
-      toast({ title: editing ? 'Coupon updated' : 'Coupon created' })
-      setDialogOpen(false)
-      await loadCoupons()
-    } finally {
-      setSaving(false)
+    const payload = {
+      ...(editing ? { id: editing.id } : {}),
+      code: draft.code,
+      discountType: draft.discountType,
+      discountValue: Number(draft.discountValue),
+      minOrderValue: Number(draft.minOrderValue),
+      usageLimit: draft.usageLimit ? Number(draft.usageLimit) : null,
+      expiresAt: draft.expiresAt || null,
+      description: draft.description,
+      active: draft.active,
     }
+    const saved = await run(
+      () => adminApi('/api/admin/coupons', editing ? 'PUT' : 'POST', payload),
+      editing ? 'Coupon updated' : 'Coupon created',
+    )
+    if (saved) setDialogOpen(false)
   }
 
-  const toggleActive = async (c: AdminCouponItem) => {
-    const headers = await authHeaders()
-    const res = await fetch('/api/admin/coupons', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify({ id: c.id, active: !c.active }),
-    })
-    if (res.ok) {
-      toast({ title: `${c.code} ${!c.active ? 'enabled' : 'disabled'}` })
-      await loadCoupons()
-    }
-  }
+  const toggleActive = (c: AdminCouponItem) =>
+    run(
+      () => adminApi('/api/admin/coupons', 'PUT', { id: c.id, active: !c.active }),
+      `${c.code} ${c.active ? 'disabled' : 'enabled'}`,
+    )
 
   const deleteCoupon = async (c: AdminCouponItem) => {
-    const headers = await authHeaders()
-    const res = await fetch(`/api/admin/coupons?id=${encodeURIComponent(c.id)}`, {
-      method: 'DELETE',
-      headers,
-    })
-    if (res.ok) {
-      toast({ title: `${c.code} deleted` })
-      await loadCoupons()
-    }
+    if (!window.confirm(`Delete coupon ${c.code}? This cannot be undone.`)) return
+    await run(() => adminApi(`/api/admin/coupons?id=${encodeURIComponent(c.id)}`, 'DELETE'), `${c.code} deleted`)
   }
 
   return (
@@ -197,11 +159,14 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void loadCoupons(true)}
+            onClick={() => {
+              setLoading(true)
+              void loadCoupons()
+            }}
             disabled={loading}
             className="h-9 border-[#E6DAC4] bg-white text-[#5E121B] text-xs gap-1.5"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : (loadError ?? '')}`} />
             <span>Refresh</span>
           </Button>
           <Button
@@ -223,6 +188,7 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search coupon codes..."
+              aria-label="Search coupons"
               className="pl-9 h-9 text-sm border-[#E6DAC4]"
             />
           </div>
@@ -231,7 +197,7 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
 
       <Card className="rounded-2xl border-[#E6DAC4] bg-white shadow-2xs overflow-hidden">
         <CardHeader className="pb-3 border-b border-[#E6DAC4]/60">
-          <CardTitle className="text-base font-bold text-[#5E121B]">Active &amp; Scheduled Coupons</CardTitle>
+          <CardTitle className="text-base font-bold text-[#5E121B]">All Coupons</CardTitle>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -240,6 +206,7 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
                 <th className="px-5 py-3">Code</th>
                 <th className="px-5 py-3">Discount</th>
                 <th className="px-5 py-3">Min Order</th>
+                <th className="px-5 py-3">Used</th>
                 <th className="px-5 py-3">Expiry</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Actions</th>
@@ -263,6 +230,10 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
                   <td className="px-5 py-3 text-xs text-[#7A5C38] tabular-nums">
                     {c.minOrderValue > 0 ? `₹${c.minOrderValue}` : 'None'}
                   </td>
+                  <td className="px-5 py-3 text-xs text-[#7A5C38] tabular-nums">
+                    {c.usedCount || 0}
+                    {c.usageLimit ? ` / ${c.usageLimit}` : ''}
+                  </td>
                   <td className="px-5 py-3 text-xs text-[#7A5C38]">
                     {c.expiresAt ? c.expiresAt.slice(0, 10) : 'No expiry'}
                   </td>
@@ -270,6 +241,8 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
                     <button
                       type="button"
                       onClick={() => void toggleActive(c)}
+                      disabled={saving}
+                      aria-label={`${c.active ? 'Disable' : 'Enable'} coupon ${c.code}`}
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer ${
                         c.active
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -282,11 +255,11 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(c)} className="h-8 px-2.5 text-xs text-[#9E6822]">
+                      <Button variant="ghost" size="sm" onClick={() => openEdit(c)} aria-label={`Edit coupon ${c.code}`} className="h-8 px-2.5 text-xs text-[#9E6822]">
                         <Edit3 className="w-3.5 h-3.5 mr-1" />
                         Edit
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => void deleteCoupon(c)} className="h-8 px-2.5 text-xs text-red-600 hover:bg-red-50">
+                      <Button variant="ghost" size="sm" onClick={() => void deleteCoupon(c)} disabled={saving} aria-label={`Delete coupon ${c.code}`} className="h-8 px-2.5 text-xs text-red-600 hover:bg-red-50">
                         <Trash2 className="w-3.5 h-3.5 mr-1" />
                         Delete
                       </Button>
@@ -296,7 +269,7 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-xs text-[#7A5C38]">
+                  <td colSpan={7} className="px-5 py-8 text-center text-xs text-[#7A5C38]">
                     {loading ? 'Loading coupons...' : 'No coupons created yet. Click Create Coupon to add one.'}
                   </td>
                 </tr>
@@ -307,17 +280,18 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-md">
+        <DialogContent className="bg-white border-[#E6DAC4] sm:max-w-md">
           <DialogTitle className="text-base font-bold text-[#5E121B]">
             {editing ? 'Edit Coupon' : 'Create Coupon'}
           </DialogTitle>
           <DialogDescription className="text-xs text-[#7A5C38]">
-            Backend-validated promo codes persisted in MongoDB.
+            Customers enter the code at checkout.
           </DialogDescription>
           <form onSubmit={(e) => void saveCoupon(e)} className="space-y-3 mt-2">
             <div>
-              <label className="text-xs font-medium text-[#5E121B] block mb-1">Coupon Code *</label>
+              <label htmlFor="coupon-coupon-code" className="text-xs font-medium text-[#5E121B] block mb-1">Coupon Code *</label>
               <Input
+                id="coupon-coupon-code"
                 required
                 value={draft.code}
                 onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))}
@@ -327,8 +301,9 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-[#5E121B] block mb-1">Discount Type</label>
+                <label htmlFor="coupon-discount-type" className="text-xs font-medium text-[#5E121B] block mb-1">Discount Type</label>
                 <select
+                  id="coupon-discount-type"
                   value={draft.discountType}
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, discountType: e.target.value as 'percentage' | 'fixed' }))
@@ -340,10 +315,12 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-[#5E121B] block mb-1">Value *</label>
+                <label htmlFor="coupon-value" className="text-xs font-medium text-[#5E121B] block mb-1">Value *</label>
                 <Input
+                  id="coupon-value"
                   type="number"
                   min={1}
+                  max={draft.discountType === 'percentage' ? 100 : undefined}
                   required
                   value={draft.discountValue}
                   onChange={(e) => setDraft((d) => ({ ...d, discountValue: e.target.value }))}
@@ -353,8 +330,9 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-[#5E121B] block mb-1">Min Order (₹)</label>
+                <label htmlFor="coupon-min-order" className="text-xs font-medium text-[#5E121B] block mb-1">Min Order (₹)</label>
                 <Input
+                  id="coupon-min-order"
                   type="number"
                   min={0}
                   value={draft.minOrderValue}
@@ -363,8 +341,9 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-[#5E121B] block mb-1">Usage Limit</label>
+                <label htmlFor="coupon-usage-limit" className="text-xs font-medium text-[#5E121B] block mb-1">Usage Limit</label>
                 <Input
+                  id="coupon-usage-limit"
                   type="number"
                   min={1}
                   value={draft.usageLimit}
@@ -375,8 +354,9 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
               </div>
             </div>
             <div>
-              <label className="text-xs font-medium text-[#5E121B] block mb-1">Expiry Date</label>
+              <label htmlFor="coupon-expiry-date-valid-through-th" className="text-xs font-medium text-[#5E121B] block mb-1">Expiry Date (valid through this day)</label>
               <Input
+                id="coupon-expiry-date-valid-through-th"
                 type="date"
                 value={draft.expiresAt}
                 onChange={(e) => setDraft((d) => ({ ...d, expiresAt: e.target.value }))}
@@ -384,8 +364,9 @@ export default function CouponsTab({ globalSearch }: { globalSearch: string }) {
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[#5E121B] block mb-1">Description</label>
+              <label htmlFor="coupon-description" className="text-xs font-medium text-[#5E121B] block mb-1">Description</label>
               <Input
+                id="coupon-description"
                 value={draft.description}
                 onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
                 placeholder="Festival temple offer"

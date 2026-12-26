@@ -22,12 +22,12 @@ export default function InventoryTab({
   products,
   lowStockThreshold,
   globalSearch,
-  onSaveCatalog,
+  onAdjustStock,
 }: {
   products: AdminProduct[]
   lowStockThreshold: number
   globalSearch: string
-  onSaveCatalog: (next: AdminProduct[]) => Promise<boolean>
+  onAdjustStock: (product: AdminProduct, newStock: number) => Promise<boolean>
 }) {
   const { toast } = useToast()
   const [search, setSearch] = useState('')
@@ -39,7 +39,7 @@ export default function InventoryTab({
     const totalUnits = products.reduce((s, p) => s + Math.max(0, Number(p.stock || 0)), 0)
     const outOfStock = products.filter((p) => p.stock <= 0 || p.status === 'Out of Stock').length
     const lowStock = products.filter(
-      (p) => p.stock > 0 && (p.stock < lowStockThreshold || p.status === 'Low Stock'),
+      (p) => p.stock > 0 && p.status !== 'Out of Stock' && p.stock < lowStockThreshold,
     ).length
     const inStock = Math.max(0, products.length - outOfStock - lowStock)
     return { totalUnits, inStock, lowStock, outOfStock }
@@ -49,7 +49,7 @@ export default function InventoryTab({
     const q = (search || globalSearch).trim().toLowerCase()
     return products.filter((p) => {
       const isOut = p.stock <= 0 || p.status === 'Out of Stock'
-      const isLow = !isOut && (p.stock < lowStockThreshold || p.status === 'Low Stock')
+      const isLow = !isOut && (p.stock < lowStockThreshold)
       if (stockFilter === 'out_of_stock' && !isOut) return false
       if (stockFilter === 'low_stock' && !isLow) return false
       if (stockFilter === 'in_stock' && (isOut || isLow)) return false
@@ -64,16 +64,7 @@ export default function InventoryTab({
     const newStock = Math.max(0, Math.floor(newStockRaw))
     if (newStock === product.stock) return
     setBusyId(product.id)
-    const nextStatus =
-      newStock === 0
-        ? 'Out of Stock'
-        : newStock < lowStockThreshold
-          ? 'Low Stock'
-          : 'Active'
-    const nextList = products.map((p) =>
-      p.id === product.id ? { ...p, stock: newStock, status: nextStatus } : p,
-    )
-    const ok = await onSaveCatalog(nextList)
+    const ok = await onAdjustStock(product, newStock)
     setBusyId(null)
     if (ok) {
       setHistory((prev) => [
@@ -128,6 +119,7 @@ export default function InventoryTab({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search inventory"
               placeholder="Search inventory by product or category..."
               className="pl-9 h-9 text-sm border-[#E6DAC4]"
             />
@@ -164,7 +156,7 @@ export default function InventoryTab({
               <tbody>
                 {filtered.map((p) => {
                   const isOut = p.stock <= 0 || p.status === 'Out of Stock'
-                  const isLow = !isOut && (p.stock < lowStockThreshold || p.status === 'Low Stock')
+                  const isLow = !isOut && (p.stock < lowStockThreshold)
                   return (
                     <tr key={p.id} className="border-b border-[#E6DAC4]/60 hover:bg-[#FAF6EE]/80">
                       <td className="px-4 py-2.5">
@@ -203,6 +195,7 @@ export default function InventoryTab({
                             onClick={() => void adjustStock(p, p.stock - 10)}
                             className="h-7 px-2 text-xs border-[#E6DAC4]"
                             title="Decrease by 10"
+                            aria-label={`Decrease ${p.name} stock by 10`}
                           >
                             <Minus className="w-3 h-3 mr-0.5" />
                             10
@@ -214,6 +207,7 @@ export default function InventoryTab({
                             onClick={() => void adjustStock(p, p.stock + 10)}
                             className="h-7 px-2 text-xs border-[#E6DAC4]"
                             title="Increase by 10"
+                            aria-label={`Increase ${p.name} stock by 10`}
                           >
                             <Plus className="w-3 h-3 mr-0.5" />
                             10

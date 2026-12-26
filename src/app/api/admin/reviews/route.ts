@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { ObjectId } from 'mongodb'
+import { ObjectId, type Db } from 'mongodb'
+import { invalidateCatalog } from '@/lib/catalog-server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 
@@ -10,8 +11,31 @@ interface ProductRatingDoc {
   productId: number
   raterKey: string
   rating: number
+  // Set by the rating route after it found a delivered order. Older ratings,
+  // which anyone could submit, lack it and never count.
+  verified?: boolean
   status?: 'approved' | 'hidden'
   updatedAt?: Date | string
+}
+
+const MAX_REVIEWS = 500
+
+/** Store the product's average over its verified ratings that are not hidden. */
+async function refreshProductRating(db: Db, productId: number): Promise<void> {
+  const [agg] = await db
+    .collection<ProductRatingDoc>('product_ratings')
+    .aggregate<{ avg: number; count: number }>([
+      { $match: { productId, verified: true, status: { $ne: 'hidden' } } },
+      { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
+    ])
+    .toArray()
+  await db
+    .collection<{ _id: number; rating?: number; ratingCount?: number }>('products')
+    .updateOne(
+      { _id: productId },
+      { $set: { rating: agg ? Math.round(agg.avg * 10) / 10 : 0, ratingCount: agg?.count ?? 0 } },
+    )
+  invalidateCatalog()
 }
 
 function notConfigured() {
@@ -32,7 +56,7 @@ export async function GET(req: Request) {
   try {
     const db = await getDb()
     const [ratings, products] = await Promise.all([
-      db.collection<ProductRatingDoc>('product_ratings').find({}).sort({ updatedAt: -1 }).toArray(),
+      db.collection<ProductRatingDoc>('product_ratings').find({}).sort({ updatedAt: -1 }).limit(MAX_REVIEWS).toArray(),
       db
         .collection<{ id?: number; _id: number; name?: string; category?: string }>('products')
         .find({}, { projection: { id: 1, name: 1, category: 1 } })
@@ -52,13 +76,13 @@ export async function GET(req: Request) {
 
     const reviews = ratings.map((r) => {
       const prod = prodMap.get(r.productId)
-      const isUser = r.raterKey?.startsWith('user:')
       return {
         id: String(r._id),
         productId: r.productId,
         productName: prod?.name || `Product #${r.productId}`,
         category: prod?.category || 'Agarbathis',
-        reviewerLabel: isUser ? 'Verified Customer' : 'Storefront Visitor',
+        reviewerLabel: r.verified === true ? 'Verified Customer' : 'Unverified (not counted)',
+        verified: r.verified === true,
         rating: Number(r.rating) || 0,
         status: r.status === 'hidden' ? 'hidden' : 'approved',
         updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : new Date().toISOString(),
@@ -80,21 +104,25 @@ export async function PATCH(req: Request) {
   if (!isMongoConfigured) return notConfigured()
 
   try {
-    const body = (await req.json()) as { id?: string; status?: 'approved' | 'hidden' }
-    const id = String(body.id || '').trim()
-    const status = body.status === 'hidden' ? 'hidden' : 'approved'
+    const body = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown } | null
+    const id = typeof body?.id === 'string' ? body.id.trim() : ''
+    const status = body?.status
+    if (status !== 'approved' && status !== 'hidden') {
+      return NextResponse.json({ ok: false, error: 'Status must be approved or hidden.' }, { status: 400 })
+    }
     if (!id || !ObjectId.isValid(id)) {
       return NextResponse.json({ ok: false, error: 'Valid review id is required.' }, { status: 400 })
     }
 
     const db = await getDb()
-    const res = await db
+    const review = await db
       .collection<ProductRatingDoc>('product_ratings')
-      .updateOne({ _id: new ObjectId(id) }, { $set: { status } })
+      .findOneAndUpdate({ _id: new ObjectId(id) }, { $set: { status } })
 
-    if (res.matchedCount === 0) {
+    if (!review) {
       return NextResponse.json({ ok: false, error: 'Review not found.' }, { status: 404 })
     }
+    await refreshProductRating(db, review.productId)
     return NextResponse.json({ ok: true, status })
   } catch (e) {
     return serverErrorResponse(e, 'api/admin/reviews')
@@ -125,19 +153,7 @@ export async function DELETE(req: Request) {
 
     await col.deleteOne({ _id: new ObjectId(id) })
 
-    // Recompute product aggregate rating
-    const agg = await col
-      .aggregate<{ _id: null; avg: number; count: number }>([
-        { $match: { productId: doc.productId } },
-        { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
-      ])
-      .toArray()
-    const avg = agg[0] ? Math.round(agg[0].avg * 10) / 10 : 0
-    const count = agg[0]?.count ?? 0
-    await db
-      .collection<{ _id: number; rating?: number; ratingCount?: number }>('products')
-      .updateOne({ _id: doc.productId }, { $set: { rating: avg, ratingCount: count } })
-
+    await refreshProductRating(db, doc.productId)
     return NextResponse.json({ ok: true })
   } catch (e) {
     return serverErrorResponse(e, 'api/admin/reviews')

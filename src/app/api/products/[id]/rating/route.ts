@@ -1,165 +1,128 @@
-import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
+import type { Collection, Db } from 'mongodb'
+import { invalidateCatalog } from '@/lib/catalog-server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { requireUser, serverErrorResponse } from '@/lib/server-auth'
+import {
+  AuthError,
+  authErrorResponse,
+  readJsonObject,
+  requireUser,
+  requireUserStrict,
+  type VerifiedUser,
+} from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
-const RATER_COOKIE = 'shri_rater'
-
 interface ProductRatingDoc {
   productId: number
-  raterKey: string
+  raterKey: string // `user:<uid>`
   rating: number
+  // Set only here, after a delivered order was found. Ratings from the time
+  // when anyone could submit one lack it and are never counted.
+  verified?: boolean
+  status?: 'approved' | 'hidden'
   updatedAt: Date
 }
 
-function parseProductId(raw: string): number | null {
-  const n = Number.parseInt(raw, 10)
-  return Number.isInteger(n) && n > 0 ? n : null
+type Context = { params: Promise<{ id: string }> }
+
+function notConfigured() {
+  return NextResponse.json({ ok: false, error: 'Ratings are temporarily unavailable.' }, { status: 503 })
 }
 
-function cookieValue(req: Request, name: string): string | null {
-  const header = req.headers.get('cookie')
-  if (!header) return null
-  for (const pair of header.split(';')) {
-    const idx = pair.indexOf('=')
-    if (idx === -1) continue
-    if (pair.slice(0, idx).trim() === name) {
-      return decodeURIComponent(pair.slice(idx + 1).trim()) || null
-    }
-  }
-  return null
+async function productIdFrom({ params }: Context): Promise<number> {
+  const { id } = await params
+  if (!/^[1-9]\d{0,8}$/.test(id)) throw new AuthError(400, 'Invalid product id.')
+  return Number(id)
 }
 
-async function resolveRaterKey(req: Request): Promise<{ raterKey: string; newCookieId?: string }> {
+const ratingsOf = (db: Db) => db.collection<ProductRatingDoc>('product_ratings')
+
+/** Average of real customer ratings; null when there are none. */
+async function summarize(col: Collection<ProductRatingDoc>, productId: number) {
+  const [agg] = await col
+    .aggregate<{ avg: number; count: number }>([
+      { $match: { productId, verified: true, status: { $ne: 'hidden' } } },
+      { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
+    ])
+    .toArray()
+  return { rating: agg ? Math.round(agg.avg * 10) / 10 : null, ratingCount: agg?.count ?? 0 }
+}
+
+async function hasReceived(db: Db, uid: string, productId: number): Promise<boolean> {
+  const order = await db
+    .collection('orders')
+    .findOne({ uid, status: 'Delivered', 'items.id': productId }, { projection: { _id: 1 } })
+  return order !== null
+}
+
+// GET /api/products/[id]/rating
+// → { ok, rating: number | null, ratingCount, userRating: number | null, canRate }
+export async function GET(req: Request, context: Context) {
   try {
-    const user = await requireUser(req)
-    if (user) return { raterKey: `user:${user.uid}` }
-  } catch {
-    // Fall back to guest cookie if session token is missing/expired
-  }
-  const existing = cookieValue(req, RATER_COOKIE)
-  if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
-    return { raterKey: `guest:${existing}` }
-  }
-  const fresh = randomUUID()
-  return { raterKey: `guest:${fresh}`, newCookieId: fresh }
-}
-
-async function getProductRatingSummary(productId: number, raterKey: string | null) {
-  const db = await getDb()
-  const ratingsCol = db.collection<ProductRatingDoc>('product_ratings')
-  const productsCol = db.collection<{ _id: number; rating?: number; ratingCount?: number }>('products')
-
-  const [agg, userDoc, productDoc] = await Promise.all([
-    ratingsCol
-      .aggregate<{ _id: null; avg: number; count: number }>([
-        { $match: { productId } },
-        { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
-      ])
-      .toArray(),
-    raterKey ? ratingsCol.findOne({ productId, raterKey }, { projection: { rating: 1 } }) : null,
-    productsCol.findOne({ _id: productId }, { projection: { rating: 1, ratingCount: 1 } }),
-  ])
-
-  const count = agg[0]?.count ?? 0
-  const avg = count > 0 ? Math.round(agg[0].avg * 10) / 10 : (productDoc?.rating ?? 0)
-
-  return {
-    rating: avg,
-    ratingCount: count,
-    userRating: userDoc?.rating ?? null,
-  }
-}
-
-// GET /api/products/[id]/rating → live average rating, count, and current user's rating
-export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
-  if (!isMongoConfigured) {
-    return NextResponse.json({ ok: false, error: 'Database not configured.' }, { status: 503 })
-  }
-  const { id } = await context.params
-  const productId = parseProductId(id)
-  if (!productId) {
-    return NextResponse.json({ ok: false, error: 'Invalid product id.' }, { status: 400 })
-  }
-
-  try {
-    let raterKey: string | null = null
+    const productId = await productIdFrom(context)
+    if (!isMongoConfigured) return notConfigured()
+    let user: VerifiedUser | null = null
     try {
-      const user = await requireUser(req)
-      if (user) raterKey = `user:${user.uid}`
-    } catch {
-      /* ignore invalid token */
+      user = await requireUser(req)
+    } catch (e) {
+      if (!(e instanceof AuthError)) throw e // an expired session reads as a guest
     }
-    if (!raterKey) {
-      const guest = cookieValue(req, RATER_COOKIE)
-      if (guest) raterKey = `guest:${guest}`
-    }
-
-    const summary = await getProductRatingSummary(productId, raterKey)
-    return NextResponse.json({ ok: true, ...summary })
+    const db = await getDb()
+    const col = ratingsOf(db)
+    const [summary, own, canRate] = await Promise.all([
+      summarize(col, productId),
+      user ? col.findOne({ productId, raterKey: `user:${user.uid}`, verified: true }, { projection: { rating: 1 } }) : null,
+      user ? hasReceived(db, user.uid, productId) : false,
+    ])
+    return NextResponse.json({ ok: true, ...summary, userRating: own?.rating ?? null, canRate })
   } catch (e) {
-    return serverErrorResponse(e, 'api/products/[id]/rating GET')
+    return authErrorResponse(e)
   }
 }
+
+let indexReady = false
 
 // POST /api/products/[id]/rating  body = { rating: 1..5 }
-export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
-  if (!isMongoConfigured) {
-    return NextResponse.json({ ok: false, error: 'Database not configured.' }, { status: 503 })
-  }
-  const { id } = await context.params
-  const productId = parseProductId(id)
-  if (!productId) {
-    return NextResponse.json({ ok: false, error: 'Invalid product id.' }, { status: 400 })
-  }
-
-  let body: { rating?: unknown }
+// One rating per customer (a later one replaces it), delivered orders only.
+export async function POST(req: Request, context: Context) {
   try {
-    body = (await req.json()) as { rating?: unknown }
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON body.' }, { status: 400 })
-  }
+    const user = await requireUserStrict(req)
+    const productId = await productIdFrom(context)
+    if (!isMongoConfigured) return notConfigured()
+    const { rating } = await readJsonObject(req)
+    if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return NextResponse.json({ ok: false, error: 'Rating must be a whole number from 1 to 5.' }, { status: 400 })
+    }
 
-  const rating = typeof body.rating === 'number' ? body.rating : Number(body.rating)
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return NextResponse.json({ ok: false, error: 'Rating must be an integer between 1 and 5.' }, { status: 400 })
-  }
-
-  try {
     const db = await getDb()
-    const ratingsCol = db.collection<ProductRatingDoc>('product_ratings')
-    await ratingsCol.createIndex({ productId: 1, raterKey: 1 }, { unique: true })
+    if (!(await hasReceived(db, user.uid, productId))) {
+      return NextResponse.json(
+        { ok: false, error: 'You can rate this product once an order containing it has been delivered to you.' },
+        { status: 403 },
+      )
+    }
 
-    const { raterKey, newCookieId } = await resolveRaterKey(req)
-    await ratingsCol.updateOne(
-      { productId, raterKey },
-      { $set: { productId, raterKey, rating, updatedAt: new Date() } },
+    const col = ratingsOf(db)
+    if (!indexReady) {
+      await col.createIndex({ productId: 1, raterKey: 1 }, { unique: true })
+      indexReady = true
+    }
+    await col.updateOne(
+      { productId, raterKey: `user:${user.uid}` },
+      { $set: { rating, verified: true, updatedAt: new Date() } },
       { upsert: true },
     )
 
-    const summary = await getProductRatingSummary(productId, raterKey)
+    // Keep the copy on the product document, which catalog views read, in step.
+    const summary = await summarize(col, productId)
+    await db
+      .collection<{ _id: number }>('products')
+      .updateOne({ _id: productId }, { $set: { rating: summary.rating ?? 0, ratingCount: summary.ratingCount } })
+    invalidateCatalog()
 
-    // Persist the updated aggregate rating on the product document so all catalog views stay in sync.
-    await db.collection<{ _id: number }>('products').updateOne(
-      { _id: productId },
-      { $set: { rating: summary.rating, ratingCount: summary.ratingCount } },
-    )
-
-    const res = NextResponse.json({ ok: true, ...summary })
-    if (newCookieId) {
-      const proto = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim()
-      res.cookies.set(RATER_COOKIE, newCookieId, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: proto === 'https',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 365,
-      })
-    }
-    return res
+    return NextResponse.json({ ok: true, ...summary, userRating: rating, canRate: true })
   } catch (e) {
-    return serverErrorResponse(e, 'api/products/[id]/rating POST')
+    return authErrorResponse(e)
   }
 }

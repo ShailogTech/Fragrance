@@ -49,10 +49,7 @@ export interface AnalyticsEventDoc {
   utmCampaign?: string
   device: DeviceCategory
   productId?: number
-  productName?: string
   quantity?: number
-  value?: number
-  orderId?: string
   durationMs?: number
   dedupeKey?: string
   createdAt: number
@@ -73,7 +70,8 @@ function parseYmdToIstStartMs(ymd: string): number | null {
   const m = Number(match[2]) - 1
   const d = Number(match[3])
   const utc = Date.UTC(y, m, d) - IST_OFFSET_MS
-  return Number.isFinite(utc) ? utc : null
+  // Rejects days that don't exist, which Date would roll into the next month.
+  return Number.isFinite(utc) && formatIstYmd(utc) === ymd.trim() ? utc : null
 }
 
 export function formatIstYmd(utcMs: number): string {
@@ -82,6 +80,18 @@ export function formatIstYmd(utcMs: number): string {
   const m = String(ist.getUTCMonth() + 1).padStart(2, '0')
   const d = String(ist.getUTCDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
+}
+
+export const MAX_CUSTOM_RANGE_DAYS = 366
+
+/** Why a custom range cannot be used, or null when it is fine. */
+export function customRangeError(from: string | null, to: string | null): string | null {
+  const start = from ? parseYmdToIstStartMs(from) : null
+  const end = to ? parseYmdToIstStartMs(to) : null
+  if (start === null || end === null) return 'Choose a valid start and end date.'
+  if (end < start) return 'The end date is before the start date.'
+  if ((end - start) / DAY_MS >= MAX_CUSTOM_RANGE_DAYS) return 'Choose a range of up to one year.'
+  return null
 }
 
 export function resolveIstRange(

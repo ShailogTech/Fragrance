@@ -6,20 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { AdminProduct } from '@/lib/catalog-data'
 import type { StoredOrder } from '@/lib/orders'
+import { countsAsRevenue } from '@/lib/order-status'
+import { downloadCsv } from './csv'
 
 const formatInr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`
-
-function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number | undefined>>) {
-  const esc = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 export default function ReportsTab({
   orders,
@@ -39,15 +29,12 @@ export default function ReportsTab({
   }, [orders, daysFilter])
 
   const summary = useMemo(() => {
-    const valid = filteredOrders.filter((o) => o.status !== 'Cancelled')
+    const valid = filteredOrders.filter((o) => countsAsRevenue(o.status))
     const revenue = valid.reduce((s, o) => s + (o.total || 0), 0)
-    const delivered = valid.filter((o) => o.status === 'Delivered').length
     const stockUnits = products.reduce((s, p) => s + Math.max(0, p.stock || 0), 0)
     return {
-      totalOrders: filteredOrders.length,
       validOrders: valid.length,
       revenue,
-      delivered,
       stockUnits,
       lowStock: products.filter((p) => p.stock < lowStockThreshold).length,
     }
@@ -55,9 +42,9 @@ export default function ReportsTab({
 
   const exportSalesCsv = () => {
     downloadCsv(
-      `shri-sales-report-${daysFilter}d.csv`,
+      `shri-sales-report-${daysFilter === 'all' ? 'all' : `${daysFilter}d`}.csv`, [
       ['Order ID', 'Date', 'Customer', 'Status', 'Payment', 'Total (INR)'],
-      filteredOrders.map((o) => [
+      ...filteredOrders.map((o) => [
         o.id,
         o.date,
         o.customer?.name || 'Guest',
@@ -65,15 +52,15 @@ export default function ReportsTab({
         o.payment,
         o.total,
       ]),
-    )
+    ])
   }
 
   const exportProductsCsv = () => {
     downloadCsv(
-      'shri-product-inventory-report.csv',
-      ['ID', 'Name', 'Category', 'Price', 'Stock', 'Sales', 'Status'],
-      products.map((p) => [p.id, p.name, p.category, p.price, p.stock, p.sales, p.status]),
-    )
+      'shri-product-inventory-report.csv', [
+      ['ID', 'Name', 'Category', 'Price', 'Stock', 'Units Sold', 'Status'],
+      ...products.map((p) => [p.id, p.name, p.category, p.price, p.stock, p.sales, p.status]),
+    ])
   }
 
   return (
@@ -82,7 +69,7 @@ export default function ReportsTab({
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Reports &amp; Exports</h2>
           <p className="text-xs sm:text-sm text-[#7A5C38]">
-            Database-backed sales, revenue, order, product, and inventory reports
+            Sales, order, product and inventory reports. Revenue counts paid orders that were not cancelled.
           </p>
         </div>
         <select
@@ -101,7 +88,7 @@ export default function ReportsTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Net Revenue', value: formatInr(summary.revenue), icon: IndianRupee },
-          { label: 'Orders in Period', value: String(summary.totalOrders), icon: ShoppingCart },
+          { label: 'Paid Orders in Period', value: String(summary.validOrders), icon: ShoppingCart },
           { label: 'Catalog Products', value: String(products.length), icon: Package },
           { label: 'Total Stock Units', value: summary.stockUnits.toLocaleString('en-IN'), icon: Boxes },
         ].map((c) => (

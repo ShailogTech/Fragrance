@@ -1,5 +1,6 @@
-import { promises as fs } from 'node:fs'
+import { createReadStream, promises as fs } from 'node:fs'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { NextResponse } from 'next/server'
 import { getHeroUploadDir } from '@/lib/hero'
 import { isSafeHeroUploadFileName } from '@/lib/hero-shared'
@@ -78,19 +79,22 @@ async function serve(
   if (!contentType) return notFound()
 
   const dir = getHeroUploadDir()
-  const filePath = path.join(dir, filename)
+  const filePath = path.join(/* turbopackIgnore: true */ dir, filename)
   if (path.dirname(filePath) !== dir) return notFound()
 
-  let data: Buffer
+  let size: number
   try {
-    const stat = await fs.stat(filePath)
+    const stat = await fs.stat(/* turbopackIgnore: true */ filePath)
     if (!stat.isFile() || stat.size <= 0) return notFound()
-    data = await fs.readFile(filePath)
+    size = stat.size
   } catch {
     return notFound()
   }
 
-  const size = data.byteLength
+  // Stream from disk: videos are up to 30 MB and players ask for many ranges.
+  const body = (range?: { start: number; end: number }) =>
+    headOnly ? null : (Readable.toWeb(createReadStream(/* turbopackIgnore: true */ filePath, range)) as ReadableStream)
+
   const baseHeaders = {
     'Content-Type': contentType,
     'Cache-Control': 'public, max-age=31536000, immutable',
@@ -102,18 +106,17 @@ async function serve(
   const rangeHeader = req.headers.get('range')
   const range = rangeHeader ? parseByteRange(rangeHeader, size) : null
   if (range) {
-    const chunk = data.subarray(range.start, range.end + 1)
-    return new NextResponse(headOnly ? null : new Uint8Array(chunk), {
+    return new NextResponse(body(range), {
       status: 206,
       headers: {
         ...baseHeaders,
         'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
-        'Content-Length': String(chunk.byteLength),
+        'Content-Length': String(range.end - range.start + 1),
       },
     })
   }
 
-  return new NextResponse(headOnly ? null : new Uint8Array(data), {
+  return new NextResponse(body(), {
     status: 200,
     headers: {
       ...baseHeaders,

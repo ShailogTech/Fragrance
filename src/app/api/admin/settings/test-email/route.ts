@@ -13,10 +13,10 @@ export async function POST(req: Request) {
     return authErrorResponse(e)
   }
   try {
-    const body = (await req.json()) as { to?: string }
-    const to = (body.to || '').trim()
-    if (!to) {
-      return NextResponse.json({ ok: false, error: 'Enter a recipient email.' }, { status: 400 })
+    const body = (await req.json().catch(() => null)) as { to?: unknown } | null
+    const to = typeof body?.to === 'string' ? body.to.trim() : ''
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) {
+      return NextResponse.json({ ok: false, error: 'Enter one valid recipient email.' }, { status: 400 })
     }
     await sendTestEmail(to)
     return NextResponse.json({ ok: true })

@@ -32,8 +32,14 @@ export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60 // 7 days
 /** Name of the httpOnly session cookie set by /api/auth/login and /signup. */
 export const SESSION_COOKIE = 'shri_session'
 
+/** Upper bound for any password we hash: scrypt cost grows with its input. */
+export const MAX_PASSWORD_LENGTH = 200
+
 /** Production password policy for new passwords (signup + change). */
 export function passwordPolicyError(password: string): string | null {
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return `Password must be at most ${MAX_PASSWORD_LENGTH} characters.`
+  }
   if (password.length < 8) return 'Password must be at least 8 characters.'
   if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
     return 'Password must contain both letters and numbers.'
@@ -50,6 +56,10 @@ export interface CustomerAddressDoc {
   pincode: string
   phone: string
   isDefault: boolean
+  // Present on addresses saved since they became separate fields; `line2`
+  // always holds the display form "City, State".
+  city?: string
+  state?: string
 }
 
 export interface CustomerNotificationsDoc {
@@ -79,8 +89,17 @@ export function newTokenVersion(): string {
   return randomBytes(16).toString('hex')
 }
 
-export function roleForEmail(email: string): 'admin' | 'customer' {
-  return ADMIN_EMAILS.has(email.toLowerCase()) ? 'admin' : 'customer'
+export function isAdminEmail(email: string): boolean {
+  return ADMIN_EMAILS.has(email.trim().toLowerCase())
+}
+
+/**
+ * Admin access needs both the allowlisted address and the role written by
+ * scripts/seed-admin.mjs. The address alone proves nothing: addresses are not
+ * verified at sign-up, so anyone could register one.
+ */
+export function accountRole(user: Pick<UserDoc, 'email' | 'role'>): 'admin' | 'customer' {
+  return user.role === 'admin' && isAdminEmail(user.email) ? 'admin' : 'customer'
 }
 
 // ---------- password hashing ----------
@@ -96,14 +115,36 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt:${SCRYPT_N}:${SCRYPT_R}:${SCRYPT_P}:${salt.toString('hex')}:${key.toString('hex')}`
 }
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+/**
+ * Check a password. Pass undefined when the account does not exist: the same
+ * work is done, so the response time does not reveal which addresses have one.
+ */
+export async function verifyPassword(password: string, stored: string | undefined): Promise<boolean> {
+  if (password.length > MAX_PASSWORD_LENGTH) return false
+  if (!stored) {
+    await scrypt(password, randomBytes(16), SCRYPT_KEYLEN)
+    return false
+  }
   const parts = stored.split(':')
   if (parts.length !== 6 || parts[0] !== 'scrypt') return false
-  const [, nStr, rStr, pStr, saltHex, hashHex] = parts
+  const [, , , , saltHex, hashHex] = parts
   const salt = Buffer.from(saltHex, 'hex')
   const expected = Buffer.from(hashHex, 'hex')
   const key = await scrypt(password, salt, expected.length)
   return key.length === expected.length && timingSafeEqual(key, expected)
+}
+
+// ---------- trusted-device marker ----------
+
+/** Signature for the cookie that marks a browser this account signed in on. */
+export function signDevice(email: string, nonce: string): string {
+  return b64url(createHmac('sha256', getSecret()).update(`device|${nonce}|${email}`).digest())
+}
+
+export function verifyDevice(email: string, nonce: string, signature: string): boolean {
+  const expected = Buffer.from(signDevice(email, nonce))
+  const got = Buffer.from(signature)
+  return got.length === expected.length && timingSafeEqual(got, expected)
 }
 
 // ---------- session tokens (HS256 JWT) ----------

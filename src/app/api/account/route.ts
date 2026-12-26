@@ -1,88 +1,79 @@
-import { ObjectId } from 'mongodb'
+import { randomUUID } from 'node:crypto'
+import { ObjectId, type Db } from 'mongodb'
 import { NextResponse } from 'next/server'
-import { getDb, isMongoConfigured } from '@/lib/mongodb'
+import { getDb } from '@/lib/mongodb'
 import {
-  newTokenVersion,
-  roleForEmail,
-  signToken,
+  accountRole,
+  isAdminEmail,
   type CustomerAddressDoc,
   type CustomerNotificationsDoc,
   type UserDoc,
 } from '@/lib/auth-core'
 import {
+  AuthError,
   authErrorResponse,
   clearSessionCookie,
+  confirmPassword,
+  ensureUserIndexes,
+  isValidEmail,
+  normalizePhone,
+  readJsonObject,
   requireUserStrict,
-  serverErrorResponse,
-  withSessionCookie,
 } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
-const EMAIL_RE = /^\S+@\S+\.\S+$/
-const PINCODE_RE = /^\d{6}$/
+const MAX_ADDRESSES = 20
 
+// Marketing choices start off: consent is something a customer gives.
 const DEFAULT_NOTIFICATIONS: CustomerNotificationsDoc = {
   orderUpdates: true,
-  promoOffers: true,
-  priceDrop: true,
+  promoOffers: false,
+  priceDrop: false,
   newArrivals: false,
 }
 
-function notConfigured() {
-  return NextResponse.json(
-    { ok: false, error: 'MONGODB_URI not set on the server.' },
-    { status: 503 },
-  )
-}
+const invalid = (message: string) => new AuthError(400, message)
+const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function sanitizeAddresses(raw: unknown): CustomerAddressDoc[] | { error: string } {
-  if (!Array.isArray(raw)) return { error: 'Addresses must be a list.' }
-  const cleaned: CustomerAddressDoc[] = []
-  for (let i = 0; i < Math.min(20, raw.length); i++) {
-    const item = raw[i] as Partial<CustomerAddressDoc> | null
-    if (!item || typeof item !== 'object') continue
-    const label = String(item.label || '').trim().slice(0, 40)
-    const name = String(item.name || '').trim().slice(0, 100)
-    const line1 = String(item.line1 || '').trim().slice(0, 200)
-    const line2 = String(item.line2 || '').trim().slice(0, 200)
-    const pincode = String(item.pincode || '').trim()
-    const phone = String(item.phone || '').trim().slice(0, 20)
+function sanitizeAddresses(raw: unknown): CustomerAddressDoc[] {
+  if (!Array.isArray(raw)) throw invalid('Addresses must be a list.')
+  if (raw.length > MAX_ADDRESSES) throw invalid(`You can save up to ${MAX_ADDRESSES} addresses.`)
+  const ids = new Set<number>()
+  const defaultIndex = Math.max(0, raw.findIndex((item) => isObject(item) && item.isDefault === true))
 
-    if (!label || !name || !line1 || !phone) {
-      return { error: 'Address label, recipient name, street address, and phone are required.' }
-    }
-    if (!PINCODE_RE.test(pincode)) {
-      return { error: 'Pincode must be a valid 6-digit number.' }
-    }
-    if (phone.replace(/[^\d]/g, '').length < 10) {
-      return { error: 'Address phone number must contain at least 10 digits.' }
-    }
-    cleaned.push({
-      id: Number.isFinite(Number(item.id)) && Number(item.id) > 0 ? Number(item.id) : Date.now() + i,
+  return raw.map((item, i) => {
+    if (!isObject(item)) throw invalid('An address is not valid.')
+    const label = text(item.label, 40)
+    const name = text(item.name, 100)
+    const line1 = text(item.line1, 200)
+    const city = text(item.city, 60)
+    const state = text(item.state, 60)
+    const pincode = text(item.pincode, 10)
+    const phone = normalizePhone(item.phone)
+    if (!label || !name || !line1) throw invalid('Address label, recipient name and street address are required.')
+    if (!/^[1-9]\d{5}$/.test(pincode)) throw invalid('Enter a valid 6-digit PIN code.')
+    if (!phone) throw invalid('Enter a valid 10-digit phone number for the address.')
+
+    // The dashboard edits and deletes by id, so ids must be unique.
+    let id = Number(item.id)
+    if (!Number.isSafeInteger(id) || id <= 0) id = Date.now()
+    while (ids.has(id)) id += 1
+    ids.add(id)
+    return {
+      id,
       label,
       name,
       line1,
-      line2,
+      line2: city && state ? `${city}, ${state}` : text(item.line2, 200),
+      ...(city && state ? { city, state } : {}),
       pincode,
       phone,
-      isDefault: Boolean(item.isDefault),
-    })
-  }
-
-  // Ensure exactly one default if any addresses exist
-  if (cleaned.length > 0) {
-    let seenDefault = false
-    for (const addr of cleaned) {
-      if (addr.isDefault && !seenDefault) {
-        seenDefault = true
-      } else {
-        addr.isDefault = false
-      }
+      isDefault: i === defaultIndex,
     }
-    if (!seenDefault) cleaned[0].isDefault = true
-  }
-  return cleaned
+  })
 }
 
 function toAccountResponse(doc: UserDoc) {
@@ -92,188 +83,122 @@ function toAccountResponse(doc: UserDoc) {
     phone: doc.phone || '',
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : undefined,
     addresses: Array.isArray(doc.addresses) ? doc.addresses : [],
-    notifications: {
-      ...DEFAULT_NOTIFICATIONS,
-      ...(doc.notifications ?? {}),
-    },
+    notifications: { ...DEFAULT_NOTIFICATIONS, ...(doc.notifications ?? {}) },
   }
 }
 
-// GET /api/account → current customer's profile, addresses & preferences
+async function loadAccount(req: Request): Promise<{ db: Db; doc: UserDoc; uid: string }> {
+  const { uid } = await requireUserStrict(req)
+  const db = await getDb()
+  const doc = await db.collection<UserDoc>('users').findOne({ _id: new ObjectId(uid) })
+  if (!doc) throw new AuthError(401, 'Account not found. Please sign in again.')
+  return { db, doc, uid }
+}
+
+// GET /api/account → the signed-in customer's profile, addresses, preferences
 export async function GET(req: Request) {
-  let user
   try {
-    user = await requireUserStrict(req)
+    const { doc } = await loadAccount(req)
+    return NextResponse.json(
+      { ok: true, profile: toAccountResponse(doc) },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    )
   } catch (e) {
     return authErrorResponse(e)
-  }
-  if (!isMongoConfigured) return notConfigured()
-
-  try {
-    const db = await getDb()
-    const doc = await db.collection<UserDoc>('users').findOne(
-      { _id: new ObjectId(user.uid) },
-      { projection: { passwordHash: 0, tokenVersion: 0 } },
-    )
-    if (!doc) {
-      return NextResponse.json({ ok: false, error: 'Account not found.' }, { status: 404 })
-    }
-    return NextResponse.json({ ok: true, profile: toAccountResponse(doc) })
-  } catch (e) {
-    return serverErrorResponse(e, 'api/account GET')
   }
 }
 
-// PUT /api/account → update profile (name, email, phone), addresses, or notification settings
+// PUT /api/account  body = { profile?: { name?, email?, phone? }, addresses?,
+// notifications?, currentPassword? }. Only what is sent changes. Changing the
+// e-mail, which is the sign-in name, needs the current password.
 export async function PUT(req: Request) {
-  let user
   try {
-    user = await requireUserStrict(req)
-  } catch (e) {
-    return authErrorResponse(e)
-  }
-  if (!isMongoConfigured) return notConfigured()
-
-  let body: {
-    profile?: { name?: string; email?: string; phone?: string }
-    addresses?: unknown
-    notifications?: Partial<CustomerNotificationsDoc>
-  }
-  try {
-    body = (await req.json()) as typeof body
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON body.' }, { status: 400 })
-  }
-
-  try {
-    const db = await getDb()
+    const { db, doc, uid } = await loadAccount(req)
+    const body = await readJsonObject(req)
     const users = db.collection<UserDoc>('users')
-    const current = await users.findOne({ _id: new ObjectId(user.uid) })
-    if (!current) {
-      return NextResponse.json({ ok: false, error: 'Account not found.' }, { status: 404 })
-    }
-
     const $set: Partial<UserDoc> = {}
-    let refreshSessionCookie = false
 
-    if (body.profile) {
-      const nextName = String(body.profile.name ?? current.name ?? '').trim().slice(0, 100)
-      const nextPhone = String(body.profile.phone ?? current.phone ?? '').trim().slice(0, 20)
-      const nextEmail = String(body.profile.email ?? current.email ?? '')
-        .trim()
-        .toLowerCase()
-        .slice(0, 200)
-
-      if (nextName.length < 2) {
-        return NextResponse.json({ ok: false, error: 'Full name must be at least 2 characters.' }, { status: 400 })
+    if (isObject(body.profile)) {
+      const { name, phone, email } = body.profile
+      if (name !== undefined) {
+        $set.name = text(name, 100)
+        if ($set.name.length < 2) throw invalid('Full name must be at least 2 characters.')
       }
-      if (!EMAIL_RE.test(nextEmail)) {
-        return NextResponse.json({ ok: false, error: 'Please enter a valid email address.' }, { status: 400 })
+      if (phone !== undefined) {
+        const next = phone === '' ? '' : normalizePhone(phone)
+        if (next === null) throw invalid('Enter a valid 10-digit phone number.')
+        $set.phone = next
       }
-      if (nextPhone && nextPhone.replace(/[^\d]/g, '').length < 10) {
-        return NextResponse.json({ ok: false, error: 'Phone number must contain at least 10 digits.' }, { status: 400 })
-      }
-
-      if (nextEmail !== current.email.toLowerCase()) {
-        const conflict = await users.findOne(
-          { email: nextEmail, _id: { $ne: current._id } },
-          { projection: { _id: 1 } },
-        )
-        if (conflict) {
-          return NextResponse.json(
-            { ok: false, error: 'Another account is already using this email address.' },
-            { status: 409 },
-          )
+      const nextEmail = text(email, 1000).toLowerCase()
+      if (email !== undefined && nextEmail !== doc.email) {
+        if (!isValidEmail(nextEmail)) throw invalid('Enter a valid email address.')
+        if (accountRole(doc) === 'admin') {
+          throw new AuthError(403, 'The administrator address is set on the server and cannot be changed here.')
         }
+        await confirmPassword(doc, body.currentPassword)
+        if (isAdminEmail(nextEmail) || (await users.findOne({ email: nextEmail }, { projection: { _id: 1 } }))) {
+          throw new AuthError(409, 'Another account is already using this email address.')
+        }
+        await ensureUserIndexes(users)
         $set.email = nextEmail
-        $set.role = roleForEmail(nextEmail)
-        refreshSessionCookie = true
       }
-
-      if (nextName !== current.name) {
-        $set.name = nextName
-        refreshSessionCookie = true
-      }
-      $set.phone = nextPhone || undefined
     }
-
-    if (body.addresses !== undefined) {
-      const sanitized = sanitizeAddresses(body.addresses)
-      if (!Array.isArray(sanitized)) {
-        return NextResponse.json({ ok: false, error: sanitized.error }, { status: 400 })
-      }
-      $set.addresses = sanitized
-    }
-
-    if (body.notifications !== undefined && body.notifications && typeof body.notifications === 'object') {
+    if (body.addresses !== undefined) $set.addresses = sanitizeAddresses(body.addresses)
+    if (isObject(body.notifications)) {
+      const n = body.notifications
       $set.notifications = {
-        orderUpdates: Boolean(body.notifications.orderUpdates),
-        promoOffers: Boolean(body.notifications.promoOffers),
-        priceDrop: Boolean(body.notifications.priceDrop),
-        newArrivals: Boolean(body.notifications.newArrivals),
+        orderUpdates: n.orderUpdates === true,
+        promoOffers: n.promoOffers === true,
+        priceDrop: n.priceDrop === true,
+        newArrivals: n.newArrivals === true,
       }
     }
 
     if (Object.keys($set).length > 0) {
-      await users.updateOne({ _id: current._id }, { $set })
+      try {
+        await users.updateOne({ _id: new ObjectId(uid) }, { $set })
+      } catch (e) {
+        if ((e as { code?: number }).code === 11000) {
+          throw new AuthError(409, 'Another account is already using this email address.')
+        }
+        throw e
+      }
     }
-
-    const updated = await users.findOne(
-      { _id: current._id },
-      { projection: { passwordHash: 0 } },
-    )
-    if (!updated) {
-      return NextResponse.json({ ok: false, error: 'Account not found.' }, { status: 404 })
-    }
-
-    const finalRole = roleForEmail(updated.email)
-    const sessionPayload = { email: updated.email, name: updated.name, role: finalRole }
-    const res = NextResponse.json({
+    const updated = { ...doc, ...$set }
+    return NextResponse.json({
       ok: true,
       profile: toAccountResponse(updated),
-      session: sessionPayload,
+      session: { email: updated.email, name: updated.name, role: accountRole(updated) },
     })
-
-    if (refreshSessionCookie) {
-      const tv = updated.tokenVersion || newTokenVersion()
-      if (!updated.tokenVersion) {
-        await users.updateOne({ _id: current._id }, { $set: { tokenVersion: tv } })
-      }
-      const token = signToken({
-        sub: String(current._id),
-        email: updated.email,
-        name: updated.name,
-        role: finalRole,
-        tv,
-      })
-      return withSessionCookie(res, req, token)
-    }
-
-    return res
-  } catch (e) {
-    return serverErrorResponse(e, 'api/account PUT')
-  }
-}
-
-// DELETE /api/account → delete the signed-in customer's account and personal data
-export async function DELETE(req: Request) {
-  let user
-  try {
-    user = await requireUserStrict(req)
   } catch (e) {
     return authErrorResponse(e)
   }
-  if (!isMongoConfigured) return notConfigured()
+}
 
+// DELETE /api/account  body = { password } → delete the account with its
+// addresses, preferences, cart and wishlist. Orders stay as sales records.
+// Ratings stay too, no longer linked to anybody.
+export async function DELETE(req: Request) {
   try {
-    const db = await getDb()
+    const { db, doc, uid } = await loadAccount(req)
+    if (accountRole(doc) === 'admin') {
+      throw new AuthError(403, 'The administrator account cannot be deleted here.')
+    }
+    await confirmPassword(doc, (await readJsonObject(req)).password)
+
+    // The account goes last: if a step before it fails, the customer can still
+    // sign in and try again instead of leaving data nobody can reach.
+    const ratings = db.collection<{ raterKey: string }>('product_ratings')
+    const own = await ratings.find({ raterKey: `user:${uid}` }, { projection: { _id: 1 } }).toArray()
     await Promise.all([
-      db.collection<UserDoc>('users').deleteOne({ _id: new ObjectId(user.uid) }),
-      db.collection('wishlist_items').deleteMany({ user_id: user.uid }),
-      db.collection('carts').deleteOne({ _id: user.uid }),
+      ...own.map((r) => ratings.updateOne({ _id: r._id }, { $set: { raterKey: `deleted:${randomUUID()}` } })),
+      db.collection('wishlist_items').deleteMany({ user_id: uid }),
+      db.collection<{ _id: string }>('wishlists').deleteOne({ _id: uid }),
+      db.collection<{ _id: string }>('carts').deleteOne({ _id: uid }),
     ])
+    await db.collection<UserDoc>('users').deleteOne({ _id: new ObjectId(uid) })
     return clearSessionCookie(NextResponse.json({ ok: true }))
   } catch (e) {
-    return serverErrorResponse(e, 'api/account DELETE')
+    return authErrorResponse(e)
   }
 }

@@ -1,7 +1,7 @@
 // Admin-managed catalog. Source of truth is MongoDB Atlas (via `/api/products`,
 // a single shared/global collection — products are not per-user). localStorage
-// is an instant, offline-friendly cache. The admin panel writes the catalog;
-// the storefront (home + /collection) reads it.
+// is an instant, offline-friendly cache of the public list. The admin panel
+// writes single products; the storefront (home + /collection) reads the list.
 
 import { authHeaders } from './client-auth'
 import {
@@ -11,6 +11,7 @@ import {
   adminProductsSeed,
   type AdminProduct,
 } from './catalog-data'
+import type { ProductFields } from './catalog-validation'
 
 export { ADMIN_PRODUCTS_KEY, adminProductsSeed, type AdminProduct }
 
@@ -32,10 +33,13 @@ function needsCatalogMigration(list: AdminProduct[]): boolean {
   return hasLegacyProductImages(list)
 }
 
+// The seed's `sales`/`rating` are placeholders, not facts: never show them.
+const offlineCatalog: AdminProduct[] = adminProductsSeed.map((p) => ({ ...p, sales: 0, rating: 0 }))
+
 // Synchronous cache reader (instant render). Falls back to the seed so the
 // storefront always has something to show before the server responds.
 export function loadAdminCatalog(): AdminProduct[] {
-  if (typeof window === 'undefined') return adminProductsSeed
+  if (typeof window === 'undefined') return offlineCatalog
   try {
     const raw = localStorage.getItem(ADMIN_PRODUCTS_KEY)
     if (raw) {
@@ -45,8 +49,8 @@ export function loadAdminCatalog(): AdminProduct[] {
       }
     }
   } catch { /* ignore */ }
-  cacheCatalog(adminProductsSeed)
-  return adminProductsSeed
+  cacheCatalog(offlineCatalog)
+  return offlineCatalog
 }
 
 /**
@@ -69,35 +73,61 @@ export async function fetchCatalog(): Promise<AdminProduct[]> {
   }
 }
 
-// Push the catalog to the server. The write is authorized
-// by the signed-in admin's session token (verified server-side).
-export async function saveCatalogToServer(
-  list: AdminProduct[],
-): Promise<{ ok: boolean; error?: string }> {
-  cacheCatalog(list)
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('shri:catalog-change'))
-  }
+// ── Admin ─────────────────────────────────────────────────────────────────
+// The admin list (hidden products, internals) is never written to the shared
+// browser cache above: the storefront reads that one.
+
+export type CatalogWriteResult = { ok: true; id?: number } | { ok: false; error: string; stock?: number }
+
+/** Every product, for the admin panel. Throws instead of showing stale data. */
+export async function fetchAdminCatalog(): Promise<AdminProduct[]> {
+  const res = await fetch('/api/products?scope=admin', {
+    headers: await authHeaders(),
+    cache: 'no-store',
+  })
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; products?: AdminProduct[] }
+  if (!res.ok || !data.ok || !data.products) throw new Error(data.error || 'Could not load products.')
+  return data.products
+}
+
+async function writeCatalog(path: string, method: string, body?: unknown): Promise<CatalogWriteResult> {
   try {
-    const res = await fetch('/api/products', {
-      method: 'PUT',
+    const res = await fetch(path, {
+      method,
       headers: await authHeaders(),
-      body: JSON.stringify({ products: list }),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: number; stock?: number }
     if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || 'Could not save catalog to server.' }
+      return { ok: false, error: data.error || 'Could not save the product.', stock: data.stock }
     }
-    return { ok: true }
+    // Refresh the storefront cache of this browser and tell open views.
+    void fetchCatalog().then(() => window.dispatchEvent(new Event('shri:catalog-change')))
+    return { ok: true, id: data.id }
   } catch {
-    return { ok: false, error: 'Network error while saving catalog.' }
+    return { ok: false, error: 'Network error. Nothing was saved.' }
   }
 }
 
+export function createProduct(product: ProductChanges): Promise<CatalogWriteResult> {
+  return writeCatalog('/api/products', 'POST', { product })
+}
+
+/** Only the given fields change; null clears one. */
+export type ProductChanges = { [K in keyof ProductFields]?: ProductFields[K] | null }
+
 /**
- * Persist the catalog (admin). Writes the cache synchronously and pushes to the
- * server in the background.
+ * Save the changed fields of one product. When `stock` changes, `expectedStock`
+ * is the value the admin saw, so a sale made in the meantime is never undone.
  */
-export function saveCatalog(list: AdminProduct[]): void {
-  void saveCatalogToServer(list)
+export function updateProduct(
+  id: number,
+  changes: ProductChanges,
+  expectedStock?: number,
+): Promise<CatalogWriteResult> {
+  return writeCatalog('/api/products', 'PATCH', { id, changes, expectedStock })
+}
+
+export function deleteProduct(id: number): Promise<CatalogWriteResult> {
+  return writeCatalog(`/api/products?id=${id}`, 'DELETE')
 }

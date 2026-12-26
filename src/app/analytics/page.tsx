@@ -59,7 +59,6 @@ type RangeKey =
   | 'custom'
 
 type Granularity = 'daily' | 'weekly' | 'monthly'
-type DataMode = 'auto' | 'real' | 'demo'
 
 interface KpiMetric {
   value: number
@@ -69,8 +68,6 @@ interface KpiMetric {
 
 interface OverviewResponse {
   ok: boolean
-  dataMode: 'real' | 'demo'
-  realSummary: { orders: number; revenue: number; pageViews: number } | null
   meta: {
     range: RangeKey
     granularity: Granularity
@@ -79,6 +76,7 @@ interface OverviewResponse {
     toIst: string
     timezone: string
     currency: string
+    truncated: boolean
     earliestOrderIst: string | null
     earliestTrafficIst: string | null
   }
@@ -186,6 +184,7 @@ const DEVICE_COLORS: Record<string, string> = {
 }
 
 const STATUS_STYLE: Record<string, string> = {
+  'Pending Payment': 'bg-slate-100 text-slate-700 border-slate-300',
   Processing: 'bg-amber-50 text-amber-800 border-amber-200',
   Confirmed: 'bg-[#F4EBDC] text-[#5E121B] border-[#D4A853]/60',
   Shipped: 'bg-sky-50 text-sky-700 border-sky-200',
@@ -254,7 +253,6 @@ export default function StandaloneAnalyticsPage() {
 
   const [range, setRange] = useState<RangeKey>('30d')
   const [granularity, setGranularity] = useState<Granularity>('daily')
-  const [mode, setMode] = useState<DataMode>('auto')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [activityPage, setActivityPage] = useState(1)
@@ -287,7 +285,6 @@ export default function StandaloneAnalyticsPage() {
       const params = new URLSearchParams({
         range,
         granularity,
-        mode,
         page: String(activityPage),
       })
       if (range === 'custom') {
@@ -312,7 +309,7 @@ export default function StandaloneAnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [activityPage, customFrom, customTo, granularity, mode, range, router, session])
+  }, [activityPage, customFrom, customTo, granularity, range, router, session])
 
   useEffect(() => {
     let active = true
@@ -346,7 +343,7 @@ export default function StandaloneAnalyticsPage() {
           iconCls: 'bg-[#5E121B]/10 text-[#5E121B] border-[#5E121B]/20',
         },
         {
-          label: 'Total Orders',
+          label: 'Paid Orders',
           value: data.kpis.orders.value.toLocaleString('en-IN'),
           metric: data.kpis.orders,
           icon: ShoppingBag,
@@ -379,7 +376,8 @@ export default function StandaloneAnalyticsPage() {
         },
         {
           label: 'Conversion Rate',
-          value: `${data.kpis.conversionRate.value}%`,
+          // More orders than recorded sessions means visits were not tracked.
+          value: data.kpis.conversionRate.value > 100 ? '—' : `${data.kpis.conversionRate.value}%`,
           metric: data.kpis.conversionRate,
           icon: Activity,
           accent: 'bg-[#5E121B]',
@@ -419,44 +417,6 @@ export default function StandaloneAnalyticsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {data && (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider border ${
-                  data.dataMode === 'demo'
-                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    data.dataMode === 'demo' ? 'bg-amber-500' : 'bg-emerald-500'
-                  }`}
-                />
-                {data.dataMode === 'demo' ? 'Demo Data' : 'Live Data'}
-              </span>
-            )}
-            <div className="inline-flex rounded-lg border border-[#D9C7A8] bg-white p-0.5">
-              {(
-                [
-                  { key: 'auto', label: 'Auto' },
-                  { key: 'real', label: 'Live' },
-                  { key: 'demo', label: 'Demo' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => setMode(m.key)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                    mode === m.key
-                      ? 'bg-[#5E121B] text-[#FAF6EE]'
-                      : 'text-[#5A3A1E] hover:text-[#5E121B]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
             <Button
               type="button"
               variant="outline"
@@ -476,6 +436,7 @@ export default function StandaloneAnalyticsPage() {
                 void authLogout()
                 router.replace('/login?next=/analytics')
               }}
+              aria-label="Sign out"
               className="h-8 px-3 text-xs text-[#5E121B] hover:text-red-700 hover:bg-red-50 gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -514,7 +475,10 @@ export default function StandaloneAnalyticsPage() {
               <input
                 type="date"
                 value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
+                onChange={(e) => {
+                  setCustomFrom(e.target.value)
+                  setActivityPage(1)
+                }}
                 aria-label="From date"
                 className="h-8 px-2.5 rounded-lg border border-[#E6DAC4] text-xs text-[#3D0D14] bg-[#FAF6EE]"
               />
@@ -522,7 +486,10 @@ export default function StandaloneAnalyticsPage() {
               <input
                 type="date"
                 value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
+                onChange={(e) => {
+                  setCustomTo(e.target.value)
+                  setActivityPage(1)
+                }}
                 aria-label="To date"
                 className="h-8 px-2.5 rounded-lg border border-[#E6DAC4] text-xs text-[#3D0D14] bg-[#FAF6EE]"
               />
@@ -530,33 +497,19 @@ export default function StandaloneAnalyticsPage() {
           )}
         </section>
 
-        {/* Demo / Historical Coverage Notice */}
-        {data && data.dataMode === 'demo' ? (
-          <div className="rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
-            <div className="flex items-start gap-2">
-              <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <span>
-                <strong>DEMO DATA:</strong> Showing synthetic sample analytics across all 3 graphs because live storefront traffic events are not yet sufficient.
-                {data.realSummary
-                  ? ` Actual database records (${data.realSummary.orders} orders · ${formatInr(data.realSummary.revenue)}) are kept separate and never mixed.`
-                  : ''}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMode('real')}
-              className="text-xs font-semibold text-[#5E121B] underline underline-offset-2 cursor-pointer shrink-0"
-            >
-              View Live Only
-            </button>
-          </div>
-        ) : data && !hasTrafficData ? (
+        {data?.meta.truncated && (
+          <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            This period has more visits than one report can hold. Traffic numbers cover the most recent part of it; orders and revenue are complete.
+          </p>
+        )}
+
+        {data && !hasTrafficData ? (
           <div className="rounded-xl border border-[#D4A853]/50 bg-[#F4EBDC]/75 px-4 py-2.5 flex items-start gap-2.5 text-xs text-[#5A3A1E]">
             <Info className="w-4 h-4 text-[#9E6822] shrink-0 mt-0.5" />
             <span>
               {data.meta.earliestTrafficIst
-                ? `Live traffic tracking data is available starting ${data.meta.earliestTrafficIst} (IST). Earlier traffic is not fabricated.`
-                : 'No live storefront traffic events are recorded in this range yet (localhost, bots, and admin traffic are excluded). Order & revenue metrics reflect actual MongoDB orders.'}
+                ? `Live traffic tracking data is available starting ${data.meta.earliestTrafficIst} (IST). There is no traffic data before that.`
+                : 'No live storefront traffic events are recorded in this range yet (localhost, bots, and admin traffic are excluded). Order & revenue metrics come from paid orders.'}
             </span>
           </div>
         ) : null}
@@ -718,7 +671,7 @@ export default function StandaloneAnalyticsPage() {
                   </div>
                 </div>
                 <p className="text-[11px] text-[#7A5C38] mt-4 pt-3 border-t border-[#E6DAC4]/60">
-                  Cancelled & refunded orders are excluded from Total Revenue & AOV.
+                  Unpaid and cancelled orders are not part of Total Revenue & AOV.
                 </p>
               </div>
             </section>
@@ -913,13 +866,14 @@ export default function StandaloneAnalyticsPage() {
                   { label: 'Checkout Initiated', val: data.ecommerce.checkoutInitiated },
                   { label: 'Purchases', val: data.ecommerce.purchases },
                   { label: 'Cart Abandonment', val: `${data.ecommerce.cartAbandonmentRate}%` },
-                  { label: 'Product Conversion', val: `${data.ecommerce.productConversionRate}%` },
+                  { label: 'Product Conversion', val: data.ecommerce.productConversionRate > 100 ? '—' : `${data.ecommerce.productConversionRate}%` },
                 ].map((m) => (
                   <div key={m.label} className="rounded-xl border border-[#E6DAC4]/80 bg-[#FAF6EE] p-3">
                     <p className="text-xs text-[#7A5C38]">{m.label}</p>
                     <p className="text-lg font-bold text-[#5E121B] mt-0.5 tabular-nums">{m.val}</p>
                   </div>
-                ))}
+                ))}
+
               </div>
 
               {/* Product Inventory & Sold-Out Analytics */}
@@ -1166,6 +1120,7 @@ export default function StandaloneAnalyticsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
+                          aria-label="Previous page"
                           disabled={data.recentActivity.page <= 1}
                           onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
                           className="h-7 px-2 text-xs border-[#E6DAC4] bg-white text-[#5E121B]"
@@ -1176,6 +1131,7 @@ export default function StandaloneAnalyticsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
+                          aria-label="Next page"
                           disabled={data.recentActivity.page >= data.recentActivity.totalPages}
                           onClick={() => setActivityPage((p) => p + 1)}
                           className="h-7 px-2 text-xs border-[#E6DAC4] bg-white text-[#5E121B]"

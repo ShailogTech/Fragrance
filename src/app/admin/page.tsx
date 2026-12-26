@@ -10,6 +10,8 @@ import InventoryTab from './_components/InventoryTab'
 import CouponsTab from './_components/CouponsTab'
 import ReviewsTab from './_components/ReviewsTab'
 import ReportsTab from './_components/ReportsTab'
+import OrderStatusControl, { RefundDueBadge, type TrackingInput } from './_components/OrderStatusControl'
+import { downloadCsv } from './_components/csv'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -21,18 +23,28 @@ import {
 } from '@/lib/auth'
 import { authHeaders } from '@/lib/client-auth'
 import {
-  fetchAllOrders,
+  fetchAllOrdersResult,
   updateOrderStatusOnServer,
   type StoredOrder,
 } from '@/lib/orders'
 import {
   BRAND_LOGO_URL,
   MAIN_CATEGORIES,
+  isProductBestSeller,
+  isProductVisible,
   resolveProductImage,
   resolveProductImages,
   type AdminProduct,
 } from '@/lib/catalog-data'
-import { fetchCatalog, saveCatalogToServer } from '@/lib/catalog'
+import {
+  createProduct,
+  deleteProduct,
+  fetchAdminCatalog,
+  updateProduct,
+  type ProductChanges,
+} from '@/lib/catalog'
+import { LOW_STOCK_THRESHOLD, effectiveStatus, validateProduct } from '@/lib/catalog-validation'
+import { ORDER_STATUSES, countsAsRevenue } from '@/lib/order-status'
 import { MIN_ORDER_VALUE } from '@/lib/constants'
 import {
   Bar,
@@ -54,13 +66,13 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogTitle,
   DialogDescription,
   DialogTrigger,
 } from '@/components/ui/dialog'
 import {
-  LayoutDashboard,
   Package,
   ShoppingCart,
   Users,
@@ -76,7 +88,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  ArrowLeft,
   Home,
   Plus,
   Edit3,
@@ -101,11 +112,9 @@ import {
   ExternalLink,
   Sun,
   Moon,
-  FolderTree,
   Ticket,
   FileBarChart2,
   Zap,
-  Activity,
   Calendar,
   Trophy,
   MoreVertical,
@@ -147,12 +156,11 @@ type AdminSection =
   | 'reports'
   | 'analytics'
   | 'settings'
-type AnalyticsRange = '7d' | '14d' | '30d' | '90d' | 'custom' | 'all'
+type AnalyticsRange = '7d' | '14d' | '30d' | '90d' | 'custom'
 type DashboardRange = 'today' | '7d' | '30d' | '90d' | 'custom'
 
 interface AdminAnalyticsOverview {
   ok: boolean
-  dataMode: 'real' | 'demo'
   kpis: {
     revenue: { value: number }
     orders: { value: number }
@@ -199,8 +207,8 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
   coupons: { title: 'Coupons & Offers', subtitle: 'Create and manage discount codes and promotional offers' },
   reviews: { title: 'Reviews', subtitle: 'View and moderate customer product ratings and reviews' },
   reports: { title: 'Reports', subtitle: 'Download sales, order, product, and inventory reports' },
-  analytics: { title: 'Analytics', subtitle: 'Real-time sales, order trends, and product performance' },
-  settings: { title: 'Settings', subtitle: 'Configure store rules, shipping, email notifications, and security' },
+  analytics: { title: 'Analytics', subtitle: 'Sales, order trends, and product performance' },
+  settings: { title: 'Settings', subtitle: 'Store rules and admin security' },
 }
 
 const parsePriceNum = (price: string | number): number => {
@@ -250,6 +258,49 @@ const formatOrderDisplayDate = (order: StoredOrder): string => {
   return order.date || '—'
 }
 
+/** Start of a picked day in the admin's own time zone (a bare date means UTC). */
+const dayStartMs = (ymd: string): number => new Date(`${ymd}T00:00:00`).getTime()
+
+const paymentLabel = (order: StoredOrder): string => {
+  const method = !order.payment || order.payment === 'online' ? 'Online' : order.payment.toUpperCase()
+  const state = { created: 'awaiting payment', paid: 'paid', failed: 'failed' }[order.paymentInfo?.status ?? '']
+  return state ? `${method} · ${state}` : method
+}
+
+const EMPTY_PRODUCT_DRAFT = {
+  name: '',
+  category: 'Agarbathis',
+  subcategory: '',
+  price: '',
+  mrp: '',
+  stock: '0',
+  numberOfSticks: '',
+  status: 'Active',
+  description: '',
+  images: [] as string[],
+  visible: true,
+  showOnHomepage: false,
+  isBestSeller: false,
+}
+type ProductDraft = typeof EMPTY_PRODUCT_DRAFT
+
+/** The form as catalog fields; empty optional fields are null (= cleared). */
+const draftToFields = (d: ProductDraft): ProductChanges => ({
+  name: d.name.trim(),
+  category: d.category.trim(),
+  subcategory: d.subcategory.trim() || null,
+  price: d.price.trim(),
+  mrp: d.mrp.trim() || null,
+  stock: d.stock.trim() === '' ? Number.NaN : Number(d.stock),
+  numberOfSticks: d.numberOfSticks.trim() ? Number(d.numberOfSticks) : null,
+  status: d.status,
+  description: d.description.trim() || null,
+  images: d.images.filter(Boolean).slice(0, 4),
+  visible: d.visible,
+  showOnHomepage: d.showOnHomepage,
+  isBestSeller: d.isBestSeller,
+})
+
 const deriveInitials = (name: string) =>
   name
     .trim()
@@ -269,6 +320,8 @@ function OrderStatusBadge({ status, compact = false }: { status: string; compact
           ? 'bg-[#DCEEFF] text-[#1B6EB8] border-[#C2E0FC]'
           : status === 'Processing'
             ? 'bg-[#FFF1D6] text-[#B86E00] border-[#FBE2B0]'
+            : status === 'Pending Payment'
+              ? 'bg-slate-100 text-slate-700 border-slate-300'
             : status === 'Confirmed'
               ? 'bg-[#EAE4FF] text-[#4C3AA8] border-[#D4C9FC]'
               : status === 'Cancelled'
@@ -349,7 +402,7 @@ function RevenueBarChart({
         <BarChart3 className="w-8 h-8 text-[#7D142A]/50 mb-2" />
         <p className="text-sm font-semibold text-[#5E121B]">No order revenue recorded yet</p>
         <p className="text-xs text-[#7A5C38] mt-1">
-          Sales bars appear automatically as customer orders are placed.
+          Sales bars appear once customers have paid for orders.
         </p>
       </div>
     )
@@ -539,7 +592,8 @@ export default function AdminDashboard() {
   const [globalSearch, setGlobalSearch] = useState('')
 
   // Real data states (start empty so hard refresh never flashes stale seed counts)
-  const [products, setProducts] = useState<AdminProduct[]>([])
+  const [catalog, setCatalog] = useState<AdminProduct[]>([])
+  const [categoryNames, setCategoryNames] = useState<string[]>([])
   const [adminOrders, setAdminOrders] = useState<StoredOrder[]>([])
   const [customers, setCustomers] = useState<AdminCustomer[]>([])
   const [activityItems, setActivityItems] = useState<AdminActivityItem[]>([])
@@ -562,6 +616,7 @@ export default function AdminDashboard() {
   const [analyticsShowDatePicker, setAnalyticsShowDatePicker] = useState(false)
   const [analyticsOverview, setAnalyticsOverview] = useState<AdminAnalyticsOverview | null>(null)
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null)
 
   // Product dialogs
   const [productDialogOpen, setProductDialogOpen] = useState(false)
@@ -570,18 +625,8 @@ export default function AdminDashboard() {
   const [viewingImageIdx, setViewingImageIdx] = useState(0)
   const [deletingProduct, setDeletingProduct] = useState<AdminProduct | null>(null)
   const [savingProduct, setSavingProduct] = useState(false)
-  const [productDraft, setProductDraft] = useState({
-    name: '',
-    category: 'Agarbathis',
-    subcategory: '',
-    price: '',
-    mrp: '',
-    stock: '0',
-    numberOfSticks: '',
-    status: 'Auto',
-    description: '',
-    images: [] as string[],
-  })
+  const [productDraft, setProductDraft] = useState(EMPTY_PRODUCT_DRAFT)
+  const [initialDraft, setInitialDraft] = useState(EMPTY_PRODUCT_DRAFT)
 
   // Order & Customer detail modals
   const [orderDetail, setOrderDetail] = useState<StoredOrder | null>(null)
@@ -590,37 +635,14 @@ export default function AdminDashboard() {
 
   // Settings states (persisted cleanly via /api/admin/settings & /api/auth/change-password)
   const [minOrderValue, setMinOrderValue] = useState<string>(String(MIN_ORDER_VALUE))
-  const [lowStockThreshold, setLowStockThreshold] = useState<number>(20)
-  const [storeInfo, setStoreInfo] = useState({
-    storeName: 'Shri Fragrance',
-    supportEmail: '',
-  })
+  const [lowStockThreshold, setLowStockThreshold] = useState<number>(LOW_STOCK_THRESHOLD)
+  // Apply this admin's own low-stock limit instead of the server default.
+  const products = useMemo(
+    () => catalog.map((p) => ({ ...p, status: effectiveStatus(p.stock, p.status, lowStockThreshold) })),
+    [catalog, lowStockThreshold],
+  )
   const [savingStoreConfig, setSavingStoreConfig] = useState(false)
   const [storeConfigMsg, setStoreConfigMsg] = useState<{ ok: boolean; text: string } | null>(null)
-
-  const [shiprocket, setShiprocket] = useState({
-    email: '',
-    password: '',
-    pickupPincode: '',
-    pickupLocation: '',
-  })
-  const [shiprocketConfigured, setShiprocketConfigured] = useState(false)
-  const [shiprocketBusy, setShiprocketBusy] = useState(false)
-  const [shiprocketMsg, setShiprocketMsg] = useState<{ ok: boolean; text: string } | null>(null)
-
-  const [emailCfg, setEmailCfg] = useState({
-    smtpHost: '',
-    smtpPort: '587',
-    smtpSecure: false,
-    username: '',
-    password: '',
-    fromAddress: '',
-    ownerEmail: '',
-    siteUrl: '',
-  })
-  const [emailConfigured, setEmailConfigured] = useState(false)
-  const [emailBusy, setEmailBusy] = useState(false)
-  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [pwdBusy, setPwdBusy] = useState(false)
@@ -649,7 +671,7 @@ export default function AdminDashboard() {
       }
       try {
         const res = await fetch('/api/auth/me', { headers: await authHeaders() })
-        const data = (await res.json()) as { ok?: boolean; session?: { isAdmin?: boolean } }
+        const data = (await res.json()) as { ok?: boolean; session?: { role?: string } }
         if (res.status === 401) {
           await authLogout()
           if (active) {
@@ -659,7 +681,7 @@ export default function AdminDashboard() {
           router.replace('/login?next=/admin')
           return
         }
-        if (!res.ok || !data.ok || !data.session?.isAdmin) {
+        if (!res.ok || !data.ok || data.session?.role !== 'admin') {
           if (active) {
             setSession(null)
             setAuthChecked(true)
@@ -708,31 +730,40 @@ export default function AdminDashboard() {
     return Array.isArray(data.items) ? data.items : []
   }, [])
 
+  const loadCategoryNames = useCallback(async (): Promise<string[]> => {
+    const res = await fetch('/api/admin/categories', { headers: await authHeaders(), cache: 'no-store' })
+    const data = (await res.json()) as { ok?: boolean; categories?: Array<{ name: string }> }
+    if (!res.ok || !data.ok || !data.categories) throw new Error('Could not load categories.')
+    return data.categories.map((c) => c.name)
+  }, [])
+
   const loadAllDashboardData = useCallback(async () => {
     setDataLoading(true)
     setDataError(null)
     try {
-      const [catalogRes, ordersRes, customersRes, activityRes] = await Promise.allSettled([
-        fetchCatalog(),
-        fetchAllOrders(),
+      const [catalogRes, ordersRes, customersRes, activityRes, categoriesRes] = await Promise.allSettled([
+        fetchAdminCatalog(),
+        fetchAllOrdersResult(),
         loadCustomersFromServer(),
         loadActivityFromServer(),
+        loadCategoryNames(),
       ])
-      if (catalogRes.status === 'fulfilled') setProducts(catalogRes.value)
-      if (ordersRes.status === 'fulfilled') setAdminOrders(ordersRes.value)
-      if (customersRes.status === 'fulfilled') {
-        setCustomers(customersRes.value)
-      } else {
-        setDataError(customersRes.reason instanceof Error ? customersRes.reason.message : 'Failed to load customers.')
-      }
-      if (activityRes.status === 'fulfilled') {
-        setActivityItems(activityRes.value)
-      }
+      const errors: string[] = []
+      if (catalogRes.status === 'fulfilled') setCatalog(catalogRes.value)
+      else errors.push('Could not load products.')
+      if (ordersRes.status === 'fulfilled' && ordersRes.value.ok) setAdminOrders(ordersRes.value.orders)
+      else errors.push('Could not load orders.')
+      if (customersRes.status === 'fulfilled') setCustomers(customersRes.value)
+      else errors.push('Could not load customers.')
+      if (activityRes.status === 'fulfilled') setActivityItems(activityRes.value)
+      if (categoriesRes.status === 'fulfilled') setCategoryNames(categoriesRes.value)
+      // Never let a failed request pass for "no orders" or "₹0 revenue".
+      if (errors.length > 0) setDataError(`${errors.join(' ')} The numbers below may be incomplete. Please refresh.`)
     } finally {
       setDataLoading(false)
       setInitialDataLoaded(true)
     }
-  }, [loadCustomersFromServer, loadActivityFromServer])
+  }, [loadCustomersFromServer, loadActivityFromServer, loadCategoryNames])
 
   useEffect(() => {
     if (!session || session.role !== 'admin') return
@@ -750,8 +781,7 @@ export default function AdminDashboard() {
     if (analyticsRange === 'custom' && (!analyticsCustomFrom || !analyticsCustomTo)) return
     setAnalyticsLoading(true)
     try {
-      const apiRange = analyticsRange === 'all' ? '90d' : analyticsRange
-      const params = new URLSearchParams({ range: apiRange, granularity: 'daily', mode: 'auto' })
+      const params = new URLSearchParams({ range: analyticsRange, granularity: 'daily' })
       if (analyticsRange === 'custom') {
         params.set('from', analyticsCustomFrom)
         params.set('to', analyticsCustomTo)
@@ -760,12 +790,13 @@ export default function AdminDashboard() {
         headers: await authHeaders(),
         cache: 'no-store',
       })
-      if (res.ok) {
-        const json = (await res.json()) as AdminAnalyticsOverview
-        if (json.ok) setAnalyticsOverview(json)
-      }
-    } catch {
-      /* ignore transient fetch errors */
+      const json = (await res.json()) as AdminAnalyticsOverview & { error?: string }
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Could not load analytics.')
+      setAnalyticsOverview(json)
+      setAnalyticsError(null)
+    } catch (e) {
+      setAnalyticsOverview(null)
+      setAnalyticsError(e instanceof Error ? e.message : 'Could not load analytics.')
     } finally {
       setAnalyticsLoading(false)
     }
@@ -792,16 +823,6 @@ export default function AdminDashboard() {
         const parsed = Number.parseInt(savedThreshold, 10)
         if (Number.isFinite(parsed) && parsed > 0) queueMicrotask(() => setLowStockThreshold(parsed))
       }
-      const savedStore = localStorage.getItem('shri:admin:general')
-      if (savedStore) {
-        const parsed = JSON.parse(savedStore) as { storeName?: string; storeEmail?: string }
-        queueMicrotask(() =>
-          setStoreInfo({
-            storeName: parsed.storeName || 'Shri Fragrance',
-            supportEmail: parsed.storeEmail || '',
-          }),
-        )
-      }
     } catch {
       /* ignore */
     }
@@ -813,30 +834,6 @@ export default function AdminDashboard() {
         if (!active || !res.ok || !data.ok) return
         if (typeof data.settings?.minOrderValue === 'number') {
           setMinOrderValue(String(data.settings.minOrderValue))
-        }
-        const sr = data.settings?.shiprocket
-        setShiprocketConfigured(Boolean(sr))
-        if (sr) {
-          setShiprocket((prev) => ({
-            ...prev,
-            email: sr.email || '',
-            pickupPincode: sr.pickupPincode || '',
-            pickupLocation: sr.pickupLocation || '',
-          }))
-        }
-        const em = data.settings?.email
-        setEmailConfigured(Boolean(em))
-        if (em) {
-          setEmailCfg((prev) => ({
-            ...prev,
-            smtpHost: em.smtpHost || '',
-            smtpPort: String(em.smtpPort || 587),
-            smtpSecure: Boolean(em.smtpSecure),
-            username: em.username || '',
-            fromAddress: em.fromAddress || '',
-            ownerEmail: em.ownerEmail || '',
-            siteUrl: em.siteUrl || '',
-          }))
         }
       } catch {
         /* ignore */
@@ -853,27 +850,20 @@ export default function AdminDashboard() {
   }, [router])
 
   // ====== PRODUCT CRUD ======
-  const openAddProduct = useCallback(() => {
-    setEditingProduct(null)
-    setProductDraft({
-      name: '',
-      category: 'Agarbathis',
-      subcategory: 'Floral',
-      price: '',
-      mrp: '',
-      stock: '50',
-      numberOfSticks: '',
-      status: 'Auto',
-      description: '',
-      // No product photo is pre-selected: defaulting to another product's
-      // image would immediately create an image/name mismatch.
-      images: [],
-    })
+  const openProductDialog = useCallback((product: AdminProduct | null, draft: ProductDraft) => {
+    setEditingProduct(product)
+    setProductDraft(draft)
+    setInitialDraft(draft)
     setProductDialogOpen(true)
   }, [])
 
+  // No photo is pre-selected: another product's image would mismatch the name.
+  const openAddProduct = useCallback(
+    () => openProductDialog(null, { ...EMPTY_PRODUCT_DRAFT, stock: '50' }),
+    [openProductDialog],
+  )
+
   const openEditProduct = useCallback((p: AdminProduct) => {
-    setEditingProduct(p)
     const merged: string[] = []
     const seen = new Set<string>()
     const addUrl = (url: unknown) => {
@@ -891,7 +881,7 @@ export default function AdminDashboard() {
       for (const img of resolveProductImages(p)) addUrl(img)
     }
     const initialImages = merged.slice(0, 4)
-    setProductDraft({
+    openProductDialog(p, {
       name: p.name,
       category: p.category || 'Agarbathis',
       subcategory: p.subcategory || '',
@@ -899,12 +889,15 @@ export default function AdminDashboard() {
       mrp: p.mrp ? String(p.mrp) : '',
       stock: String(p.stock),
       numberOfSticks: p.numberOfSticks ? String(p.numberOfSticks) : '',
-      status: p.status || 'Auto',
+      // Out of stock with units left means the admin paused sales on purpose.
+      status: p.stock > 0 && p.status === 'Out of Stock' ? 'Out of Stock' : 'Active',
       description: p.description || '',
       images: initialImages,
+      visible: p.visible !== false,
+      showOnHomepage: p.showOnHomepage === true,
+      isBestSeller: isProductBestSeller(p),
     })
-    setProductDialogOpen(true)
-  }, [])
+  }, [openProductDialog])
 
   const handleImageUpload = useCallback(
     (files: FileList | null) => {
@@ -917,8 +910,12 @@ export default function AdminDashboard() {
       }
       for (const file of list) {
         const reader = new FileReader()
+        const failed = () =>
+          toast({ title: 'Photo could not be read', description: file.name, variant: 'destructive' })
+        reader.onerror = failed
         reader.onload = () => {
           const img = new window.Image()
+          img.onerror = failed
           img.onload = () => {
             const max = 480
             const scale = Math.min(1, max / Math.max(img.width, img.height))
@@ -947,152 +944,121 @@ export default function AdminDashboard() {
   )
 
   const handleSaveProduct = useCallback(async () => {
-    const name = productDraft.name.trim()
-    if (!name) {
-      toast({ title: 'Product name required', variant: 'destructive' })
+    const fields = draftToFields(productDraft)
+    const check = validateProduct(fields)
+    if (!check.ok) {
+      toast({ title: 'Please check the product', description: check.error, variant: 'destructive' })
       return
-    }
-    const stock = Math.max(0, Number.parseInt(productDraft.stock, 10) || 0)
-    const numPrice = parsePriceNum(productDraft.price)
-    if (numPrice <= 0) {
-      toast({ title: 'Enter a valid price', variant: 'destructive' })
-      return
-    }
-    const formattedPrice = `₹${numPrice}`
-    const parsedSticks = Number.parseInt(productDraft.numberOfSticks, 10)
-    const numberOfSticks =
-      Number.isFinite(parsedSticks) && parsedSticks > 0 ? parsedSticks : undefined
-    const mrpInput = productDraft.mrp.trim()
-    const numMrp = mrpInput ? parsePriceNum(mrpInput) : 0
-    if (mrpInput && numMrp < numPrice) {
-      toast({
-        title: 'Invalid MRP',
-        description: 'MRP (actual price) must be greater than or equal to the discounted selling price.',
-        variant: 'destructive',
-      })
-      return
-    }
-    const formattedMrp = mrpInput ? `₹${numMrp}` : undefined
-    const computedStatus =
-      productDraft.status && productDraft.status !== 'Auto'
-        ? productDraft.status
-        : stock === 0
-          ? 'Out of Stock'
-          : stock < lowStockThreshold
-            ? 'Low Stock'
-            : 'Active'
-
-    const cleanedImages = productDraft.images.filter(Boolean).slice(0, 4)
-
-    let nextCatalog: AdminProduct[]
-    if (editingProduct) {
-      nextCatalog = products.map((p) => {
-        if (p.id !== editingProduct.id) return p
-        const nextImage = cleanedImages[0] ?? ''
-        const nextProduct: AdminProduct = {
-          ...p,
-          name,
-          category: productDraft.category.trim() || p.category,
-          subcategory: productDraft.subcategory.trim() || undefined,
-          price: formattedPrice,
-          ...(formattedMrp ? { mrp: formattedMrp } : {}),
-          stock,
-          numberOfSticks,
-          status: computedStatus,
-          description: productDraft.description.trim() || p.description,
-          image: nextImage,
-          images: cleanedImages,
-        }
-        if (!formattedMrp) delete nextProduct.mrp
-        return nextProduct
-      })
-    } else {
-      const nextId = products.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1
-      const newProduct: AdminProduct = {
-        id: nextId,
-        name,
-        category: productDraft.category.trim() || 'Agarbathis',
-        subcategory: productDraft.subcategory.trim() || undefined,
-        price: formattedPrice,
-        ...(formattedMrp ? { mrp: formattedMrp } : {}),
-        stock,
-        ...(numberOfSticks ? { numberOfSticks } : {}),
-        status: computedStatus,
-        sales: 0,
-        rating: 4.8,
-        description: productDraft.description.trim() || undefined,
-        ...(cleanedImages.length > 0
-          ? { image: cleanedImages[0], images: cleanedImages }
-          : {}),
-        visible: true,
-      }
-      nextCatalog = [newProduct, ...products]
     }
 
     setSavingProduct(true)
-    const result = await saveCatalogToServer(nextCatalog)
+    let result: Awaited<ReturnType<typeof updateProduct>>
+    if (editingProduct) {
+      // Send only what this admin changed, so nothing else can be overwritten.
+      const before = draftToFields(initialDraft)
+      const changes = Object.fromEntries(
+        Object.entries(fields).filter(
+          ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof ProductChanges]),
+        ),
+      ) as ProductChanges
+      // Restocking a sold-out product puts it back on sale.
+      if (changes.stock !== undefined && editingProduct.stock === 0) changes.status = fields.status
+      result =
+        Object.keys(changes).length === 0
+          ? { ok: true }
+          : await updateProduct(editingProduct.id, changes, editingProduct.stock)
+    } else {
+      result = await createProduct(fields)
+    }
     setSavingProduct(false)
+
     if (!result.ok) {
-      toast({
-        title: 'Save failed',
-        description: result.error || 'Could not persist catalog changes to the database.',
-        variant: 'destructive',
-      })
+      if (typeof result.stock === 'number') {
+        // Keep the form open and compare the next save with the new number.
+        const stock = result.stock
+        setEditingProduct((p) => (p ? { ...p, stock } : p))
+      }
+      toast({ title: 'Product was not saved', description: result.error, variant: 'destructive' })
       return
     }
-    setProducts(nextCatalog)
     setProductDialogOpen(false)
     toast({
       title: editingProduct ? 'Product updated' : 'Product added',
-      description: `${name} is live on the storefront.`,
+      description: productDraft.visible
+        ? `${fields.name} is live on the storefront.`
+        : `${fields.name} is saved and hidden from the storefront.`,
     })
-  }, [editingProduct, lowStockThreshold, productDraft, products, toast])
+    await loadAllDashboardData()
+  }, [editingProduct, initialDraft, loadAllDashboardData, productDraft, toast])
 
   const handleConfirmDeleteProduct = useCallback(async () => {
     if (!deletingProduct) return
-    const nextCatalog = products.filter((p) => p.id !== deletingProduct.id)
     setSavingProduct(true)
-    const result = await saveCatalogToServer(nextCatalog)
+    const result = await deleteProduct(deletingProduct.id)
     setSavingProduct(false)
     if (!result.ok) {
-      toast({
-        title: 'Delete failed',
-        description: result.error || 'Could not delete product on server.',
-        variant: 'destructive',
-      })
+      toast({ title: 'Delete failed', description: result.error, variant: 'destructive' })
       return
     }
-    setProducts(nextCatalog)
+    setCatalog((prev) => prev.filter((p) => p.id !== deletingProduct.id))
     toast({ title: 'Product deleted', description: `${deletingProduct.name} removed from catalog.` })
     setDeletingProduct(null)
-  }, [deletingProduct, products, toast])
+  }, [deletingProduct, toast])
+
+  const handleAdjustStock = useCallback(
+    async (product: AdminProduct, stock: number): Promise<boolean> => {
+      const paused = product.stock > 0 && product.status === 'Out of Stock'
+      const result = await updateProduct(
+        product.id,
+        paused ? { stock } : { stock, status: 'Active' },
+        product.stock,
+      )
+      const actual = result.ok ? stock : result.stock
+      if (actual !== undefined) {
+        setCatalog((prev) =>
+          prev.map((p) =>
+            p.id === product.id ? { ...p, stock: actual, status: paused ? 'Out of Stock' : 'Active' } : p,
+          ),
+        )
+      }
+      if (!result.ok) toast({ title: 'Stock was not changed', description: result.error, variant: 'destructive' })
+      return result.ok
+    },
+    [toast],
+  )
 
   // ====== ORDER STATUS UPDATE ======
   const handleUpdateOrderStatus = useCallback(
-    async (orderId: string, nextStatus: string) => {
+    async (orderId: string, nextStatus: string, tracking?: TrackingInput): Promise<boolean> => {
       setUpdatingOrderId(orderId)
-      const res = await updateOrderStatusOnServer(orderId, nextStatus)
+      const res = await updateOrderStatusOnServer(orderId, nextStatus, tracking)
+      // Either way show what the server has now: a refusal usually means the
+      // order moved on, and cancelling also sets refund details.
+      const latest = await fetchAllOrdersResult()
       setUpdatingOrderId(null)
-      if (!res.ok) {
-        toast({
-          title: 'Order update failed',
-          description: res.error || 'Could not update order status in database.',
-          variant: 'destructive',
-        })
-        return
+      if (latest.ok) {
+        setAdminOrders(latest.orders)
+        setOrderDetail((prev) => (prev ? (latest.orders.find((o) => o.id === prev.id) ?? prev) : prev))
+      } else if (res.ok) {
+        const patch = (o: StoredOrder) => (o.id === orderId ? { ...o, status: nextStatus } : o)
+        setAdminOrders((prev) => prev.map(patch))
+        setOrderDetail((prev) => (prev ? patch(prev) : prev))
       }
-      setAdminOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)))
-      setOrderDetail((prev) => (prev && prev.id === orderId ? { ...prev, status: nextStatus } : prev))
-      toast({ title: 'Order updated', description: `Order ${orderId} marked as ${nextStatus}.` })
+      toast(
+        res.ok
+          ? { title: 'Order updated', description: `Order ${orderId} is now ${nextStatus}.` }
+          : { title: 'Order was not changed', description: res.error, variant: 'destructive' },
+      )
+      return res.ok
     },
     [toast],
   )
 
   // ====== SETTINGS HANDLERS ======
   const saveStoreConfig = useCallback(async () => {
-    const parsedMin = Number.parseInt(minOrderValue, 10)
-    if (!Number.isFinite(parsedMin) || parsedMin < 0) {
-      setStoreConfigMsg({ ok: false, text: 'Enter a valid minimum order value (0 or greater).' })
+    const parsedMin = minOrderValue.trim() === '' ? Number.NaN : Number(minOrderValue)
+    if (!Number.isInteger(parsedMin) || parsedMin < 0) {
+      setStoreConfigMsg({ ok: false, text: 'Enter the minimum order value in whole rupees (0 or more).' })
       toast({ title: 'Invalid minimum order amount', variant: 'destructive' })
       return
     }
@@ -1108,10 +1074,6 @@ export default function AdminDashboard() {
       if (!res.ok || !data.ok) throw new Error(data.error || 'Could not update settings.')
       try {
         localStorage.setItem('shri:admin:low_stock_threshold', String(lowStockThreshold))
-        localStorage.setItem(
-          'shri:admin:general',
-          JSON.stringify({ storeName: storeInfo.storeName, storeEmail: storeInfo.supportEmail }),
-        )
       } catch {
         /* ignore */
       }
@@ -1123,147 +1085,7 @@ export default function AdminDashboard() {
     } finally {
       setSavingStoreConfig(false)
     }
-  }, [lowStockThreshold, minOrderValue, storeInfo, toast])
-
-  const saveShiprocket = useCallback(async () => {
-    if (!shiprocket.email.trim() || !shiprocket.pickupPincode.trim()) {
-      setShiprocketMsg({ ok: false, text: 'Shiprocket email and 6-digit pickup pincode are required.' })
-      return
-    }
-    setShiprocketBusy(true)
-    setShiprocketMsg(null)
-    try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: await authHeaders(),
-        body: JSON.stringify({
-          shiprocket: {
-            email: shiprocket.email.trim(),
-            ...(shiprocket.password ? { password: shiprocket.password } : {}),
-            pickupPincode: shiprocket.pickupPincode.trim(),
-            pickupLocation: shiprocket.pickupLocation.trim(),
-          },
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Save failed.')
-      setShiprocketConfigured(Boolean(data.settings?.shiprocket))
-      setShiprocket((prev) => ({ ...prev, password: '' }))
-      setShiprocketMsg({ ok: true, text: 'Shiprocket integration saved.' })
-    } catch (e) {
-      setShiprocketMsg({ ok: false, text: (e as Error).message })
-    } finally {
-      setShiprocketBusy(false)
-    }
-  }, [shiprocket])
-
-  const disconnectShiprocket = useCallback(async () => {
-    if (!window.confirm('Disconnect Shiprocket?')) return
-    setShiprocketBusy(true)
-    try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: await authHeaders(),
-        body: JSON.stringify({ clearShiprocket: true }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed.')
-      setShiprocketConfigured(false)
-      setShiprocket({ email: '', password: '', pickupPincode: '', pickupLocation: '' })
-      setShiprocketMsg({ ok: true, text: 'Shiprocket disconnected.' })
-    } catch (e) {
-      setShiprocketMsg({ ok: false, text: (e as Error).message })
-    } finally {
-      setShiprocketBusy(false)
-    }
-  }, [])
-
-  const saveEmail = useCallback(async () => {
-    if (!emailCfg.smtpHost.trim() || !emailCfg.username.trim() || !emailCfg.fromAddress.trim()) {
-      setEmailMsg({ ok: false, text: 'SMTP host, username, and from-address are required.' })
-      return
-    }
-    setEmailBusy(true)
-    setEmailMsg(null)
-    try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: await authHeaders(),
-        body: JSON.stringify({
-          email: {
-            smtpHost: emailCfg.smtpHost.trim(),
-            smtpPort: Number(emailCfg.smtpPort) || 587,
-            smtpSecure: emailCfg.smtpSecure,
-            username: emailCfg.username.trim(),
-            ...(emailCfg.password ? { password: emailCfg.password } : {}),
-            fromAddress: emailCfg.fromAddress.trim(),
-            ownerEmail: emailCfg.ownerEmail.trim(),
-            siteUrl: emailCfg.siteUrl.trim(),
-          },
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Save failed.')
-      setEmailConfigured(true)
-      setEmailCfg((prev) => ({ ...prev, password: '' }))
-      setEmailMsg({ ok: true, text: 'Email notifications activated.' })
-    } catch (e) {
-      setEmailMsg({ ok: false, text: (e as Error).message })
-    } finally {
-      setEmailBusy(false)
-    }
-  }, [emailCfg])
-
-  const sendTestEmail = useCallback(async () => {
-    const to = window.prompt('Send a test email to:', emailCfg.ownerEmail || '')
-    if (!to || !to.trim()) return
-    setEmailBusy(true)
-    setEmailMsg(null)
-    try {
-      const res = await fetch('/api/admin/settings/test-email', {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({ to: to.trim() }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Send failed.')
-      setEmailMsg({ ok: true, text: `Test email sent to ${to.trim()}.` })
-    } catch (e) {
-      setEmailMsg({ ok: false, text: (e as Error).message })
-    } finally {
-      setEmailBusy(false)
-    }
-  }, [emailCfg.ownerEmail])
-
-  const clearEmail = useCallback(async () => {
-    if (!window.confirm('Turn off email notifications?')) return
-    setEmailBusy(true)
-    try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: await authHeaders(),
-        body: JSON.stringify({ clearEmail: true }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed.')
-      setEmailConfigured(false)
-      setEmailCfg({
-        smtpHost: '',
-        smtpPort: '587',
-        smtpSecure: false,
-        username: '',
-        password: '',
-        fromAddress: '',
-        ownerEmail: '',
-        siteUrl: '',
-      })
-      setEmailMsg({ ok: true, text: 'Email notifications disabled.' })
-    } catch (e) {
-      setEmailMsg({ ok: false, text: (e as Error).message })
-    } finally {
-      setEmailBusy(false)
-    }
-  }, [])
+  }, [lowStockThreshold, minOrderValue, toast])
 
   const updateAdminPassword = useCallback(async () => {
     const { currentPassword, newPassword, confirmPassword } = pwd
@@ -1306,37 +1128,16 @@ export default function AdminDashboard() {
     }
   }, [pwd, router, toast])
 
-  // ====== CSV EXPORT ======
-  const downloadCSV = useCallback((filename: string, rows: (string | number)[][]) => {
-    const csv = rows
-      .map((r) =>
-        r
-          .map((v) => {
-            const s = String(v ?? '').replace(/"/g, '""')
-            return /[",\n]/.test(s) ? `"${s}"` : s
-          })
-          .join(','),
-      )
-      .join('\n')
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
-  }, [])
-
   // ====== REAL DERIVED METRICS & FILTERS ======
   const searchLower = globalSearch.trim().toLowerCase()
 
   const categoryOptions = useMemo(() => {
-    const set = new Set<string>([...MAIN_CATEGORIES])
+    const set = new Set<string>([...MAIN_CATEGORIES, ...categoryNames])
     for (const p of products) {
       if (p.category) set.add(p.category)
     }
-    return ['All', ...Array.from(set)]
-  }, [products])
+    return Array.from(set)
+  }, [categoryNames, products])
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
@@ -1383,7 +1184,7 @@ export default function AdminDashboard() {
       if (!email) continue
       const cur = map.get(email) ?? { orders: [], spent: 0 }
       cur.orders.push(o)
-      if (o.status !== 'Cancelled') cur.spent += Number(o.total) || 0
+      if (countsAsRevenue(o.status)) cur.spent += Number(o.total) || 0
       map.set(email, cur)
     }
     return map
@@ -1406,9 +1207,7 @@ export default function AdminDashboard() {
     const lowStockProducts = products.filter(
       (p) => p.status === 'Low Stock' || p.status === 'Out of Stock' || p.stock < lowStockThreshold,
     ).length
-    const nonCancelledOrders = adminOrders.filter((o) => o.status !== 'Cancelled')
-    const totalRevenue = nonCancelledOrders.reduce((s, o) => s + (Number(o.total) || 0), 0)
-    const processingCount = adminOrders.filter((o) => o.status === 'Processing').length
+        const processingCount = adminOrders.filter((o) => o.status === 'Processing').length
     const confirmedCount = adminOrders.filter((o) => o.status === 'Confirmed').length
     const shippedCount = adminOrders.filter((o) => o.status === 'Shipped').length
     const deliveredCount = adminOrders.filter((o) => o.status === 'Delivered').length
@@ -1419,7 +1218,6 @@ export default function AdminDashboard() {
       lowStockProducts,
       totalOrders: adminOrders.length,
       totalCustomers: customers.length,
-      totalRevenue,
       processingCount,
       confirmedCount,
       shippedCount,
@@ -1427,45 +1225,10 @@ export default function AdminDashboard() {
     }
   }, [adminOrders, customers.length, lowStockThreshold, products])
 
-  const buildRevenueBuckets = useCallback(
-    (orders: StoredOrder[]) => {
-      const valid = orders.filter((o) => o.status !== 'Cancelled')
-      if (valid.length === 0) return []
-      const byBucket = new Map<string, { value: number; orders: number; sortKey: number }>()
-      const today = new Date()
-      for (let i = 9; i >= 0; i--) {
-        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
-        const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
-        byBucket.set(label, { value: 0, orders: 0, sortKey: d.getTime() })
-      }
-      for (const o of valid) {
-        const ts = o.createdAt || Date.parse(o.date) || Date.now()
-        const d = new Date(ts)
-        const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
-        const sortKey = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-        const cur = byBucket.get(label) ?? { value: 0, orders: 0, sortKey }
-        cur.value += Number(o.total) || 0
-        cur.orders += 1
-        byBucket.set(label, cur)
-      }
-      return Array.from(byBucket.entries())
-        .map(([label, v]) => ({ label, value: v.value, orders: v.orders, sortKey: v.sortKey }))
-        .sort((a, b) => a.sortKey - b.sortKey)
-        .slice(-10)
-    },
-    [],
-  )
-
-  const overviewRevenueBuckets = useMemo(
-    () => buildRevenueBuckets(adminOrders),
-    [adminOrders, buildRevenueBuckets],
-  )
-
   const analyticsFilteredOrders = useMemo(() => {
-    if (analyticsRange === 'all') return adminOrders
     if (analyticsRange === 'custom') {
-      const fromMs = analyticsCustomFrom ? Date.parse(analyticsCustomFrom) : 0
-      const toMs = analyticsCustomTo ? Date.parse(analyticsCustomTo) + 86400000 - 1 : Number.MAX_SAFE_INTEGER
+      const fromMs = analyticsCustomFrom ? dayStartMs(analyticsCustomFrom) : 0
+      const toMs = analyticsCustomTo ? dayStartMs(analyticsCustomTo) + 86400000 - 1 : Number.MAX_SAFE_INTEGER
       return adminOrders.filter((o) => {
         const t = o.createdAt || 0
         return t >= fromMs && t <= toMs
@@ -1477,12 +1240,8 @@ export default function AdminDashboard() {
   }, [adminOrders, analyticsCustomFrom, analyticsCustomTo, analyticsRange])
 
   const analyticsMetrics = useMemo(() => {
-    const valid = analyticsFilteredOrders.filter((o) => o.status !== 'Cancelled')
+    const valid = analyticsFilteredOrders.filter((o) => countsAsRevenue(o.status))
     const revenue = valid.reduce((s, o) => s + (Number(o.total) || 0), 0)
-    const totalUnits = valid.reduce(
-      (s, o) => s + o.items.reduce((isum, it) => isum + (Number(it.quantity) || 1), 0),
-      0,
-    )
     const aov = valid.length > 0 ? Math.round(revenue / valid.length) : 0
 
     // Real category performance from ordered items matched against catalog
@@ -1510,10 +1269,8 @@ export default function AdminDashboard() {
 
     return {
       revenue,
-      orderCount: analyticsFilteredOrders.length,
-      totalUnits,
+      orderCount: valid.length,
       aov,
-      buckets: buildRevenueBuckets(analyticsFilteredOrders),
       categories: Array.from(catTotals.entries())
         .map(([category, v]) => ({ category, ...v }))
         .sort((a, b) => b.revenue - a.revenue),
@@ -1521,13 +1278,13 @@ export default function AdminDashboard() {
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 6),
     }
-  }, [analyticsFilteredOrders, buildRevenueBuckets, products])
+  }, [analyticsFilteredOrders, products])
 
   const liveNotifications = useMemo(() => {
     const items: Array<{ title: string; detail: string; target: AdminSection; tone: 'order' | 'stock' }> = []
     for (const o of adminOrders.filter((o) => o.status === 'Processing').slice(0, 4)) {
       items.push({
-        title: `Pending Order ${o.id}`,
+        title: `To confirm: order ${o.id}`,
         detail: `${o.customer?.name || 'Customer'} · ${formatCurrency(o.total)}`,
         target: 'orders',
         tone: 'order',
@@ -1569,8 +1326,8 @@ export default function AdminDashboard() {
       windowMs = 90 * 86400000
       startMs = nowMs - windowMs
     } else if (dashboardRange === 'custom') {
-      const f = dashboardCustomFrom ? new Date(dashboardCustomFrom).getTime() : 0
-      const t = dashboardCustomTo ? new Date(dashboardCustomTo).getTime() + 86399999 : nowMs
+      const f = dashboardCustomFrom ? dayStartMs(dashboardCustomFrom) : 0
+      const t = dashboardCustomTo ? dayStartMs(dashboardCustomTo) + 86399999 : nowMs
       if (f > 0) startMs = f
       if (t > 0) endMs = t
       windowMs = Math.max(86400000, endMs - startMs)
@@ -1588,8 +1345,8 @@ export default function AdminDashboard() {
       return ts >= prevStartMs && ts <= prevEndMs
     })
 
-    const currValidOrders = currPeriodOrders.filter((o) => o.status !== 'Cancelled')
-    const prevValidOrders = prevPeriodOrders.filter((o) => o.status !== 'Cancelled')
+    const currValidOrders = currPeriodOrders.filter((o) => countsAsRevenue(o.status))
+    const prevValidOrders = prevPeriodOrders.filter((o) => countsAsRevenue(o.status))
 
     const currRevenue = currValidOrders.reduce((s, o) => s + (o.total || 0), 0)
     const prevRevenue = prevValidOrders.reduce((s, o) => s + (o.total || 0), 0)
@@ -1616,7 +1373,7 @@ export default function AdminDashboard() {
         })
       }
       for (const o of adminOrders) {
-        if (o.status === 'Cancelled') continue
+        if (!countsAsRevenue(o.status)) continue
         const ts = o.createdAt || Date.parse(o.date)
         if (!Number.isFinite(ts) || ts <= 0) continue
         const d = new Date(ts)
@@ -1635,17 +1392,17 @@ export default function AdminDashboard() {
         label: 'Total Revenue',
         value: formatCurrency(currRevenue),
         changePct: revChangePct,
-        hint: revChangePct === null ? `${currValidOrders.length} active orders` : 'vs previous period',
+        hint: revChangePct === null ? `${currValidOrders.length} paid orders` : 'vs previous period',
         icon: IndianRupee,
         target: 'analytics' as AdminSection,
       },
       {
-        label: 'Total Orders',
-        value: String(currPeriodOrders.length),
+        label: 'Paid Orders',
+        value: String(currValidOrders.length),
         changePct: ordChangePct,
         hint:
           ordChangePct === null
-            ? `${overviewMetrics.processingCount} pending · ${overviewMetrics.confirmedCount} confirmed`
+            ? `${overviewMetrics.processingCount} to confirm · ${overviewMetrics.confirmedCount} to ship`
             : 'vs previous period',
         icon: ShoppingCart,
         target: 'orders' as AdminSection,
@@ -1654,7 +1411,7 @@ export default function AdminDashboard() {
         label: 'Products',
         value: String(overviewMetrics.totalProducts),
         changePct: null,
-        hint: 'Active Products',
+        hint: `${overviewMetrics.activeProducts} in stock`,
         icon: Package,
         target: 'products' as AdminSection,
       },
@@ -1670,7 +1427,7 @@ export default function AdminDashboard() {
 
     const salesByProduct = new Map<string, { id: number; name: string; units: number; revenue: number; price: string; image: string }>()
     for (const o of adminOrders) {
-      if (o.status === 'Cancelled') continue
+      if (!countsAsRevenue(o.status)) continue
       for (const item of o.items || []) {
         const key = item.name || `Product #${item.id}`
         const matched = products.find((p) => p.id === item.id || p.name.toLowerCase() === key.toLowerCase())
@@ -1687,30 +1444,9 @@ export default function AdminDashboard() {
         salesByProduct.set(key, cur)
       }
     }
-    const orderTop3 = Array.from(salesByProduct.values())
+    const top3Products = Array.from(salesByProduct.values())
       .sort((a, b) => b.units - a.units || b.revenue - a.revenue)
       .slice(0, 3)
-
-    const top3Products =
-      orderTop3.length > 0
-        ? orderTop3
-        : [...products]
-            .sort((a, b) => (b.sales || 0) - (a.sales || 0))
-            .slice(0, 3)
-            .map((p) => ({
-              id: p.id,
-              name: p.name,
-              units: p.sales || 0,
-              revenue: parsePriceNum(p.price) * (p.sales || 0),
-              price: p.price,
-              image: resolveProductImage(p),
-            }))
-
-    const lowStockList = products.filter((p) => p.status !== 'Active' || p.stock < lowStockThreshold)
-    const outOfStockCount = products.filter((p) => p.stock === 0 || p.status === 'Out of Stock').length
-    const activeCount = products.filter((p) => p.status === 'Active' && p.stock >= lowStockThreshold).length
-    const lowOnlyCount = Math.max(0, products.length - activeCount - outOfStockCount)
-    const totalStockUnits = products.reduce((s, p) => s + Math.max(0, p.stock || 0), 0)
 
     const recentActivities: Array<{ label: string; time: string; tone: string; target: AdminSection }> = []
     if (activityItems.length > 0) {
@@ -1752,23 +1488,12 @@ export default function AdminDashboard() {
     }
 
     const downloadQuickReport = () => {
-      const headers = ['Order ID', 'Date', 'Customer', 'Status', 'Payment', 'Total (INR)']
-      const esc = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const csv =
-        '\uFEFF' +
-        [
-          headers.map(esc).join(','),
-          ...currPeriodOrders.map((o) =>
-            [o.id, o.date, o.customer?.name || 'Guest', o.status, o.payment, o.total].map(esc).join(','),
-          ),
-        ].join('\n')
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `shri-fragrance-report-${dashboardRange}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
+      downloadCsv(`shri-fragrance-report-${dashboardRange}.csv`, [
+        ['Order ID', 'Date', 'Customer', 'Status', 'Payment', 'Total (INR)'],
+        ...currPeriodOrders.map((o) => [
+          o.id, o.date, o.customer?.name || 'Guest', o.status, paymentLabel(o), o.total,
+        ]),
+      ])
     }
 
     const adminDisplayName = session?.name?.trim() || 'Admin'
@@ -1806,6 +1531,7 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-1.5">
                 <Input
                   type="date"
+                  aria-label="Dashboard from date"
                   value={dashboardCustomFrom}
                   onChange={(e) => setDashboardCustomFrom(e.target.value)}
                   className="h-9 text-xs border-[#E6D8C5] w-32 bg-white rounded-xl"
@@ -1813,6 +1539,7 @@ export default function AdminDashboard() {
                 <span className="text-xs text-[#7A5C38]">to</span>
                 <Input
                   type="date"
+                  aria-label="Dashboard to date"
                   value={dashboardCustomTo}
                   onChange={(e) => setDashboardCustomTo(e.target.value)}
                   className="h-9 text-xs border-[#E6D8C5] w-32 bg-white rounded-xl"
@@ -1912,7 +1639,16 @@ export default function AdminDashboard() {
                         className="border-b border-[#F2E9DC] last:border-b-0 hover:bg-[#FAF4EA] transition-colors cursor-pointer"
                       >
                         <td className="px-2.5 py-3 font-medium text-[#1F1215] whitespace-nowrap">
-                          #{order.id.replace(/^ORD-/, '')}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setOrderDetail(order)
+                            }}
+                            className="underline-offset-2 hover:underline cursor-pointer"
+                          >
+                            #{order.id.replace(/^ORD-/, '')}
+                          </button>
                         </td>
                         <td className="px-2.5 py-3 text-[#2D1410] truncate max-w-[115px]">
                           {order.customer?.name || 'Customer'}
@@ -2088,7 +1824,8 @@ export default function AdminDashboard() {
               ) : (
                 <div className="grid grid-cols-3 gap-3 w-full">
                   {top3Products.map((tp) => (
-                    <div
+                    <button
+                      type="button"
                       key={`${tp.id}-${tp.name}`}
                       onClick={() => {
                         const full = products.find((p) => p.id === tp.id)
@@ -2111,7 +1848,7 @@ export default function AdminDashboard() {
                       </p>
                       <p className="text-[13px] font-bold text-[#1F1215] mt-1.5 tabular-nums">{tp.price}</p>
                       <p className="text-[11px] text-[#6E5A4E] tabular-nums mt-0.5">{tp.units} sold</p>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -2260,7 +1997,7 @@ export default function AdminDashboard() {
             variant="outline"
             size="sm"
             onClick={() =>
-              downloadCSV('shri-products.csv', [
+              downloadCsv('shri-products.csv', [
                 ['ID', 'Name', 'Category', 'Subcategory', 'Price', 'MRP', 'Stock', 'Status', 'Sales'],
                 ...products.map((p) => [
                   p.id,
@@ -2295,7 +2032,7 @@ export default function AdminDashboard() {
       <Card className="border-[#E6DAC4] bg-white shadow-xs">
         <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {categoryOptions.map((cat) => (
+            {['All', ...categoryOptions].map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -2528,7 +2265,7 @@ export default function AdminDashboard() {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Orders</h2>
           <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
-            {adminOrders.length} total orders in MongoDB
+            {adminOrders.length} orders
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2536,14 +2273,14 @@ export default function AdminDashboard() {
             variant="outline"
             size="sm"
             onClick={() =>
-              downloadCSV('shri-orders.csv', [
+              downloadCsv('shri-orders.csv', [
                 ['Order ID', 'Customer', 'Email', 'Phone', 'Payment', 'Total', 'Status', 'Date', 'Shipping Address'],
                 ...adminOrders.map((o) => [
                   o.id,
                   o.customer?.name || '',
                   o.customer?.email || '',
                   o.customer?.phone || '',
-                  o.payment || 'Online',
+                  paymentLabel(o),
                   o.total,
                   o.status,
                   o.date,
@@ -2571,7 +2308,7 @@ export default function AdminDashboard() {
 
       {/* Status Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {['All', 'Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((status) => (
+        {['All', ...ORDER_STATUSES].map((status) => (
           <button
             key={status}
             type="button"
@@ -2619,26 +2356,22 @@ export default function AdminDashboard() {
                     <td className="px-5 py-3 text-xs text-[#5A3A1E] hidden md:table-cell max-w-[220px] truncate">
                       {order.items.map((i) => `${i.name} ×${i.quantity}`).join(', ')}
                     </td>
-                    <td className="px-5 py-3 text-xs font-medium uppercase text-[#7A5C38]">
-                      {order.payment || 'Online'}
+                    <td className="px-5 py-3 text-xs font-medium text-[#7A5C38]">
+                      {paymentLabel(order)}
                     </td>
                     <td className="px-5 py-3 font-semibold text-[#3D0D14] tabular-nums">
                       {formatCurrency(order.total)}
                     </td>
                     <td className="px-5 py-3">
-                      <select
-                        value={order.status}
-                        disabled={updatingOrderId === order.id}
-                        onChange={(e) => void handleUpdateOrderStatus(order.id, e.target.value)}
-                        aria-label={`Update status for ${order.id}`}
-                        className="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-[#3D0D14] font-medium cursor-pointer disabled:opacity-50"
-                      >
-                        {['Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <OrderStatusBadge status={order.status} compact />
+                        <RefundDueBadge order={order} />
+                        <OrderStatusControl
+                          order={order}
+                          busy={updatingOrderId === order.id}
+                          onUpdate={(status, tracking) => handleUpdateOrderStatus(order.id, status, tracking)}
+                        />
+                      </div>
                     </td>
                     <td className="px-5 py-3 text-right">
                       <Button
@@ -2674,7 +2407,7 @@ export default function AdminDashboard() {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Customers</h2>
           <p className="text-xs sm:text-sm text-[#7A5C38] mt-0.5">
-            {customers.length} registered customer accounts in MongoDB
+            {customers.length} registered customer accounts
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2682,7 +2415,7 @@ export default function AdminDashboard() {
             variant="outline"
             size="sm"
             onClick={() =>
-              downloadCSV('shri-customers.csv', [
+              downloadCsv('shri-customers.csv', [
                 ['Name', 'Email', 'Phone', 'Registered', 'Total Orders', 'Total Spent'],
                 ...customers.map((c) => {
                   const st = customerOrderMap.get(c.email.toLowerCase())
@@ -2820,9 +2553,9 @@ export default function AdminDashboard() {
     const revVal = analyticsOverview?.kpis.revenue.value ?? analyticsMetrics.revenue
     const ordVal = analyticsOverview?.kpis.orders.value ?? analyticsMetrics.orderCount
     const aovVal = analyticsOverview?.kpis.aov.value ?? analyticsMetrics.aov
-    const viewsVal = analyticsOverview?.kpis.pageViews.value ?? 0
-    const visitorsVal = analyticsOverview?.kpis.uniqueVisitors.value ?? 0
-    const topPagePath = analyticsOverview?.topPages[0]?.path || '/'
+    const viewsVal = analyticsOverview?.kpis.pageViews.value
+    const visitorsVal = analyticsOverview?.kpis.uniqueVisitors.value
+    const topPagePath = analyticsOverview?.topPages[0]?.path || '—'
     const series = analyticsOverview?.series ?? []
     const topPages = analyticsOverview?.topPages ?? []
 
@@ -2832,17 +2565,6 @@ export default function AdminDashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Analytics</h2>
-            {analyticsOverview && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
-                  analyticsOverview.dataMode === 'demo'
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                }`}
-              >
-                {analyticsOverview.dataMode === 'demo' ? 'Demo Data' : 'Live Data'}
-              </span>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -2918,6 +2640,16 @@ export default function AdminDashboard() {
             />
           </div>
         )}
+
+        {analyticsError ? (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+            {analyticsError}
+          </p>
+        ) : analyticsOverview && analyticsOverview.kpis.pageViews.value === 0 ? (
+          <p className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE] px-4 py-2.5 text-xs text-[#7A5C38]">
+            No storefront visits were recorded in this period. Revenue and orders come from paid orders.
+          </p>
+        ) : null}
 
         {/* Row 1: Revenue, Orders, Avg Order Value */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -3002,8 +2734,8 @@ export default function AdminDashboard() {
         {/* Row 2: Total Page Views, Unique Visitors, Most Visited Page */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { label: 'Total Page Views', value: viewsVal.toLocaleString('en-IN'), sub: periodLabel, icon: Eye },
-            { label: 'Unique Visitors', value: visitorsVal.toLocaleString('en-IN'), sub: periodLabel, icon: Users },
+            { label: 'Total Page Views', value: viewsVal?.toLocaleString('en-IN') ?? '—', sub: periodLabel, icon: Eye },
+            { label: 'Unique Visitors', value: visitorsVal?.toLocaleString('en-IN') ?? '—', sub: periodLabel, icon: Users },
             { label: 'Most Visited Page', value: topPagePath, sub: periodLabel, icon: Globe },
           ].map((item) => (
             <Card key={item.label} className="border-[#E6DAC4] bg-white shadow-xs">
@@ -3209,24 +2941,17 @@ export default function AdminDashboard() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold text-[#5E121B] flex items-center gap-2">
             <Globe className="w-4 h-4 text-[#B88A3B]" />
-            <span>Store, Product & Order Settings</span>
+            <span>Order & Stock Settings</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Store Name</label>
-              <Input
-                value={storeInfo.storeName}
-                onChange={(e) => setStoreInfo((s) => ({ ...s, storeName: e.target.value }))}
-                className="h-9 text-sm border-[#E6DAC4]"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+              <label htmlFor="admin-minimum-order-value" className="text-xs font-medium text-[#7A5C38] mb-1 block">
                 Minimum Order Value (₹)
               </label>
               <Input
+                id="admin-minimum-order-value"
                 type="number"
                 value={minOrderValue}
                 onChange={(e) => setMinOrderValue(e.target.value)}
@@ -3234,26 +2959,15 @@ export default function AdminDashboard() {
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
-                Low Stock Alert Threshold (units)
+              <label htmlFor="admin-low-stock-alert-below-units" className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                Low stock alert below (units, saved on this device)
               </label>
               <Input
+                id="admin-low-stock-alert-below-units"
                 type="number"
                 min={1}
                 value={lowStockThreshold}
                 onChange={(e) => setLowStockThreshold(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
-                className="h-9 text-sm border-[#E6DAC4]"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
-                Customer Support Email
-              </label>
-              <Input
-                type="email"
-                placeholder="care@shrifragrance.com"
-                value={storeInfo.supportEmail}
-                onChange={(e) => setStoreInfo((s) => ({ ...s, supportEmail: e.target.value }))}
                 className="h-9 text-sm border-[#E6DAC4]"
               />
             </div>
@@ -3287,8 +3001,9 @@ export default function AdminDashboard() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Current Password</label>
+              <label htmlFor="admin-current-password" className="text-xs font-medium text-[#7A5C38] mb-1 block">Current Password</label>
               <Input
+                id="admin-current-password"
                 type="password"
                 value={pwd.currentPassword}
                 onChange={(e) => setPwd((p) => ({ ...p, currentPassword: e.target.value }))}
@@ -3296,8 +3011,9 @@ export default function AdminDashboard() {
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">New Password</label>
+              <label htmlFor="admin-new-password" className="text-xs font-medium text-[#7A5C38] mb-1 block">New Password</label>
               <Input
+                id="admin-new-password"
                 type="password"
                 value={pwd.newPassword}
                 onChange={(e) => setPwd((p) => ({ ...p, newPassword: e.target.value }))}
@@ -3305,8 +3021,9 @@ export default function AdminDashboard() {
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Confirm Password</label>
+              <label htmlFor="admin-confirm-password" className="text-xs font-medium text-[#7A5C38] mb-1 block">Confirm Password</label>
               <Input
+                id="admin-confirm-password"
                 type="password"
                 value={pwd.confirmPassword}
                 onChange={(e) => setPwd((p) => ({ ...p, confirmPassword: e.target.value }))}
@@ -3379,11 +3096,11 @@ export default function AdminDashboard() {
           {NAV_ITEMS.map((item) => {
             const active = activeNav === item.key
             const showOrdersBadge = item.key === 'orders' && pendingNavCount > 0
-            const showChevron = item.key === 'products'
             return (
               <button
                 key={item.key}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setActiveNav(item.key)
                   setMobileSidebarOpen(false)
@@ -3406,9 +3123,6 @@ export default function AdminDashboard() {
                   <span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-[#E04343] text-white text-[11px] font-bold tabular-nums shadow-xs">
                     {pendingNavCount}
                   </span>
-                )}
-                {showChevron && (
-                  <ChevronRight className="w-4 h-4 text-[#F3E2D4]/70 shrink-0" />
                 )}
               </button>
             )
@@ -3474,17 +3188,16 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Mobile Collapsible Drawer */}
-      {mobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-72 max-w-[85vw] h-full shadow-2xl">
-            {sidebarContent}
-          </div>
-          <div
-            className="flex-1 bg-black/40 backdrop-blur-[1px]"
-            onClick={() => setMobileSidebarOpen(false)}
-          />
-        </div>
-      )}
+      <Dialog open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <DialogContent
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="lg:hidden block left-0 top-0 h-dvh w-72 max-w-[85vw] sm:max-w-[85vw] translate-x-0 translate-y-0 rounded-none border-0 p-0"
+        >
+          <DialogTitle className="sr-only">Admin menu</DialogTitle>
+          {sidebarContent}
+        </DialogContent>
+      </Dialog>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -3595,17 +3308,17 @@ export default function AdminDashboard() {
                   Live Store Alerts
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#7A5C38]">
-                  Generated directly from current pending orders and low-stock products.
+                  Orders to confirm and products running low.
                 </DialogDescription>
                 <div className="space-y-2.5 mt-2 max-h-80 overflow-y-auto">
                   {liveNotifications.length === 0 ? (
                     <p className="text-xs text-[#7A5C38] py-4 text-center">
-                      No urgent alerts — all orders processed and stock healthy.
+                      No alerts: no orders are waiting and stock is healthy.
                     </p>
                   ) : (
                     liveNotifications.map((n, idx) => (
+                      <DialogClose asChild key={idx}>
                       <button
-                        key={idx}
                         type="button"
                         onClick={() => setActiveNav(n.target)}
                         className="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE]/60 hover:bg-[#FAF6EE] cursor-pointer"
@@ -3620,6 +3333,7 @@ export default function AdminDashboard() {
                           <p className="text-[11px] text-[#7A5C38]">{n.detail}</p>
                         </div>
                       </button>
+                      </DialogClose>
                     ))
                   )}
                 </div>
@@ -3767,7 +3481,7 @@ export default function AdminDashboard() {
             <>
               {activeNav === 'dashboard' && renderDashboard()}
               {activeNav === 'products' && renderProducts()}
-              {activeNav === 'categories' && <CategoriesTab globalSearch={globalSearch} />}
+              {activeNav === 'categories' && <CategoriesTab globalSearch={globalSearch} onChanged={() => void loadAllDashboardData()} />}
               {activeNav === 'orders' && renderOrders()}
               {activeNav === 'customers' && renderCustomers()}
               {activeNav === 'inventory' && (
@@ -3775,11 +3489,7 @@ export default function AdminDashboard() {
                   products={products}
                   lowStockThreshold={lowStockThreshold}
                   globalSearch={globalSearch}
-                  onSaveCatalog={async (nextCatalog) => {
-                    const res = await saveCatalogToServer(nextCatalog)
-                    if (res.ok) setProducts(nextCatalog)
-                    return res.ok
-                  }}
+                  onAdjustStock={handleAdjustStock}
                 />
               )}
               {activeNav === 'coupons' && <CouponsTab globalSearch={globalSearch} />}
@@ -3809,18 +3519,19 @@ export default function AdminDashboard() {
 
       {/* Add / Edit Product Dialog */}
       <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E6DAC4] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogTitle className="text-base font-bold text-[#5E121B]">
             {editingProduct ? 'Edit Product' : 'Add Product'}
           </DialogTitle>
           <DialogDescription className="text-xs text-[#7A5C38]">
-            Changes save directly to MongoDB and update the live storefront.
+            Saved changes appear on the storefront right away.
           </DialogDescription>
 
           <div className="space-y-3 mt-2">
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Product Name *</label>
+              <label htmlFor="admin-product-name" className="text-xs font-medium text-[#7A5C38] mb-1 block">Product Name *</label>
               <Input
+                id="admin-product-name"
                 value={productDraft.name}
                 onChange={(e) => setProductDraft((d) => ({ ...d, name: e.target.value }))}
                 className="h-9 text-sm border-[#E6DAC4]"
@@ -3829,26 +3540,24 @@ export default function AdminDashboard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Category</label>
+                <label htmlFor="admin-category" className="text-xs font-medium text-[#7A5C38] mb-1 block">Category</label>
                 <select
+                  id="admin-category"
                   value={productDraft.category}
                   onChange={(e) => setProductDraft((d) => ({ ...d, category: e.target.value }))}
                   className="w-full h-9 px-3 rounded-md border border-[#E6DAC4] bg-white text-sm text-[#3D0D14]"
                 >
-                  {MAIN_CATEGORIES.map((cat) => (
+                  {categoryOptions.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
                   ))}
-                  {!MAIN_CATEGORIES.includes(productDraft.category as (typeof MAIN_CATEGORIES)[number]) &&
-                    productDraft.category && (
-                      <option value={productDraft.category}>{productDraft.category}</option>
-                    )}
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Subcategory</label>
+                <label htmlFor="admin-subcategory" className="text-xs font-medium text-[#7A5C38] mb-1 block">Subcategory</label>
                 <Input
+                  id="admin-subcategory"
                   placeholder="Floral, Sandal, Javathu..."
                   value={productDraft.subcategory}
                   onChange={(e) => setProductDraft((d) => ({ ...d, subcategory: e.target.value }))}
@@ -3856,8 +3565,9 @@ export default function AdminDashboard() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Selling Price (₹) *</label>
+                <label htmlFor="admin-selling-price" className="text-xs font-medium text-[#7A5C38] mb-1 block">Selling Price (₹) *</label>
                 <Input
+                  id="admin-selling-price"
                   placeholder="₹150"
                   value={productDraft.price}
                   onChange={(e) => setProductDraft((d) => ({ ...d, price: e.target.value }))}
@@ -3866,8 +3576,9 @@ export default function AdminDashboard() {
                 <p className="text-[10px] text-[#7A5C38]/80 mt-1">Used for billing and checkout</p>
               </div>
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">MRP / Actual Price (₹)</label>
+                <label htmlFor="admin-mrp-actual-price" className="text-xs font-medium text-[#7A5C38] mb-1 block">MRP / Actual Price (₹)</label>
                 <Input
+                  id="admin-mrp-actual-price"
                   placeholder="₹210"
                   value={productDraft.mrp}
                   onChange={(e) => setProductDraft((d) => ({ ...d, mrp: e.target.value }))}
@@ -3876,8 +3587,9 @@ export default function AdminDashboard() {
                 <p className="text-[10px] text-[#7A5C38]/80 mt-1">Shown struck through on storefront</p>
               </div>
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Stock Quantity</label>
+                <label htmlFor="admin-stock-quantity" className="text-xs font-medium text-[#7A5C38] mb-1 block">Stock Quantity</label>
                 <Input
+                  id="admin-stock-quantity"
                   type="number"
                   min={0}
                   value={productDraft.stock}
@@ -3886,10 +3598,11 @@ export default function AdminDashboard() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-[#7A5C38] mb-1 block">
+                <label htmlFor="admin-number-of-sticks-optional" className="text-xs font-medium text-[#7A5C38] mb-1 block">
                   Number of Sticks (optional)
                 </label>
                 <Input
+                  id="admin-number-of-sticks-optional"
                   type="number"
                   min={1}
                   placeholder="e.g., 100"
@@ -3903,22 +3616,42 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Status</label>
+              <label htmlFor="admin-status" className="text-xs font-medium text-[#7A5C38] mb-1 block">Status</label>
               <select
+                id="admin-status"
                 value={productDraft.status}
                 onChange={(e) => setProductDraft((d) => ({ ...d, status: e.target.value }))}
                 className="w-full h-9 px-3 rounded-md border border-[#E6DAC4] bg-white text-sm text-[#3D0D14]"
               >
-                <option value="Auto">Auto (based on stock quantity)</option>
-                <option value="Active">Active</option>
-                <option value="Low Stock">Low Stock</option>
-                <option value="Out of Stock">Out of Stock</option>
+                <option value="Active">On sale while in stock</option>
+                <option value="Out of Stock">Paused (shown as out of stock)</option>
               </select>
             </div>
 
+            <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
+              <legend className="text-xs font-medium text-[#5E121B] mb-1">Storefront</legend>
+              {(
+                [
+                  ['visible', 'Visible in store'],
+                  ['showOnHomepage', 'Show on homepage'],
+                  ['isBestSeller', 'Best seller section'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2 text-xs text-[#3D0D14] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={productDraft[key]}
+                    onChange={(e) => setProductDraft((d) => ({ ...d, [key]: e.target.checked }))}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+
             <div>
-              <label className="text-xs font-medium text-[#7A5C38] mb-1 block">Description</label>
+              <label htmlFor="admin-description" className="text-xs font-medium text-[#7A5C38] mb-1 block">Description</label>
               <textarea
+                id="admin-description"
                 rows={3}
                 value={productDraft.description}
                 onChange={(e) => setProductDraft((d) => ({ ...d, description: e.target.value }))}
@@ -3929,9 +3662,9 @@ export default function AdminDashboard() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-[#7A5C38]">
+                <p className="text-xs font-medium text-[#7A5C38]">
                   Product Images ({productDraft.images.length}/4)
-                </label>
+                </p>
                 {productDraft.images.length > 0 && (
                   <button
                     type="button"
@@ -4002,6 +3735,7 @@ export default function AdminDashboard() {
               <input
                 id="admin-product-upload"
                 type="file"
+                aria-label="Upload product photos"
                 accept="image/*"
                 multiple
                 className="hidden"
@@ -4038,7 +3772,7 @@ export default function AdminDashboard() {
 
       {/* View Product Details Dialog */}
       <Dialog open={Boolean(viewingProduct)} onOpenChange={(open) => { if (!open) setViewingProduct(null) }}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-2xl p-0 overflow-hidden shadow-2xl">
+        <DialogContent className="bg-white border-[#E6DAC4] sm:max-w-2xl p-0 overflow-hidden shadow-2xl">
           {viewingProduct && (() => {
             const primaryImg = resolveProductImage(viewingProduct)
             const galleryImgs = Array.from(
@@ -4063,12 +3797,12 @@ export default function AdminDashboard() {
                     <ProductStatusBadge status={viewingProduct.status} />
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold border ${
-                        viewingProduct.visible === false
+                        !isProductVisible(viewingProduct)
                           ? 'bg-slate-50 text-slate-600 border-slate-200'
                           : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       }`}
                     >
-                      {viewingProduct.visible === false ? 'Hidden' : 'Live on Storefront'}
+                      {!isProductVisible(viewingProduct) ? 'Hidden' : 'Live on Storefront'}
                     </span>
                   </div>
                   <DialogTitle className="text-lg sm:text-xl font-bold text-[#5E121B] leading-snug mt-2">
@@ -4106,14 +3840,7 @@ export default function AdminDashboard() {
                             </button>
                           ))}
                         </div>
-                      ) : (
-                        <div className="rounded-xl border border-[#E6DAC4] bg-[#FAF6EE]/60 px-3 py-2 flex items-center justify-between text-[11px] text-[#7A5C38]">
-                          <span>Est. Revenue</span>
-                          <span className="font-bold text-[#5E121B] tabular-nums">
-                            {formatCurrency(sellNum * (viewingProduct.sales ?? 0))}
-                          </span>
-                        </div>
-                      )}
+                      ) : null}
                     </div>
 
                     {/* Right: Pricing & Metrics */}
@@ -4166,7 +3893,7 @@ export default function AdminDashboard() {
                           <div className="min-w-0">
                             <p className="text-[11px] text-[#7A5C38]">Rating</p>
                             <p className="text-sm font-bold text-[#3D0D14] tabular-nums whitespace-nowrap">
-                              {Number(viewingProduct.rating || 0).toFixed(1)} / 5
+                              {viewingProduct.rating > 0 ? `${viewingProduct.rating.toFixed(1)} / 5` : 'No ratings yet'}
                             </p>
                           </div>
                         </div>
@@ -4237,13 +3964,13 @@ export default function AdminDashboard() {
 
       {/* Delete Product Confirmation Dialog */}
       <Dialog open={Boolean(deletingProduct)} onOpenChange={(open) => { if (!open) setDeletingProduct(null) }}>
-        <DialogContent className="bg-white border-red-200 max-w-md">
+        <DialogContent className="bg-white border-red-200 sm:max-w-md">
           <DialogTitle className="text-base font-bold text-red-700 flex items-center gap-2">
             <Trash2 className="w-4 h-4" />
             <span>Delete Product</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-[#7A5C38]">
-            Are you sure you want to remove <strong>{deletingProduct?.name}</strong> from the store catalog?
+            Are you sure you want to remove <strong>{deletingProduct?.name}</strong> from the store catalog? This cannot be undone. To stop selling it for now, edit it and turn off “Visible in store”.
           </DialogDescription>
           <div className="flex justify-end gap-2 mt-4">
             <Button variant="outline" onClick={() => setDeletingProduct(null)} className="text-xs h-9 border-[#E6DAC4]">
@@ -4262,14 +3989,14 @@ export default function AdminDashboard() {
 
       {/* Order Details Dialog */}
       <Dialog open={Boolean(orderDetail)} onOpenChange={(open) => { if (!open) setOrderDetail(null) }}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E6DAC4] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           {orderDetail && (
             <>
               <DialogTitle className="text-base font-bold text-[#5E121B]">
                 Order #{orderDetail.id}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#7A5C38]">
-                Placed {orderDetail.date} · Payment: {(orderDetail.payment || 'Online').toUpperCase()}
+                Placed {orderDetail.date} · Payment: {paymentLabel(orderDetail)}
               </DialogDescription>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
@@ -4291,9 +4018,10 @@ export default function AdminDashboard() {
                       <p className="text-xs text-[#7A5C38]">
                         {orderDetail.shipment.city}, {orderDetail.shipment.state} — {orderDetail.shipment.pincode}
                       </p>
-                      {orderDetail.shipping?.awbCode && (
+                      {(orderDetail.shipping?.courierName || orderDetail.shipping?.awbCode) && (
                         <p className="text-[11px] font-medium text-[#5E121B] mt-1">
-                          AWB: {orderDetail.shipping.awbCode} ({orderDetail.shipping.courierName || 'Shiprocket'})
+                          Shipped with {orderDetail.shipping.courierName || 'courier'}
+                          {orderDetail.shipping.awbCode ? ` · Tracking ${orderDetail.shipping.awbCode}` : ''}
                         </p>
                       )}
                     </>
@@ -4327,19 +4055,13 @@ export default function AdminDashboard() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-[#7A5C38]">Update Status:</span>
-                  <select
-                    value={orderDetail.status}
-                    disabled={updatingOrderId === orderDetail.id}
-                    onChange={(e) => void handleUpdateOrderStatus(orderDetail.id, e.target.value)}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] text-[#3D0D14] font-medium"
-                  >
-                    {['Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                  <OrderStatusBadge status={orderDetail.status} compact />
+                  <RefundDueBadge order={orderDetail} />
+                  <OrderStatusControl
+                    order={orderDetail}
+                    busy={updatingOrderId === orderDetail.id}
+                    onUpdate={(status, tracking) => handleUpdateOrderStatus(orderDetail.id, status, tracking)}
+                  />
                 </div>
                 <div className="flex items-center gap-2">
                   <Link
@@ -4366,7 +4088,7 @@ export default function AdminDashboard() {
 
       {/* Customer Details & Order History Dialog */}
       <Dialog open={Boolean(selectedCustomer)} onOpenChange={(open) => { if (!open) setSelectedCustomer(null) }}>
-        <DialogContent className="bg-white border-[#E6DAC4] max-w-2xl p-0 overflow-hidden shadow-2xl">
+        <DialogContent className="bg-white border-[#E6DAC4] sm:max-w-2xl p-0 overflow-hidden shadow-2xl">
           {selectedCustomer && (() => {
             const custStats = customerOrderMap.get(selectedCustomer.email.toLowerCase())
             const custOrders = custStats?.orders ?? []

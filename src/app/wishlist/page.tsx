@@ -45,7 +45,7 @@ function WishlistContent() {
         price: live?.price || entry.price,
         originalPrice: live?.originalPrice ?? live?.price ?? entry.price,
         image: live?.image || entry.image,
-        inStock: live ? live.inStock : entry.inStock !== false,
+        inStock: live ? live.inStock : false,
         stock: live?.stock,
       }
     })
@@ -89,7 +89,7 @@ function WishlistContent() {
         </div>
 
         {!isHydrated ? (
-          <div className="py-20 flex items-center justify-center">
+          <div role="status" aria-label="Loading" className="py-20 flex items-center justify-center">
             <div className="w-10 h-10 rounded-full border-4 border-[#5E121B] border-t-transparent animate-spin" />
           </div>
         ) : !session ? (
@@ -118,7 +118,7 @@ function WishlistContent() {
             </div>
           </div>
         ) : wishlistLoading && hydratedEntries.length === 0 ? (
-          <div className="py-20 flex items-center justify-center">
+          <div role="status" aria-label="Loading your wishlist" className="py-20 flex items-center justify-center">
             <div className="w-9 h-9 rounded-full border-4 border-[#5E121B] border-t-transparent animate-spin" />
           </div>
         ) : hydratedEntries.length === 0 ? (
@@ -203,7 +203,7 @@ function WishlistContent() {
                           image: item.image,
                         })
                       }
-                      className="flex-1 h-10 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs font-semibold cursor-pointer"
+                      className="flex-1 h-11 bg-[#5E121B] hover:bg-[#450B12] text-[#FAF6EE] text-xs font-semibold cursor-pointer"
                     >
                       <ShoppingBag className="w-3.5 h-3.5 mr-1.5" /> Add to Cart
                     </Button>
@@ -214,7 +214,7 @@ function WishlistContent() {
                         variant="outline"
                         title={`View ${item.name}`}
                         aria-label={`View ${item.name}`}
-                        className="h-10 px-3 border-[#E6DAC4] text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5 text-xs font-semibold"
+                        className="h-11 px-3 border-[#E6DAC4] text-[#5E121B] hover:bg-[#FAF6EE] gap-1.5 text-xs font-semibold"
                       >
                         <Eye className="w-4 h-4 shrink-0" />
                         <span>View</span>
@@ -225,7 +225,8 @@ function WishlistContent() {
                   <button
                     type="button"
                     onClick={() => removeWishlistItem(item.id)}
-                    className="w-full h-9 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    aria-label={`Remove ${item.name} from wishlist`}
+                    className="w-full h-11 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Remove from Wishlist</span>

@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
+import type { Db } from 'mongodb'
 import { NextResponse } from 'next/server'
+import { getPublicCatalog } from '@/lib/catalog-server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import {
-  adminProductsSeed,
   parseProductPrice,
   resolveParentCategory,
   resolveProductImage,
   resolveProductOriginalPrice,
   type AdminProduct,
 } from '@/lib/catalog-data'
-import { authErrorResponse, requireUserStrict, serverErrorResponse } from '@/lib/server-auth'
+import { AuthError, authErrorResponse, readJsonObject, requireUserStrict } from '@/lib/server-auth'
 
 export const dynamic = 'force-dynamic'
 
-export interface WishlistItemRecord {
+interface WishlistItemRecord {
   wishlist_id: string
   user_id: string
   product_id: number
@@ -29,20 +30,12 @@ export interface WishlistItemRecord {
 
 interface LegacyWishDoc {
   _id: string
-  items?: Array<{
-    id?: number
-    name?: string
-    category?: string
-    price?: number
-    originalPrice?: number
-    image?: string
-    inStock?: boolean
-  }>
+  items?: Array<{ id?: number }>
 }
 
 let indexEnsured = false
 
-async function ensureWishlistIndexes(db: Awaited<ReturnType<typeof getDb>>) {
+async function ensureWishlistIndexes(db: Db) {
   if (indexEnsured) return
   try {
     await db
@@ -54,250 +47,143 @@ async function ensureWishlistIndexes(db: Awaited<ReturnType<typeof getDb>>) {
   }
 }
 
-function notConfigured() {
-  return NextResponse.json(
-    { ok: false, error: 'MONGODB_URI not set on the server.' },
-    { status: 503 },
-  )
+async function resolveCatalogMap() {
+  return new Map((await getPublicCatalog()).map((p) => [p.id, p]))
 }
 
-async function resolveCatalogMap(db: Awaited<ReturnType<typeof getDb>>) {
-  const col = db.collection<AdminProduct & { _id: number }>('products')
-  let docs = await col.find({}).toArray()
-  if (docs.length === 0) {
-    docs = adminProductsSeed.map((p) => ({ ...p, _id: p.id }))
-  }
-  return new Map(docs.map((p) => [Number(p.id ?? p._id), p]))
+function isInStock(product: AdminProduct): boolean {
+  return product.status !== 'Out of Stock' && (product.stock ?? 0) > 0
 }
 
+// The live product wins over the stored snapshot. A product that was removed
+// or hidden keeps its snapshot but can no longer be bought.
 function toClientEntry(record: WishlistItemRecord, product?: AdminProduct) {
   const price = product ? parseProductPrice(product.price) : record.price
-  const inStock = product
-    ? product.status !== 'Out of Stock' && (product.stock ?? 0) > 0
-    : record.inStock
   return {
     wishlist_id: record.wishlist_id,
     id: record.product_id,
     name: product?.name || record.name,
     category: product ? resolveParentCategory(product) : record.category,
     price,
-    originalPrice: product ? resolveProductOriginalPrice(product, price) : price || record.originalPrice,
+    originalPrice: product ? resolveProductOriginalPrice(product, price) : price,
     image: product ? resolveProductImage(product) : record.image,
-    inStock,
+    inStock: product ? isInStock(product) : false,
     created_at: record.created_at,
   }
 }
 
-async function fetchUserWishlist(db: Awaited<ReturnType<typeof getDb>>, userId: string) {
-  await ensureWishlistIndexes(db)
-  const col = db.collection<WishlistItemRecord>('wishlist_items')
-  let records = await col.find({ user_id: userId }).sort({ created_at: -1 }).toArray()
-
-  // One-time migration from legacy `wishlists` collection if present
-  if (records.length === 0) {
-    const legacy = await db.collection<LegacyWishDoc>('wishlists').findOne({ _id: userId })
-    if (legacy?.items && legacy.items.length > 0) {
-      const now = new Date().toISOString()
-      for (const item of legacy.items) {
-        const productId = Number(item?.id)
-        if (!Number.isFinite(productId) || productId <= 0) continue
-        await col.updateOne(
-          { user_id: userId, product_id: productId },
-          {
+/** Add catalog products to a wishlist; ones already on it are left as they are. */
+async function addProducts(db: Db, userId: string, products: AdminProduct[]) {
+  if (products.length === 0) return
+  const created_at = new Date().toISOString()
+  await db.collection<WishlistItemRecord>('wishlist_items').bulkWrite(
+    products.map((product) => {
+      const price = parseProductPrice(product.price)
+      return {
+        updateOne: {
+          filter: { user_id: userId, product_id: product.id },
+          update: {
             $setOnInsert: {
               wishlist_id: randomUUID(),
-              user_id: userId,
-              product_id: productId,
-              created_at: now,
-              name: String(item.name || 'Product'),
-              category: String(item.category || 'Agarbathis'),
-              price: Number(item.price) || 0,
-              originalPrice: Number(item.originalPrice) || Number(item.price) || 0,
-              image: String(item.image || ''),
-              inStock: item.inStock !== false,
+              created_at,
+              name: product.name,
+              category: resolveParentCategory(product),
+              price,
+              originalPrice: resolveProductOriginalPrice(product, price),
+              image: resolveProductImage(product),
+              inStock: isInStock(product),
             },
           },
-          { upsert: true },
-        )
+          upsert: true,
+        },
       }
-      records = await col.find({ user_id: userId }).sort({ created_at: -1 }).toArray()
+    }),
+    { ordered: false },
+  )
+}
+
+async function fetchUserWishlist(db: Db, userId: string) {
+  await ensureWishlistIndexes(db)
+  const catalog = await resolveCatalogMap()
+  const col = db.collection<WishlistItemRecord>('wishlist_items')
+  const read = () => col.find({ user_id: userId }).sort({ created_at: -1 }).toArray()
+  let records = await read()
+
+  // One-time move from the legacy `wishlists` collection. The old document is
+  // removed, or emptying the wishlist would bring its items back.
+  if (records.length === 0) {
+    const legacy = await db.collection<LegacyWishDoc>('wishlists').findOneAndDelete({ _id: userId })
+    const products = (legacy?.items ?? []).flatMap((item) => catalog.get(Number(item?.id)) ?? [])
+    if (products.length > 0) {
+      await addProducts(db, userId, products)
+      records = await read()
     }
   }
+  return records.map((rec) => toClientEntry(rec, catalog.get(rec.product_id)))
+}
 
-  const catalogMap = await resolveCatalogMap(db)
-  return records.map((rec) => toClientEntry(rec, catalogMap.get(rec.product_id)))
+/** Run a wishlist operation for the signed-in user and answer with the new list. */
+async function respond(req: Request, change?: (db: Db, uid: string) => Promise<void>) {
+  try {
+    const user = await requireUserStrict(req)
+    if (!isMongoConfigured) {
+      return NextResponse.json({ ok: false, error: 'Wishlist is temporarily unavailable.' }, { status: 503 })
+    }
+    const db = await getDb()
+    if (change) {
+      await ensureWishlistIndexes(db)
+      await change(db, user.uid)
+    }
+    return NextResponse.json({ ok: true, items: await fetchUserWishlist(db, user.uid) })
+  } catch (e) {
+    return authErrorResponse(e)
+  }
+}
+
+const toProductId = (value: unknown) => {
+  const id = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  return typeof id === 'number' && Number.isInteger(id) && id > 0 ? id : null
 }
 
 // GET /api/wishlist → the signed-in user's private wishlist items
 export async function GET(req: Request) {
-  let user
-  try {
-    user = await requireUserStrict(req)
-  } catch (e) {
-    return authErrorResponse(e)
-  }
-  if (!isMongoConfigured) return notConfigured()
-  try {
-    const db = await getDb()
-    const items = await fetchUserWishlist(db, user.uid)
-    return NextResponse.json({ ok: true, items })
-  } catch (e) {
-    return serverErrorResponse(e, 'api/wishlist')
-  }
+  return respond(req)
 }
 
-// POST /api/wishlist  body = { productId } → add a product to the user's wishlist (unique user_id + product_id)
+// POST /api/wishlist  body = { productId } → add a product
 export async function POST(req: Request) {
-  let user
-  try {
-    user = await requireUserStrict(req)
-  } catch (e) {
-    return authErrorResponse(e)
-  }
-  if (!isMongoConfigured) return notConfigured()
-  try {
-    const body = (await req.json()) as { productId?: unknown; item?: { id?: unknown } }
-    const productId = Number(body.productId ?? body.item?.id)
-    if (!Number.isFinite(productId) || productId <= 0) {
-      return NextResponse.json({ ok: false, error: 'Invalid product id.' }, { status: 400 })
-    }
-
-    const db = await getDb()
-    await ensureWishlistIndexes(db)
-    const catalogMap = await resolveCatalogMap(db)
-    const product = catalogMap.get(productId)
-    if (!product) {
-      return NextResponse.json({ ok: false, error: 'Product not found.' }, { status: 404 })
-    }
-
-    const price = parseProductPrice(product.price)
-    const col = db.collection<WishlistItemRecord>('wishlist_items')
-    await col.updateOne(
-      { user_id: user.uid, product_id: productId },
-      {
-        $setOnInsert: {
-          wishlist_id: randomUUID(),
-          user_id: user.uid,
-          product_id: productId,
-          created_at: new Date().toISOString(),
-          name: product.name,
-          category: resolveParentCategory(product),
-          price,
-          originalPrice: resolveProductOriginalPrice(product, price),
-          image: resolveProductImage(product),
-          inStock: product.status !== 'Out of Stock' && (product.stock ?? 0) > 0,
-        },
-      },
-      { upsert: true },
-    )
-
-    const items = await fetchUserWishlist(db, user.uid)
-    return NextResponse.json({ ok: true, items })
-  } catch (e) {
-    return serverErrorResponse(e, 'api/wishlist')
-  }
+  return respond(req, async (db, uid) => {
+    const productId = toProductId((await readJsonObject(req)).productId)
+    if (!productId) throw new AuthError(400, 'Invalid product id.')
+    const product = (await resolveCatalogMap()).get(productId)
+    if (!product) throw new AuthError(404, 'This product is no longer available.')
+    await addProducts(db, uid, [product])
+  })
 }
 
-// PUT /api/wishlist  body = { items, merge?: boolean } → sync/merge wishlist items for the signed-in user
+// PUT /api/wishlist  body = { items: [{ id }], merge?: boolean } → merge into
+// the wishlist, or replace it when `merge` is not set
 export async function PUT(req: Request) {
-  let user
-  try {
-    user = await requireUserStrict(req)
-  } catch (e) {
-    return authErrorResponse(e)
-  }
-  if (!isMongoConfigured) return notConfigured()
-  try {
-    const body = (await req.json()) as {
-      items?: Array<{ id?: unknown }>
-      merge?: boolean
+  return respond(req, async (db, uid) => {
+    const { items, merge } = await readJsonObject(req, 256 * 1024)
+    if (!Array.isArray(items)) throw new AuthError(400, 'Wishlist items must be a list.')
+    const catalog = await resolveCatalogMap()
+    const ids = new Set(items.slice(0, 200).map((it: { id?: unknown } | null) => toProductId(it?.id)))
+    const products = [...ids].flatMap((id) => (id ? (catalog.get(id) ?? []) : []))
+    if (!merge) {
+      await db
+        .collection<WishlistItemRecord>('wishlist_items')
+        .deleteMany({ user_id: uid, product_id: { $nin: products.map((p) => p.id) } })
     }
-    const rawItems = Array.isArray(body.items) ? body.items.slice(0, 200) : []
-    const db = await getDb()
-    await ensureWishlistIndexes(db)
-    const col = db.collection<WishlistItemRecord>('wishlist_items')
-    const catalogMap = await resolveCatalogMap(db)
-
-    const validIds = Array.from(
-      new Set(
-        rawItems
-          .map((it) => Number(it?.id))
-          .filter((id) => Number.isFinite(id) && id > 0 && catalogMap.has(id)),
-      ),
-    )
-
-    if (!body.merge) {
-      await col.deleteMany({
-        user_id: user.uid,
-        ...(validIds.length > 0 ? { product_id: { $nin: validIds } } : {}),
-      })
-    }
-
-    for (const productId of validIds) {
-      const product = catalogMap.get(productId)!
-      const price = parseProductPrice(product.price)
-      await col.updateOne(
-        { user_id: user.uid, product_id: productId },
-        {
-          $setOnInsert: {
-            wishlist_id: randomUUID(),
-            user_id: user.uid,
-            product_id: productId,
-            created_at: new Date().toISOString(),
-            name: product.name,
-            category: resolveParentCategory(product),
-            price,
-            originalPrice: resolveProductOriginalPrice(product, price),
-            image: resolveProductImage(product),
-            inStock: product.status !== 'Out of Stock' && (product.stock ?? 0) > 0,
-          },
-        },
-        { upsert: true },
-      )
-    }
-
-    const items = await fetchUserWishlist(db, user.uid)
-    return NextResponse.json({ ok: true, items })
-  } catch (e) {
-    return serverErrorResponse(e, 'api/wishlist')
-  }
+    await addProducts(db, uid, products)
+  })
 }
 
-// DELETE /api/wishlist?productId=123 → remove a product from the signed-in user's wishlist (owner-checked)
+// DELETE /api/wishlist?productId=123 → remove a product
 export async function DELETE(req: Request) {
-  let user
-  try {
-    user = await requireUserStrict(req)
-  } catch (e) {
-    return authErrorResponse(e)
-  }
-  if (!isMongoConfigured) return notConfigured()
-  try {
-    const url = new URL(req.url)
-    let productId = Number(url.searchParams.get('productId'))
-    const wishlistId = url.searchParams.get('wishlistId') || undefined
-    if (!Number.isFinite(productId) && !wishlistId) {
-      try {
-        const body = (await req.json()) as { productId?: unknown; wishlistId?: unknown }
-        productId = Number(body.productId)
-      } catch {
-        // ignore missing body
-      }
-    }
-
-    const db = await getDb()
-    const col = db.collection<WishlistItemRecord>('wishlist_items')
-    if (wishlistId) {
-      await col.deleteOne({ user_id: user.uid, wishlist_id: wishlistId })
-    } else if (Number.isFinite(productId) && productId > 0) {
-      await col.deleteOne({ user_id: user.uid, product_id: productId })
-    } else {
-      return NextResponse.json({ ok: false, error: 'Missing productId or wishlistId.' }, { status: 400 })
-    }
-
-    const items = await fetchUserWishlist(db, user.uid)
-    return NextResponse.json({ ok: true, items })
-  } catch (e) {
-    return serverErrorResponse(e, 'api/wishlist')
-  }
+  return respond(req, async (db, uid) => {
+    const productId = toProductId(new URL(req.url).searchParams.get('productId'))
+    if (!productId) throw new AuthError(400, 'Invalid product id.')
+    await db.collection<WishlistItemRecord>('wishlist_items').deleteOne({ user_id: uid, product_id: productId })
+  })
 }

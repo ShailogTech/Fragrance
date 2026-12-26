@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { MAX_PRICE } from '@/lib/catalog-validation'
 import { isMongoConfigured } from '@/lib/mongodb'
 import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 import { getSettings, publicSettings, saveSettings } from '@/lib/settings'
@@ -42,6 +43,11 @@ export async function GET(req: Request) {
 //   }
 // Blank/missing passwords keep the stored ones (write-only secrets).
 export async function PUT(req: Request) {
+  try {
+    await requireAdmin(req)
+  } catch (e) {
+    return authErrorResponse(e)
+  }
   let body: {
     shiprocket?: { email?: string; password?: string; pickupPincode?: string; pickupLocation?: string }
     clearShiprocket?: boolean
@@ -60,15 +66,11 @@ export async function PUT(req: Request) {
   }
   try {
     body = await req.json()
+    if (!body || typeof body !== 'object') throw new Error('not an object')
   } catch {
     return NextResponse.json({ ok: false, error: 'Invalid JSON body.' }, { status: 400 })
   }
 
-  try {
-    await requireAdmin(req)
-  } catch (e) {
-    return authErrorResponse(e)
-  }
   if (!isMongoConfigured) return notConfigured()
 
   try {
@@ -86,11 +88,14 @@ export async function PUT(req: Request) {
 
     const patch: Parameters<typeof saveSettings>[0] = {}
 
-    if (typeof body.minOrderValue === 'number') {
-      if (!Number.isFinite(body.minOrderValue) || body.minOrderValue < 0) {
-        return NextResponse.json({ ok: false, error: 'minOrderValue must be a positive number.' }, { status: 400 })
+    if (body.minOrderValue !== undefined) {
+      if (!Number.isInteger(body.minOrderValue) || body.minOrderValue < 0 || body.minOrderValue > MAX_PRICE) {
+        return NextResponse.json(
+          { ok: false, error: 'Minimum order value must be a whole rupee amount of 0 or more.' },
+          { status: 400 },
+        )
       }
-      patch.minOrderValue = Math.round(body.minOrderValue)
+      patch.minOrderValue = body.minOrderValue
     } else if (current.minOrderValue == null) {
       patch.minOrderValue = MIN_ORDER_VALUE
     }

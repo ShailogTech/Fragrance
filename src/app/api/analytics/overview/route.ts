@@ -3,6 +3,7 @@ import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { authErrorResponse, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 import {
   ANALYTICS_COLLECTION,
+  customRangeError,
   ensureAnalyticsIndexes,
   formatIstYmd,
   resolveIstRange,
@@ -12,7 +13,10 @@ import {
   type DeviceCategory,
   type TrafficSourceCategory,
 } from '@/lib/analytics'
-import { buildDemoAnalyticsOverview } from '@/lib/analytics-demo'
+import type { AdminProduct } from '@/lib/catalog-data'
+import { getAdminCatalog } from '@/lib/catalog-server'
+import { LOW_STOCK_THRESHOLD } from '@/lib/catalog-validation'
+import { ORDER_STATUSES, countsAsRevenue } from '@/lib/order-status'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,19 +33,10 @@ const VALID_RANGES = new Set<AnalyticsRangeKey>([
 ])
 
 const VALID_GRANULARITIES = new Set<AnalyticsGranularity>(['daily', 'weekly', 'monthly'])
-const INVALID_ORDER_STATUSES = new Set(['Cancelled', 'Failed', 'Refunded'])
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000
 const ACTIVITY_PAGE_SIZE = 10
-
-interface CatalogProductRecord {
-  id?: number
-  name?: string
-  category?: string
-  price?: string
-  stock?: number
-  status?: string
-  sales?: number
-}
+// Bounds the memory of one report; the newest events win and the report says so.
+const MAX_EVENTS = 100_000
 
 interface OrderRecord {
   _id: string
@@ -55,7 +50,7 @@ interface OrderRecord {
 }
 
 function pctChange(curr: number, prev: number): number | null {
-  if (prev === 0) return curr > 0 ? 100 : null
+  if (prev === 0) return null // no percentage exists relative to nothing
   return Math.round(((curr - prev) / prev) * 1000) / 10
 }
 
@@ -113,18 +108,12 @@ export async function GET(req: Request) {
     const range: AnalyticsRangeKey = VALID_RANGES.has(rawRange) ? rawRange : '30d'
     const rawGran = (url.searchParams.get('granularity') || 'daily') as AnalyticsGranularity
     const granularity: AnalyticsGranularity = VALID_GRANULARITIES.has(rawGran) ? rawGran : 'daily'
-    const rawMode = url.searchParams.get('mode') || 'auto'
-    const mode = rawMode === 'real' || rawMode === 'demo' ? rawMode : 'auto'
     const fromParam = url.searchParams.get('from')
     const toParam = url.searchParams.get('to')
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1)
 
-    if (mode === 'demo') {
-      return NextResponse.json({
-        ...buildDemoAnalyticsOverview({ range, granularity, fromParam, toParam, page }),
-        realSummary: null,
-      })
-    }
+    const rangeError = range === 'custom' ? customRangeError(fromParam, toParam) : null
+    if (rangeError) return NextResponse.json({ ok: false, error: rangeError }, { status: 400 })
 
     const { startMs, endMs, prevStartMs, prevEndMs, label } = resolveIstRange(
       range,
@@ -137,7 +126,7 @@ export async function GET(req: Request) {
     const ordersCol = db.collection<OrderRecord>('orders')
 
     // Fetch current + previous window events & orders in parallel
-    const [currEvents, prevEvents, currOrders, prevOrders, priorVisitorIds, earliestOrder, earliestEvent, catalogProducts] = await Promise.all([
+    const [newestEvents, [prevTraffic], currOrders, prevOrders, earliestOrder, earliestEvent, catalogProducts] = await Promise.all([
       eventsCol
         .find({ createdAt: { $gte: startMs, $lte: endMs } })
         .project<AnalyticsEventDoc>({
@@ -148,54 +137,66 @@ export async function GET(req: Request) {
           source: 1,
           device: 1,
           productId: 1,
-          productName: 1,
-          quantity: 1,
-          value: 1,
           durationMs: 1,
           createdAt: 1,
         })
+        .sort({ createdAt: -1 })
+        .limit(MAX_EVENTS)
         .toArray(),
       eventsCol
-        .find({ createdAt: { $gte: prevStartMs, $lte: prevEndMs } })
-        .project<Pick<AnalyticsEventDoc, 'type' | 'visitorId' | 'sessionId'>>({
-          type: 1,
-          visitorId: 1,
-          sessionId: 1,
-        })
+        .aggregate<{ pageViews: number; visitors: number; sessions: number }>([
+          { $match: { createdAt: { $gte: prevStartMs, $lte: prevEndMs } } },
+          {
+            $group: {
+              _id: { visitor: '$visitorId', session: '$sessionId' },
+              pageViews: { $sum: { $cond: [{ $eq: ['$type', 'page_view'] }, 1, 0] } },
+            },
+          },
+          { $group: { _id: '$_id.visitor', pageViews: { $sum: '$pageViews' }, sessions: { $sum: 1 } } },
+          {
+            $group: {
+              _id: null,
+              pageViews: { $sum: '$pageViews' },
+              visitors: { $sum: 1 },
+              sessions: { $sum: '$sessions' },
+            },
+          },
+        ])
         .toArray(),
       ordersCol
         .find({ createdAt: { $gte: startMs, $lte: endMs } })
+        .project<OrderRecord>({
+          total: 1,
+          status: 1,
+          payment: 1,
+          createdAt: 1,
+          'items.id': 1,
+          'items.name': 1,
+          'items.quantity': 1,
+          'items.price': 1,
+          'shipment.city': 1,
+          'shipment.state': 1,
+        })
         .sort({ createdAt: -1 })
         .toArray(),
       ordersCol
         .find({ createdAt: { $gte: prevStartMs, $lte: prevEndMs } })
         .project<Pick<OrderRecord, 'total' | 'status'>>({ total: 1, status: 1 })
         .toArray(),
-      eventsCol.distinct('visitorId', { createdAt: { $lt: startMs } }),
       ordersCol.find({}).sort({ createdAt: 1 }).limit(1).project<Pick<OrderRecord, 'createdAt'>>({ createdAt: 1 }).toArray(),
       eventsCol.find({}).sort({ createdAt: 1 }).limit(1).project<Pick<AnalyticsEventDoc, 'createdAt'>>({ createdAt: 1 }).toArray(),
-      db
-        .collection<CatalogProductRecord>('products')
-        .find({})
-        .project<CatalogProductRecord>({
-          id: 1,
-          name: 1,
-          category: 1,
-          price: 1,
-          stock: 1,
-          status: 1,
-          sales: 1,
-        })
-        .toArray(),
+      getAdminCatalog(),
     ])
 
-    // Authoritative paid/active orders (exclude Cancelled, Failed, Refunded)
-    const paidCurrOrders = currOrders.filter(
-      (o) => !INVALID_ORDER_STATUSES.has(String(o.status || '')),
-    )
-    const paidPrevOrders = prevOrders.filter(
-      (o) => !INVALID_ORDER_STATUSES.has(String(o.status || '')),
-    )
+    const currEvents = newestEvents.reverse()
+    const priorVisitorIds = await eventsCol.distinct('visitorId', {
+      visitorId: { $in: [...new Set(currEvents.map((e) => e.visitorId))] },
+      createdAt: { $lt: startMs },
+    })
+
+    // Only orders with a verified payment that were not cancelled are sales.
+    const paidCurrOrders = currOrders.filter((o) => countsAsRevenue(o.status))
+    const paidPrevOrders = prevOrders.filter((o) => countsAsRevenue(o.status))
 
     const currRevenue = paidCurrOrders.reduce((s, o) => s + (Number(o.total) || 0), 0)
     const prevRevenue = paidPrevOrders.reduce((s, o) => s + (Number(o.total) || 0), 0)
@@ -207,22 +208,9 @@ export async function GET(req: Request) {
     // Traffic metrics
     const currPageViewsList = currEvents.filter((e) => e.type === 'page_view')
 
-    // Automatic Demo Fallback: when real traffic data is insufficient, return
-    // isolated synthetic demo data so all 3 graphs render immediately without
-    // mixing demo revenue into real orders.
-    if (mode === 'auto' && currPageViewsList.length === 0) {
-      return NextResponse.json({
-        ...buildDemoAnalyticsOverview({ range, granularity, fromParam, toParam, page }),
-        realSummary: {
-          orders: currOrdersCount,
-          revenue: Math.round(currRevenue),
-          pageViews: 0,
-        },
-      })
-    }
-    const prevPageViewsCount = prevEvents.filter((e) => e.type === 'page_view').length
+    const prevPageViewsCount = prevTraffic?.pageViews ?? 0
     const currVisitorsSet = new Set(currEvents.map((e) => e.visitorId))
-    const prevVisitorsCount = new Set(prevEvents.map((e) => e.visitorId)).size
+    const prevVisitorsCount = prevTraffic?.visitors ?? 0
     const currSessionsSet = new Set(currEvents.map((e) => e.sessionId))
 
     const priorSet = new Set(priorVisitorIds)
@@ -235,7 +223,7 @@ export async function GET(req: Request) {
 
     // Conversion rate: paid orders / sessions (fallback to unique visitors if sessions = 0)
     const denomCurr = currSessionsSet.size || currVisitorsSet.size
-    const denomPrev = new Set(prevEvents.map((e) => e.sessionId)).size || prevVisitorsCount
+    const denomPrev = (prevTraffic?.sessions ?? 0) || prevVisitorsCount
     const currConv =
       denomCurr > 0 ? Math.round((currOrdersCount / denomCurr) * 1000) / 10 : 0
     const prevConv =
@@ -415,6 +403,7 @@ export async function GET(req: Request) {
         ? Math.round((purchasesCount / productViewsCount) * 1000) / 10
         : 0
 
+    const productNames = new Map(catalogProducts.map((p) => [p.id, p.name]))
     // Best-Selling Products & Revenue by Product (from paid orders + product views)
     const productPerfMap = new Map<
       string,
@@ -425,7 +414,7 @@ export async function GET(req: Request) {
         const key = String(ev.productId)
         const cur = productPerfMap.get(key) ?? {
           id: ev.productId,
-          name: ev.productName || `Product #${ev.productId}`,
+          name: productNames.get(ev.productId) ?? `Product #${ev.productId}`,
           units: 0,
           revenue: 0,
           views: 0,
@@ -448,8 +437,8 @@ export async function GET(req: Request) {
       }
     }
 
-    const catalogById = new Map<number, CatalogProductRecord>()
-    const catalogByName = new Map<string, CatalogProductRecord>()
+    const catalogById = new Map<number, AdminProduct>()
+    const catalogByName = new Map<string, AdminProduct>()
     const soldOutProducts: Array<{
       id: number
       name: string
@@ -478,7 +467,7 @@ export async function GET(req: Request) {
       catalogByName.set(pname.toLowerCase(), cp)
 
       const isSoldOut = stock <= 0 || rawStatus === 'Out of Stock'
-      const isLowStock = !isSoldOut && (stock < 20 || rawStatus === 'Low Stock')
+      const isLowStock = !isSoldOut && (stock < LOW_STOCK_THRESHOLD || rawStatus === 'Low Stock')
       const summary = {
         id: pid,
         name: pname,
@@ -511,7 +500,7 @@ export async function GET(req: Request) {
             ? 'Unknown'
             : stock <= 0 || match?.status === 'Out of Stock'
               ? 'Sold Out'
-              : stock < 20 || match?.status === 'Low Stock'
+              : stock < LOW_STOCK_THRESHOLD || match?.status === 'Low Stock'
                 ? 'Low Stock'
                 : 'In Stock'
         return {
@@ -533,7 +522,7 @@ export async function GET(req: Request) {
 
     const recentActivity = pagedOrders.map((o) => {
       const itemsCount = (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 1), 0)
-      const region = [o.shipment?.city, o.shipment?.state].filter(Boolean).join(', ') || 'India'
+      const region = [o.shipment?.city, o.shipment?.state].filter(Boolean).join(', ') || '—'
       return {
         orderId: o.id || o._id,
         status: String(o.status || 'Processing'),
@@ -545,8 +534,8 @@ export async function GET(req: Request) {
       }
     })
 
-    // Order Status Breakdown (all orders in range, including Cancelled/Refunded for visibility)
-    const statusOrder = ['Processing', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
+    // Order Status Breakdown (all orders in range, unpaid and cancelled ones included for visibility)
+    const statusOrder: readonly string[] = ORDER_STATUSES
     const statusMap = new Map<string, { status: string; count: number; revenue: number }>(
       statusOrder.map((s) => [s, { status: s, count: 0, revenue: 0 }]),
     )
@@ -561,12 +550,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       ok: true,
-      dataMode: 'real' as const,
-      realSummary: {
-        orders: currOrdersCount,
-        revenue: Math.round(currRevenue),
-        pageViews: currPageViewsList.length,
-      },
       meta: {
         range,
         granularity,
@@ -575,6 +558,7 @@ export async function GET(req: Request) {
         toIst: formatIstYmd(endMs),
         timezone: 'IST (Asia/Kolkata)',
         currency: 'INR',
+        truncated: currEvents.length >= MAX_EVENTS,
         earliestOrderIst: earliestOrder[0]?.createdAt ? formatIstYmd(Number(earliestOrder[0].createdAt)) : null,
         earliestTrafficIst: earliestEvent[0]?.createdAt ? formatIstYmd(Number(earliestEvent[0].createdAt)) : null,
       },

@@ -5,7 +5,7 @@ import { Star, Search, RefreshCw, CheckCircle2, EyeOff, Trash2 } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { authHeaders } from '@/lib/client-auth'
+import { adminApi } from './admin-api'
 import { useToast } from '@/hooks/use-toast'
 
 export interface AdminReviewItem {
@@ -14,6 +14,7 @@ export interface AdminReviewItem {
   productName: string
   category: string
   reviewerLabel: string
+  verified: boolean
   rating: number
   status: 'approved' | 'hidden'
   updatedAt: string
@@ -23,51 +24,42 @@ export default function ReviewsTab({ globalSearch }: { globalSearch: string }) {
   const { toast } = useToast()
   const [reviews, setReviews] = useState<AdminReviewItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
   const [filterRating, setFilterRating] = useState<'all' | '5' | '4' | '3' | 'low'>('all')
 
-  const loadReviews = useCallback(async (withSpinner = false) => {
-    if (withSpinner) setLoading(true)
+  const loadReviews = useCallback(async () => {
     try {
-      const headers = await authHeaders()
-      const res = await fetch('/api/admin/reviews', {
-        headers,
-        cache: 'no-store',
-      })
-      const data = (await res.json()) as { ok?: boolean; reviews?: AdminReviewItem[] }
-      if (res.ok && data.ok && Array.isArray(data.reviews)) {
-        setReviews(data.reviews)
-      }
-    } catch {
-      toast({ title: 'Could not load reviews', variant: 'destructive' })
+      const data = await adminApi<{ reviews: AdminReviewItem[] }>('/api/admin/reviews')
+      setReviews(data.reviews)
+      setLoadError(null)
+    } catch (e) {
+      setLoadError((e as Error).message)
     } finally {
       setLoading(false)
     }
-  }, [toast])
+  }, [])
 
   useEffect(() => {
-    let active = true
-    void (async () => {
-      try {
-        const headers = await authHeaders()
-        const res = await fetch('/api/admin/reviews', {
-          headers,
-          cache: 'no-store',
-        })
-        const data = (await res.json()) as { ok?: boolean; reviews?: AdminReviewItem[] }
-        if (active && res.ok && data.ok && Array.isArray(data.reviews)) {
-          setReviews(data.reviews)
-        }
-      } catch {
-        // handled cleanly
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
+    queueMicrotask(() => void loadReviews())
+  }, [loadReviews])
+
+  /** Run a change, report the outcome, then show what the server has now. */
+  const run = async (change: () => Promise<unknown>, success: string): Promise<boolean> => {
+    setSaving(true)
+    try {
+      await change()
+      toast({ title: success })
+      return true
+    } catch (e) {
+      toast({ title: 'Nothing was changed', description: (e as Error).message, variant: 'destructive' })
+      return false
+    } finally {
+      setSaving(false)
+      await loadReviews()
     }
-  }, [])
+  }
 
   const filtered = useMemo(() => {
     const q = (search || globalSearch).trim().toLowerCase()
@@ -84,35 +76,22 @@ export default function ReviewsTab({ globalSearch }: { globalSearch: string }) {
   }, [reviews, search, globalSearch, filterRating])
 
   const avgRating = useMemo(() => {
-    if (reviews.length === 0) return '0.0'
-    const sum = reviews.reduce((s, r) => s + r.rating, 0)
-    return (sum / reviews.length).toFixed(1)
+    const shown = reviews.filter((r) => r.verified && r.status === 'approved')
+    if (shown.length === 0) return null
+    return (shown.reduce((s, r) => s + r.rating, 0) / shown.length).toFixed(1)
   }, [reviews])
 
-  const toggleStatus = async (r: AdminReviewItem) => {
-    const nextStatus = r.status === 'approved' ? 'hidden' : 'approved'
-    const headers = await authHeaders()
-    const res = await fetch('/api/admin/reviews', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify({ id: r.id, status: nextStatus }),
-    })
-    if (res.ok) {
-      toast({ title: `Review marked as ${nextStatus}` })
-      await loadReviews()
-    }
+  const toggleStatus = (r: AdminReviewItem) => {
+    const status = r.status === 'approved' ? 'hidden' : 'approved'
+    return run(
+      () => adminApi('/api/admin/reviews', 'PATCH', { id: r.id, status }),
+      status === 'hidden' ? 'Rating hidden and left out of the average' : 'Rating approved',
+    )
   }
 
   const deleteReview = async (r: AdminReviewItem) => {
-    const headers = await authHeaders()
-    const res = await fetch(`/api/admin/reviews?id=${encodeURIComponent(r.id)}`, {
-      method: 'DELETE',
-      headers,
-    })
-    if (res.ok) {
-      toast({ title: 'Rating removed' })
-      await loadReviews()
-    }
+    if (!window.confirm(`Delete this ${r.rating}-star rating of ${r.productName}? This cannot be undone.`)) return
+    await run(() => adminApi(`/api/admin/reviews?id=${encodeURIComponent(r.id)}`, 'DELETE'), 'Rating removed')
   }
 
   return (
@@ -121,17 +100,20 @@ export default function ReviewsTab({ globalSearch }: { globalSearch: string }) {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-[#5E121B]">Customer Reviews &amp; Ratings</h2>
           <p className="text-xs sm:text-sm text-[#7A5C38]">
-            {reviews.length} customer ratings · Average {avgRating} / 5.0
+            {reviews.length} customer ratings{avgRating ? ` · Average ${avgRating} / 5 (verified and not hidden)` : ''}
           </p>
         </div>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => void loadReviews(true)}
+          onClick={() => {
+              setLoading(true)
+              void loadReviews()
+            }}
           disabled={loading}
           className="h-9 border-[#E6DAC4] bg-white text-[#5E121B] text-xs gap-1.5 self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : (loadError ?? '')}`} />
           <span>Refresh</span>
         </Button>
       </div>
@@ -144,6 +126,7 @@ export default function ReviewsTab({ globalSearch }: { globalSearch: string }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by product or category..."
+              aria-label="Search ratings"
               className="pl-9 h-9 text-sm border-[#E6DAC4]"
             />
           </div>
@@ -221,6 +204,8 @@ export default function ReviewsTab({ globalSearch }: { globalSearch: string }) {
                         variant="ghost"
                         size="sm"
                         onClick={() => void toggleStatus(r)}
+                        disabled={saving}
+                        aria-label={`${r.status === 'approved' ? 'Hide' : 'Approve'} the ${r.rating}-star rating of ${r.productName}`}
                         className="h-8 px-2.5 text-xs text-[#5E121B]"
                       >
                         {r.status === 'approved' ? 'Hide' : 'Approve'}
@@ -229,6 +214,8 @@ export default function ReviewsTab({ globalSearch }: { globalSearch: string }) {
                         variant="ghost"
                         size="sm"
                         onClick={() => void deleteReview(r)}
+                        disabled={saving}
+                        aria-label={`Delete the ${r.rating}-star rating of ${r.productName}`}
                         className="h-8 px-2.5 text-xs text-red-600 hover:bg-red-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

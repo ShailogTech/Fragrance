@@ -62,7 +62,10 @@ async function detectImage(buffer: Buffer): Promise<DetectedImage | null> {
 }
 
 function detectVideo(buffer: Buffer): DetectedVideo | null {
-  if (buffer.length >= 12 && buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+  if (buffer.length >= 12 && buffer.subarray(4, 8).toString('latin1') === 'ftyp') {
+    // AVIF/HEIC photos and audio files share this container; browsers can't
+    // play them as a background video.
+    if (/^(avif|avis|hei[cfsvx]|mif1|msf1|M4A |M4B )$/.test(buffer.subarray(8, 12).toString('latin1'))) return null
     return { ext: 'mp4', format: 'mp4' }
   }
   // EBML header used by WebM/Matroska.
@@ -168,16 +171,16 @@ export async function POST(req: Request) {
 
   try {
     const dir = getHeroUploadDir()
-    await fs.mkdir(dir, { recursive: true })
+    await fs.mkdir(/* turbopackIgnore: true */ dir, { recursive: true })
     const filename = `${Date.now().toString(36)}-${randomUUID()}.${ext}`
     if (!isSafeHeroUploadFileName(filename)) {
       return fail('Could not create a safe file name.', 500)
     }
-    const target = path.join(dir, filename)
+    const target = path.join(/* turbopackIgnore: true */ dir, filename)
     if (path.dirname(target) !== dir) {
       return fail('Could not create a safe file name.', 500)
     }
-    await fs.writeFile(target, buffer, { flag: 'wx' })
+    await fs.writeFile(/* turbopackIgnore: true */ target, buffer, { flag: 'wx' })
 
     return NextResponse.json(
       {
