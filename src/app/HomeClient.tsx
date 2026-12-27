@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import {
   ShoppingBag,
   Heart,

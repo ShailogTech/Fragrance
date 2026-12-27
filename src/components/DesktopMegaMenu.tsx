@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { ArrowRight } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
 import {

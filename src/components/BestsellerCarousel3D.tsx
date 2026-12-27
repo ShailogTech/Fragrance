@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { Check, ChevronLeft, ChevronRight, Heart, ShoppingBag } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
 

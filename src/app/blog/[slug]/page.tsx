@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { ArrowLeft, ArrowRight, BookOpen, Sparkles } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { Footer } from '@/components/Footer'

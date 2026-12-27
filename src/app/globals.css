@@ -983,3 +983,45 @@ section {
   }
 }
 
+
+/* Instant feedback for slow App Router transitions, without a full-page overlay. */
+.shri-nav-progress {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  animation: shri-nav-reveal 0s 160ms forwards;
+}
+.shri-nav-progress-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, #5E121B, #D4A853, #5E121B);
+  background-size: 200% 100%;
+  animation: shri-nav-flow 1.2s linear infinite;
+}
+.shri-nav-progress-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid #D9C7A8;
+  border-radius: 99px;
+  box-shadow: 0 4px 16px #2D0F1320;
+  color: #5E121B;
+  background: #FFFDF8;
+  font-size: 12px;
+  font-weight: 600;
+}
+@keyframes shri-nav-reveal { to { opacity: 1; } }
+@keyframes shri-nav-flow { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .shri-nav-progress { animation: none; opacity: 1; }
+  .shri-nav-progress-line { animation: none; }
+}

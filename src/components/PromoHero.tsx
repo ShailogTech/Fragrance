@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import {
   HERO_VIDEO_POSTER,

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import Image from 'next/image'
 import { ArrowLeft, ChevronsRight } from 'lucide-react'
 import { ClientStateProvider } from '@/lib/client-state'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { Heart, ShoppingBag } from 'lucide-react'
 import { ProductImage } from '@/components/ProductImage'
 import { useClientState } from '@/lib/client-state'

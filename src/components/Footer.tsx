@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import Image from 'next/image'
 import { Mail, Phone, Sparkles, MapPin, MessageCircle } from 'lucide-react'
 import { BRAND_LOGO_URL } from '@/lib/catalog-data'

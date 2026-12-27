@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { Check, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, ShoppingBag, Star, ZoomIn, ZoomOut } from 'lucide-react'
 import {
   BagProgress,

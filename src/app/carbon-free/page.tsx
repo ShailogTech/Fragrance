@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { PageHero } from '@/app/our-story/_components/PageHero'
 import { Footer } from '@/components/Footer'
 import { Navbar } from '@/components/Navbar'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, type MouseEvent } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { useSearchParams } from 'next/navigation'
 import { Footer } from '@/components/Footer'
 import { Navbar } from '@/components/Navbar'

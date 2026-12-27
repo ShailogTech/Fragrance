@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState, type FormEvent } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { Lock, Mail } from 'lucide-react'
 import { login } from '@/lib/auth'
 import { ClientStateProvider } from '@/lib/client-state'

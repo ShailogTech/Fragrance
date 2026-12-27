@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { useClientState } from '@/lib/client-state'
 
 /** How far the bag is from the store minimum. */

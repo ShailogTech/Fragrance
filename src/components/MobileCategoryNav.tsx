@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { X, ChevronDown, ChevronRight, ArrowRight, Home, Gift } from 'lucide-react'

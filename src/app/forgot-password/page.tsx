@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { Mail } from 'lucide-react'
 import { ClientStateProvider } from '@/lib/client-state'
 import { AuthPage, Field, FormError, SubmitButton } from '../login/_components/AuthForm'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { ProductImage } from '@/components/ProductImage'
 import { useRouter } from 'next/navigation'
 import {

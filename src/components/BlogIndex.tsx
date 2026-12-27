@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, Search, Sparkles } from 'lucide-react'
 import { BLOG_CATEGORIES, BLOG_POSTS } from '@/lib/blog-data'

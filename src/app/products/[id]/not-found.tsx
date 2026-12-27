@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { Footer } from '@/components/Footer'
 import { Navbar } from '@/components/Navbar'
 import { ClientStateProvider } from '@/lib/client-state'

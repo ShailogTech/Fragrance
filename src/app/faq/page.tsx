@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { headers } from 'next/headers'
 import { Footer } from '@/components/Footer'
 import { JsonLd } from '@/components/JsonLd'

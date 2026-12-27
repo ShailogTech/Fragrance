@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { ProductImage } from '@/components/ProductImage'
 import {
   Heart,

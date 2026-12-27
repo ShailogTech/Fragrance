@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState, useCallback, useRef, useEffect } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ShopLink'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import {
