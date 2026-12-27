@@ -155,3 +155,12 @@ test('a session ends when the role in it no longer fits the account', async () =
   assert.equal((await read('customer')).status, 200)
   assert.equal((await read('admin')).status, 401)
 })
+
+test('anonymous cross-site analytics writes are refused and same-site traffic is rate limited', async () => {
+  const body = { type: 'page_view', visitorId: 'test-visitor', sessionId: 'test-session', path: '/' }
+  const headers = { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36', 'X-Forwarded-Host': 'shop.example.test', 'X-Forwarded-Proto': 'https', 'CF-Connecting-IP': '203.0.113.137' }
+  assert.equal((await visitor()('POST', '/api/analytics/track', body, { ...headers, Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' })).status, 403)
+  const call = visitor()
+  for (let i = 0; i < 120; i++) assert.equal((await call('POST', '/api/analytics/track', body, { ...headers, 'Sec-Fetch-Site': 'same-origin' })).status, 202)
+  assert.equal((await call('POST', '/api/analytics/track', body, { ...headers, 'Sec-Fetch-Site': 'same-origin' })).status, 429)
+})

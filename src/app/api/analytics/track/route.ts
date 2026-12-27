@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
-import { authErrorResponse, clientAddress, readJsonObject, requireUser } from '@/lib/server-auth'
+import { assertSameOrigin, authErrorResponse, clientAddress, createLimiter, readJsonObject, requireUser } from '@/lib/server-auth'
 import {
   ANALYTICS_COLLECTION,
   classifyTrafficSource,
@@ -25,25 +25,9 @@ const ALLOWED_TYPES = new Set<AnalyticsEventType>([
   'purchase',
 ])
 
-const RATE_WINDOW_MS = 60 * 1000
-const MAX_EVENTS_PER_MIN = 120
-const rateBuckets = new Map<string, { count: number; resetAt: number }>()
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now()
-  const rec = rateBuckets.get(ip)
-  if (!rec || now > rec.resetAt) {
-    if (rateBuckets.size > 5000) {
-      for (const [k, v] of rateBuckets) {
-        if (now > v.resetAt) rateBuckets.delete(k)
-      }
-    }
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    return false
-  }
-  rec.count += 1
-  return rec.count > MAX_EVENTS_PER_MIN
-}
+// Bound memory and total ingestion even when the source address changes.
+const perAddress = createLimiter('analytics:address', 120, 60_000, 5_000)
+const total = createLimiter('analytics:total', 6_000, 60_000)
 
 function cleanStr(val: unknown, maxLen: number): string | undefined {
   if (typeof val !== 'string') return undefined
@@ -87,9 +71,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ignored: 'excluded_origin' }, { status: 202 })
   }
 
+  try {
+    assertSameOrigin(req)
+  } catch (e) {
+    return authErrorResponse(e)
+  }
   const ip = clientAddress(req)
-  if (isRateLimited(ip)) {
-    return NextResponse.json({ ok: false, error: 'Too many analytics events.' }, { status: 429 })
+  if (!perAddress.take(ip) || !total.take('all')) {
+    return NextResponse.json({ ok: false, error: 'Too many analytics events.' }, { status: 429, headers: { 'Retry-After': '60' } })
   }
 
   // Exclude authenticated admin / internal staff traffic.

@@ -129,7 +129,9 @@ export async function verifyPassword(password: string, stored: string | undefine
   }
   const parts = stored.split(':')
   if (parts.length !== 6 || parts[0] !== 'scrypt') return false
-  const [, , , , saltHex, hashHex] = parts
+  const [, n, r, p, saltHex, hashHex] = parts
+  if (n !== String(SCRYPT_N) || r !== String(SCRYPT_R) || p !== String(SCRYPT_P) ||
+      !/^[0-9a-f]{32}$/i.test(saltHex) || !/^[0-9a-f]{128}$/i.test(hashHex)) return false
   const salt = Buffer.from(saltHex, 'hex')
   const expected = Buffer.from(hashHex, 'hex')
   const key = await scrypt(password, salt, expected.length)

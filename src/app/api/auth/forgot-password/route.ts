@@ -20,11 +20,11 @@ export async function POST(req: Request) {
     const body = await readJsonObject(req)
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
     if (!isValidEmail(email)) throw new AuthError(400, 'Enter a valid email address.')
-    if (!isMongoConfigured || !(await isEmailConfigured())) {
-      throw new AuthError(503, 'We cannot send reset emails at the moment. Please contact us on WhatsApp or by phone.')
-    }
     if (!perAddress.take(clientAddress(req))) {
       throw new AuthError(429, 'Too many requests. Please try again in an hour.')
+    }
+    if (!isMongoConfigured || !(await isEmailConfigured())) {
+      throw new AuthError(503, 'We cannot send reset emails at the moment. Please contact us on WhatsApp or by phone.')
     }
     if (perEmail.take(email)) {
       after(async () => {

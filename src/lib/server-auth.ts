@@ -488,6 +488,8 @@ export function ensureUserIndexes(users: Collection<UserDoc>): Promise<void> {
     (e: unknown) => {
       userIndex = null
       console.error('[auth] unique e-mail index could not be created (duplicate accounts?):', e)
+      // Never permit writes without the uniqueness invariant.
+      throw new AuthError(503, 'Account changes are temporarily unavailable.')
     },
   )
   return userIndex

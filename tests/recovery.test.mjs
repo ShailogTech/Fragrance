@@ -161,3 +161,16 @@ test('a reset lifts the block that wrong passwords caused', async () => {
   assert.equal((await reset(tokenIn(await mailTo(me.email)), next)).status, 200)
   assert.equal((await signIn(me.email, next)).status, 200)
 })
+
+test('a customer reset link cannot reset an account after it gains admin privileges', async () => {
+  const me = await customer()
+  await forgot(me.email)
+  const token = tokenIn(await mailTo(me.email))
+  assert.ok(token)
+  await db.collection('users').updateOne({ email: me.email }, { $set: { role: 'admin' } })
+  try {
+    assert.equal((await reset(token, `${PASSWORD}9`)).status, 400)
+  } finally {
+    await db.collection('users').updateOne({ email: me.email }, { $set: { role: 'customer' }, $unset: { passwordReset: '' } })
+  }
+})

@@ -5,7 +5,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { Collection } from 'mongodb'
-import { hashPassword, isAdminEmail, newTokenVersion, type UserDoc } from './auth-core'
+import { ADMIN_EMAILS, hashPassword, isAdminEmail, newTokenVersion, type UserDoc } from './auth-core'
 
 export const RESET_TTL_MINUTES = 30
 
@@ -23,7 +23,7 @@ export async function createResetToken(users: Collection<UserDoc>, email: string
   const token = randomBytes(32).toString('hex')
   // The address may have changed since it was read: the link must not go to the old one.
   const { matchedCount } = await users.updateOne(
-    { _id: user._id, email },
+    { _id: user._id, email, role: { $ne: 'admin' } },
     { $set: { passwordReset: { hash: hashToken(token), expiresAt: new Date(Date.now() + RESET_TTL_MINUTES * 60_000) } } },
   )
   return matchedCount === 1 ? { token, name: user.name } : null
@@ -35,7 +35,12 @@ export async function createResetToken(users: Collection<UserDoc>, email: string
  * signs out every device. Returns the account's address, or null when refused.
  */
 export async function resetPassword(users: Collection<UserDoc>, token: string, password: string): Promise<string | null> {
-  const valid = { 'passwordReset.hash': hashToken(token), 'passwordReset.expiresAt': { $gt: new Date() } }
+  const valid = {
+    'passwordReset.hash': hashToken(token),
+    'passwordReset.expiresAt': { $gt: new Date() },
+    role: { $ne: 'admin' as const },
+    email: { $nin: [...ADMIN_EMAILS] },
+  }
   if (!(await users.findOne(valid, { projection: { _id: 1 } }))) return null
   const user = await users.findOneAndUpdate(valid, {
     $set: { passwordHash: await hashPassword(password), tokenVersion: newTokenVersion() },
