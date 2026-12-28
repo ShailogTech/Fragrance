@@ -61,7 +61,7 @@ function ProductImageSource({
   return (
     <>
       {status === 'loading' && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-[#F5EFE4]" data-product-image-status="loading">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-[#F5EFE4]" data-product-image-status="loading" data-shri-image-placeholder="true">
           <span className="shri-image-spinner" />
         </span>
       )}
@@ -86,7 +86,7 @@ function ProductImageSource({
             }
           }}
           className={'absolute inset-0 h-full w-full ' + imageClass}
-          data-product-image-status={status}
+          data-product-image-status={status} data-shri-image-element="true"
         />
       ) : (
         <Image
@@ -101,7 +101,7 @@ function ProductImageSource({
           onLoad={onLoad}
           onError={onError}
           className={imageClass}
-          data-product-image-status={status}
+          data-product-image-status={status} data-shri-image-element="true"
         />
       )}
     </>
