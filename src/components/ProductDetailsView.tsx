@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import Link from '@/components/ShopLink'
 import { Check, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, ShoppingBag, Star, ZoomIn, ZoomOut } from 'lucide-react'
 import {
@@ -14,6 +14,7 @@ import { QuantityStepper } from '@/app/collection/_components/QuantityStepper'
 import { Footer } from '@/components/Footer'
 import { Navbar } from '@/components/Navbar'
 import { ProductImage } from '@/components/ProductImage'
+import { getProductGallery, type GalleryItem } from '@/lib/product-gallery'
 import { trackAnalyticsEvent } from '@/lib/analytics-client'
 import { useClientState } from '@/lib/client-state'
 import {
@@ -53,79 +54,109 @@ function suggest(catalog: AdminProduct[], product: ProductDetails) {
   return { pairs, similar }
 }
 
+function GalleryArt({ item, name, priority = false, thumbnail = false }: { item: GalleryItem; name: string; priority?: boolean; thumbnail?: boolean }) {
+  const sizes = thumbnail ? '64px' : '(max-width: 1023px) 94vw, 580px'
+  const alt = thumbnail ? '' : `${name}: ${item.label}`
+  if (item.kind === 'mood' && item.pack) return (
+    <>
+      <ProductImage src={item.src} alt={thumbnail ? '' : 'Illustrative scent-inspired atmosphere'} sizes={sizes} fit="cover" priority={priority} />
+      <div className="absolute bottom-[9%] right-[8%] top-[12%] w-[49%] overflow-hidden rounded-lg border-2 border-[#f5e8d0] bg-[#f5e8d0] shadow-lg">
+        <ProductImage src={item.pack} alt={thumbnail ? '' : `${name}: actual product photo`} sizes={thumbnail ? '32px' : '(max-width: 1023px) 47vw, 290px'} fit="cover" />
+      </div>
+    </>
+  )
+  return <ProductImage src={item.src} alt={alt} sizes={sizes} fit={item.kind === 'illustration' || item.kind === 'detail' ? 'cover' : 'contain'} priority={priority}
+    className={item.kind === 'detail' ? 'scale-[1.3]' : ''} />
+}
+
+const clampZoom = (value: number) => Math.max(1, Math.min(3, value))
+
 function Gallery({ product }: { product: ProductDetails }) {
   const [index, setIndex] = useState(0)
-  const [zoomed, setZoomed] = useState(false)
-  const { images, name } = product
-  const current = Math.min(index, images.length - 1)
-  const many = images.length > 1
+  const [zoom, setZoom] = useState(1)
+  const [hovered, setHovered] = useState(false)
+  const [origin, setOrigin] = useState({ x: 50, y: 50 })
+  const touches = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ distance: number; scale: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; origin: { x: number; y: number } } | null>(null)
+  const { name } = product
+  const items = getProductGallery(product)
+  const current = Math.min(index, items.length - 1)
+  const item = items[current]
+  const many = items.length > 1
+  const zoomed = zoom > 1
+  const scale = zoomed ? zoom : hovered ? 1.7 : 1
   const show = (next: number) => {
-    setZoomed(false)
-    setIndex((next + images.length) % images.length)
+    setZoom(1); setHovered(false); setOrigin({ x: 50, y: 50 })
+    touches.current.clear(); pinch.current = null; drag.current = null
+    setIndex((next + items.length) % items.length)
+  }
+  const zoomToggle = () => { setHovered(false); setOrigin({ x: 50, y: 50 }); setZoom(z => z > 1 ? 1 : 1.8) }
+  const pointerPosition = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    return { x: Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)), y: Math.max(0, Math.min(100, (e.clientY - box.top) / box.height * 100)) }
+  }
+  const distance = () => {
+    const [a,b] = [...touches.current.values()]
+    return a && b ? Math.hypot(a.x-b.x, a.y-b.y) : 0
+  }
+  const pointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'touch') return
+    touches.current.set(e.pointerId,{ x:e.clientX, y:e.clientY })
+    if (touches.current.size === 2) { pinch.current = { distance: Math.max(1, distance()), scale: zoom }; drag.current = null }
+    else if (zoomed) drag.current = { x:e.clientX, y:e.clientY, origin }
+    if (zoomed || touches.current.size === 2) e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const pointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') { setHovered(true); setOrigin(pointerPosition(e)); return }
+    if (!touches.current.has(e.pointerId)) return
+    touches.current.set(e.pointerId,{ x:e.clientX, y:e.clientY })
+    if (pinch.current && touches.current.size >= 2) {
+      setZoom(clampZoom(pinch.current.scale * distance()/pinch.current.distance)); return
+    }
+    if (drag.current && zoomed) {
+      const box=e.currentTarget.getBoundingClientRect(), a=drag.current
+      setOrigin({ x: Math.max(0,Math.min(100,a.origin.x - (e.clientX-a.x)/box.width*100)), y: Math.max(0,Math.min(100,a.origin.y - (e.clientY-a.y)/box.height*100)) })
+    }
+  }
+  const pointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    touches.current.delete(e.pointerId); pinch.current = null; drag.current = null
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
   }
   const round = `absolute z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#D9C7A8] bg-white text-[#5E121B] hover:border-[#5E121B] ${focusRing}`
 
   return (
-    <div
-      role="group"
-      aria-label="Product images"
-      onKeyDown={(e) => {
-        if (!many) return
-        if (e.key === 'ArrowLeft') show(current - 1)
-        else if (e.key === 'ArrowRight') show(current + 1)
-      }}
-    >
+    <div role="group" aria-label="Product images" onKeyDown={(e) => {
+      if (e.key === 'Escape') { setZoom(1); setHovered(false); setOrigin({x:50,y:50}); return }
+      if (!many) return
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1) }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1) }
+    }}>
       <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-[#E6DAC4] bg-[#F5EFE4]">
-        <div
-          className={`absolute inset-0 transition-transform duration-200 motion-reduce:transition-none ${zoomed ? 'scale-[1.7]' : ''}`}
-        >
-          <ProductImage
-            key={images[current]}
-            src={images[current]}
-            alt={many ? `${name}, image ${current + 1} of ${images.length}` : name}
-            sizes="(max-width: 1023px) 94vw, 580px"
-            fit="contain"
-            priority={current === 0}
-          />
+        <div className="absolute inset-0 overflow-hidden" style={{touchAction: zoomed ? 'none' : 'pan-y'}}
+          onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}
+          onPointerLeave={e=> { if(e.pointerType==='mouse')setHovered(false) }}>
+          <div data-gallery-scale={scale.toFixed(2)} className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-150" style={{transform:`scale(${scale})`,transformOrigin:`${origin.x}% ${origin.y}%`}}>
+            <GalleryArt key={item.key} item={item} name={name} priority={current===0} />
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setZoomed((z) => !z)}
-          aria-pressed={zoomed}
-          aria-label="Zoom image"
-          className={`${round} right-3 top-3`}
-        >
+        <button type="button" onClick={zoomToggle} aria-pressed={zoomed} aria-label={zoomed?'Reset image zoom':'Zoom image'} className={`${round} right-3 top-3`}>
           {zoomed ? <ZoomOut className="h-5 w-5" aria-hidden="true" /> : <ZoomIn className="h-5 w-5" aria-hidden="true" />}
         </button>
-        {many && (
-          <>
-            <button type="button" onClick={() => show(current - 1)} aria-label="Previous image" className={`${round} left-3 top-1/2 -translate-y-1/2`}>
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => show(current + 1)} aria-label="Next image" className={`${round} right-3 top-1/2 -translate-y-1/2`}>
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </>
-        )}
+        {zoomed && <div className="absolute right-3 top-16 z-10 flex flex-col gap-2"><button aria-label="Increase image zoom" type="button" onClick={()=>setZoom(z=>clampZoom(z+.4))} className={`grid h-11 w-11 place-items-center rounded-full border bg-white text-xl ${focusRing}`}>+</button><button aria-label="Decrease image zoom" type="button" onClick={()=>setZoom(z=>clampZoom(z-.4))} className={`grid h-11 w-11 place-items-center rounded-full border bg-white text-xl ${focusRing}`}>−</button></div>}
+        {many && <>
+          <button type="button" onClick={() => show(current - 1)} aria-label="Previous image" className={`${round} left-3 top-1/2 -translate-y-1/2`}><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
+          <button type="button" onClick={() => show(current + 1)} aria-label="Next image" className={`${round} right-3 top-1/2 -translate-y-1/2`}><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
+        </>}
       </div>
-      {many && (
-        <div className="mt-3 flex gap-2 overflow-x-auto p-1">
-          {images.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => show(i)}
-              aria-label={`Show image ${i + 1}`}
-              aria-current={i === current ? 'true' : undefined}
-              className={`relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 bg-[#F5EFE4] ${focusRing} ${
-                i === current ? 'border-[#5E121B]' : 'border-[#E6DAC4] hover:border-[#8A6A3B]'
-              }`}
-            >
-              <ProductImage src={src} alt="" sizes="64px" fit="contain" />
-            </button>
-          ))}
-        </div>
-      )}
+      <p className="mt-2 text-xs font-semibold leading-relaxed text-[#6B4A32]" aria-live="polite">{current+1}/{items.length} · {item.label}</p>
+      <p className="mt-1 text-xs text-[#6B4A32]">Hover to magnify, or tap the zoom button. Pinch/drag the image on touchscreens.</p>
+      {many && <div className="mt-3 flex gap-2 overflow-x-auto p-1">
+        {items.map((entry,i) => <button key={entry.key} type="button" onClick={()=>show(i)} aria-label={`Show image ${i+1}: ${entry.label}`} aria-current={i===current?'true':undefined}
+          className={`relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 bg-[#F5EFE4] ${focusRing} ${i===current?'border-[#5E121B]':'border-[#E6DAC4] hover:border-[#8A6A3B]'}`}>
+          <GalleryArt item={entry} name={name} thumbnail />
+        </button>)}
+      </div>}
     </div>
   )
 }

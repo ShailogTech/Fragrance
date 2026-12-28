@@ -7,7 +7,7 @@ const publicDir = path.resolve('public')
 const out = path.join(publicDir, 'images', 'product-variants')
 const manifest = {}
 const widths = [160, 320, 480, 800, 1280]
-const folders = ['images/products', 'images/main-images']
+const folders = ['images/products', 'images/main-images', 'images/gallery']
 await mkdir(out, { recursive: true })
 let sourceBytes = 0, readyBytes = 0
 for (const folder of folders) {

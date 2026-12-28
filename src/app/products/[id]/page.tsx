@@ -5,6 +5,7 @@ import { cache } from 'react'
 import { JsonLd } from '@/components/JsonLd'
 import { ProductDetailsView } from '@/components/ProductDetailsView'
 import { adminProductsSeed, isProductVisible, resolveProductDetails } from '@/lib/catalog-data'
+import { genuineGalleryPhotos } from '@/lib/product-gallery'
 import { ClientStateProvider } from '@/lib/client-state'
 import { getPaymentProvider } from '@/lib/payments'
 import { absoluteUrl, breadcrumbLd, SITE_NAME } from '@/lib/seo'
@@ -42,7 +43,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = titleFor(product)
   const description = `${product.description || product.fragranceNotes || product.name} ₹${product.price}.`.trim()
   // An uploaded photo stored as a data: address cannot be fetched by others.
-  const images = product.image.startsWith('data:') ? undefined : [{ url: product.image, alt: product.name }]
+  const genuine = genuineGalleryPhotos(product).filter(src=>!src.startsWith('data:'))
+  const images = genuine.length ? [{ url: genuine[0], alt: product.name }] : undefined
   return {
     title,
     description,
@@ -59,7 +61,7 @@ export default async function ProductDetailPage({ params }: Props) {
     headers(),
   ])
   const url = absoluteUrl(`/products/${product.id}`)
-  const images = product.images.filter((src) => !src.startsWith('data:')).map(absoluteUrl)
+  const images = genuineGalleryPhotos(product).filter((src) => !src.startsWith('data:')).map(absoluteUrl)
   // An offer says "you can buy this here", which is only true once the store
   // takes payments.
   const canOrder = product.price > 0 && getPaymentProvider({ headers: requestHeaders }) !== null

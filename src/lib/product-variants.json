@@ -1164,5 +1164,467 @@
       "width": 1280,
       "url": "/images/product-variants/11770233e3471f1b-1280.webp"
     }
+  ],
+  "/images/gallery/complete-pooja-collection-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/a7a60fd7bed7d8f5-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/a7a60fd7bed7d8f5-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/a7a60fd7bed7d8f5-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/a7a60fd7bed7d8f5-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/a7a60fd7bed7d8f5-1200.webp"
+    }
+  ],
+  "/images/gallery/gift-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/ebe22d65fc3130bb-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/ebe22d65fc3130bb-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/ebe22d65fc3130bb-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/ebe22d65fc3130bb-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/ebe22d65fc3130bb-1200.webp"
+    }
+  ],
+  "/images/gallery/jasmine-back.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/d09aa8481d801d6c-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/d09aa8481d801d6c-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/d09aa8481d801d6c-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/d09aa8481d801d6c-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/d09aa8481d801d6c-900.webp"
+    }
+  ],
+  "/images/gallery/jasmine-front.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/527e1a3d58431560-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/527e1a3d58431560-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/527e1a3d58431560-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/527e1a3d58431560-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/527e1a3d58431560-900.webp"
+    }
+  ],
+  "/images/gallery/jasmine-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/b195a3b021b4f4d2-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/b195a3b021b4f4d2-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/b195a3b021b4f4d2-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/b195a3b021b4f4d2-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/b195a3b021b4f4d2-1200.webp"
+    }
+  ],
+  "/images/gallery/javathu-back.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/63cdb06f47385053-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/63cdb06f47385053-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/63cdb06f47385053-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/63cdb06f47385053-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/63cdb06f47385053-900.webp"
+    }
+  ],
+  "/images/gallery/javathu-front.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/ab8e5a1b910d6e47-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/ab8e5a1b910d6e47-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/ab8e5a1b910d6e47-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/ab8e5a1b910d6e47-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/ab8e5a1b910d6e47-900.webp"
+    }
+  ],
+  "/images/gallery/javathu-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/e5ce14e7b2c8fc47-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/e5ce14e7b2c8fc47-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/e5ce14e7b2c8fc47-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/e5ce14e7b2c8fc47-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/e5ce14e7b2c8fc47-1200.webp"
+    }
+  ],
+  "/images/gallery/lavender-back.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/bb622e0c3fe98e16-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/bb622e0c3fe98e16-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/bb622e0c3fe98e16-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/bb622e0c3fe98e16-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/bb622e0c3fe98e16-900.webp"
+    }
+  ],
+  "/images/gallery/lavender-front.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/18f648d702769f13-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/18f648d702769f13-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/18f648d702769f13-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/18f648d702769f13-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/18f648d702769f13-900.webp"
+    }
+  ],
+  "/images/gallery/lavender-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/464a39bc1a1fff1e-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/464a39bc1a1fff1e-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/464a39bc1a1fff1e-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/464a39bc1a1fff1e-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/464a39bc1a1fff1e-1200.webp"
+    }
+  ],
+  "/images/gallery/rose-back.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/ec5232a6fa463b90-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/ec5232a6fa463b90-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/ec5232a6fa463b90-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/ec5232a6fa463b90-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/ec5232a6fa463b90-900.webp"
+    }
+  ],
+  "/images/gallery/rose-front.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/c7c4ba25ff7af209-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/c7c4ba25ff7af209-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/c7c4ba25ff7af209-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/c7c4ba25ff7af209-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/c7c4ba25ff7af209-900.webp"
+    }
+  ],
+  "/images/gallery/rose-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/2551629443e45a97-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/2551629443e45a97-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/2551629443e45a97-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/2551629443e45a97-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/2551629443e45a97-1200.webp"
+    }
+  ],
+  "/images/gallery/sacred-resin-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/c8fbf7c1dd8b59e7-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/c8fbf7c1dd8b59e7-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/c8fbf7c1dd8b59e7-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/c8fbf7c1dd8b59e7-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/c8fbf7c1dd8b59e7-1200.webp"
+    }
+  ],
+  "/images/gallery/sandal-back.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/0c2897175be1d284-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/0c2897175be1d284-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/0c2897175be1d284-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/0c2897175be1d284-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/0c2897175be1d284-900.webp"
+    }
+  ],
+  "/images/gallery/sandal-front.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/fa42b9a117c5b380-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/fa42b9a117c5b380-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/fa42b9a117c5b380-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/fa42b9a117c5b380-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/fa42b9a117c5b380-900.webp"
+    }
+  ],
+  "/images/gallery/sandal-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/b837ab4e281db192-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/b837ab4e281db192-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/b837ab4e281db192-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/b837ab4e281db192-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/b837ab4e281db192-1200.webp"
+    }
+  ],
+  "/images/gallery/special-floral-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/e704d0848613597b-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/e704d0848613597b-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/e704d0848613597b-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/e704d0848613597b-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/e704d0848613597b-1200.webp"
+    }
+  ],
+  "/images/gallery/thalampoo-front.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/2deb9f5806c6956c-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/2deb9f5806c6956c-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/2deb9f5806c6956c-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/2deb9f5806c6956c-800.webp"
+    },
+    {
+      "width": 900,
+      "url": "/images/product-variants/2deb9f5806c6956c-900.webp"
+    }
+  ],
+  "/images/gallery/thalampoo-mood.webp": [
+    {
+      "width": 160,
+      "url": "/images/product-variants/2f91a354a7343f1d-160.webp"
+    },
+    {
+      "width": 320,
+      "url": "/images/product-variants/2f91a354a7343f1d-320.webp"
+    },
+    {
+      "width": 480,
+      "url": "/images/product-variants/2f91a354a7343f1d-480.webp"
+    },
+    {
+      "width": 800,
+      "url": "/images/product-variants/2f91a354a7343f1d-800.webp"
+    },
+    {
+      "width": 1200,
+      "url": "/images/product-variants/2f91a354a7343f1d-1200.webp"
+    }
   ]
 }
