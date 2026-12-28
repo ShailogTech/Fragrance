@@ -992,8 +992,8 @@ section {
   inset: 0;
   z-index: 10000;
   pointer-events: none;
-  opacity: 0;
-  animation: shri-nav-reveal 0s 160ms forwards;
+  opacity: 1;
+  animation: none;
 }
 .shri-nav-progress-line {
   position: absolute;
@@ -1027,3 +1027,15 @@ section {
   .shri-nav-progress { animation: none; opacity: 1; }
   .shri-nav-progress-line { animation: none; }
 }
+
+/* User-facing genuine navigation/image loading, no artificial minimum delay. */
+.shri-nav-progress{opacity:1;animation:none;pointer-events:none}
+.shri-nav-progress-line{height:4px;background:linear-gradient(90deg,#551a20,#f3b632,#551a20);background-size:200% 100%}
+.shri-nav-progress-badge{top:50%;right:auto;left:50%;transform:translate(-50%,-50%);background:#fff7e7;color:#551a20;border-color:#bd613d;font-size:14px;padding:13px 18px;box-shadow:0 8px 30px #551a2033;white-space:nowrap}
+.shri-spinner,.shri-image-spinner{display:inline-block;width:22px;height:22px;flex-shrink:0;border:3px solid #e9d7b8;border-top-color:#551a20;border-right-color:#bd613d;border-radius:50%;animation:shri-spinner-rotate .7s linear infinite}
+.shri-spinner-large{width:46px;height:46px;border-width:4px}.shri-image-spinner{width:35px;height:35px;border-width:3px}
+[data-product-image-status="loading"]{z-index:1;background:#f6e7ce}
+.shri-route-fallback{min-height:70vh;background:#fff7e7;color:#551a20;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:30px;font-family:var(--font-dm-sans),sans-serif;text-align:center}
+.shri-route-fallback h1{font:400 clamp(28px,4vw,52px)/1.1 var(--font-playfair),Georgia,serif}.shri-route-fallback button,.shri-route-fallback a{padding:12px 20px;min-height:44px;border-radius:999px;background:#551a20;color:#fff7e7;font-weight:700}.shri-route-fallback a{background:transparent;color:#551a20;text-decoration:underline}
+@keyframes shri-spinner-rotate{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.shri-spinner,.shri-image-spinner,.shri-nav-progress-line{animation:none}}

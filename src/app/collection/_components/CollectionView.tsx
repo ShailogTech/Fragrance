@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { Footer } from '@/components/Footer'
 import { Navbar } from '@/components/Navbar'
 import { useClientState } from '@/lib/client-state'
+import { isProductVisible } from '@/lib/catalog-data'
 import { buildWhatsAppClickToChatUrl } from '@/lib/whatsapp'
 import { BagBar, BottomBarSpacer } from './BagProgress'
 import { collectionHref, resolveCollection, SORTS, type CollectionQuery, type SortKey } from './filters'
@@ -19,6 +20,7 @@ export function CollectionView() {
   const { cartCount, catalogProducts, setSearchQuery } = useClientState()
   const view = useMemo(() => resolveCollection(catalogProducts, searchParams), [catalogProducts, searchParams])
   const { category, sub, q, sort, products } = view
+  const liveCategories = [...new Set(catalogProducts.filter(isProductVisible).map(p=>p.category?.trim()).filter(Boolean))]
 
   // Keep the search box in the header in step with the address.
   useEffect(() => setSearchQuery(q), [q, setSearchQuery])
@@ -43,18 +45,18 @@ export function CollectionView() {
   }
 
   const chip = (active: boolean) =>
-    `flex min-h-11 shrink-0 items-center rounded-lg border px-4 text-sm font-medium transition-colors ${focusRing} ${
+    `shri-collection-filter ${focusRing} ${
       active
         ? 'border-[#5E121B] bg-[#5E121B] text-[#FAF6EE]'
         : 'border-[#CDB98F] bg-white text-[#5E121B] hover:border-[#5E121B]'
     }`
 
   return (
-    <div className="min-h-screen bg-[#FAF6EE] text-[#2D0F13]">
+    <div className="shri-collection-page min-h-screen bg-[#FAF6EE] text-[#2D0F13]">
       <Navbar />
 
-      <main id="collection-grid" className="mx-auto max-w-7xl scroll-mt-24 px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
-        <nav aria-label="Breadcrumb" className="text-[13px] text-[#6B4A35]">
+      <main id="collection-grid" className="shri-collection-shell scroll-mt-24">
+        <nav aria-label="Breadcrumb" className="shri-collection-bread">
           <ol className="flex flex-wrap items-center gap-x-2">
             <li>
               <Link href="/" className={`inline-flex min-h-6 items-center hover:underline ${focusRing}`}>
@@ -77,19 +79,19 @@ export function CollectionView() {
           </ol>
         </nav>
 
-        <h1
-          className="mt-2 text-balance text-[28px] font-semibold leading-tight text-[#5E121B] sm:text-4xl"
-          style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
-        >
-          {view.title}
-        </h1>
-        {view.text && (
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#4B2E1E] sm:text-base">{view.text}</p>
-        )}
-        <OrderFacts className="mt-3 border-l-2 border-[#B88A3B] pl-3" />
+        <div className="shri-collection-heading">
+          <div><div className="bloom-eyebrow shri-collection-kicker">Shri Fragrance</div>
+            <h1 className="shri-collection-title">{category === 'All' && !q ? <>All <em>fragrances.</em></> : view.title}</h1>
+          </div>
+          {view.text && <p className="shri-collection-intro">{view.text}</p>}
+        </div>
+        <OrderFacts className="shri-collection-strip" />
 
-        {/* Below 1024px the header shows the same categories. */}
-        <nav aria-label="Product categories" className="mt-6 hidden flex-wrap gap-2 lg:flex">
+        <nav className="shri-live-category-links" aria-label="Catalog categories">
+          <span>Current catalog categories</span>
+          {liveCategories.map(c=><Link key={c} {...link({category:c,sub:''})} aria-current={c===category?'true':undefined}>{c}</Link>)}
+        </nav>
+        <nav aria-label="Product categories" className="shri-collection-categories">
           {view.categories.map((c) => (
             <Link
               key={c.key}
@@ -126,10 +128,15 @@ export function CollectionView() {
           </nav>
         )}
 
-        <div className="mb-4 mt-5 flex min-h-11 items-center justify-between gap-3">
+        <div className="shri-collection-controls">
           <p role="status" className="text-sm tabular-nums text-[#5A3A1E]">
             {products.length} {products.length === 1 ? 'product' : 'products'}
           </p>
+          <div className="shri-collection-tools">
+            <form className="shri-collection-search" onSubmit={e=>{e.preventDefault();const q=String(new FormData(e.currentTarget).get('q')??'').trim().slice(0,80);window.history.pushState(null,'',collectionHref({category,sub,q,sort}))}}>
+              <input type="search" aria-label="Search product catalog" name="q" placeholder="Find a fragrance" maxLength={80} defaultValue={q} key={q}/>
+              <button type="submit" aria-label="Search product catalog">Search</button>
+            </form>
           <label className="flex items-center gap-2 text-sm text-[#5A3A1E]">
             Sort
             <select
@@ -137,7 +144,7 @@ export function CollectionView() {
               onChange={(e) =>
                 window.history.pushState(null, '', collectionHref({ category, sub, q, sort: e.target.value as SortKey }))
               }
-              className={`h-11 rounded-lg border border-[#8A6A3B] bg-white px-3 text-base text-[#2D0F13] sm:text-sm ${focusRing}`}
+              className={`shri-collection-sort ${focusRing}`}
             >
               {Object.entries(SORTS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -146,10 +153,11 @@ export function CollectionView() {
               ))}
             </select>
           </label>
+          </div>
         </div>
 
         {products.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+          <div className="shri-collection-grid">
             {products.map((p, i) => (
               <ProductCard key={p.id} product={p} priority={i < 2} />
             ))}

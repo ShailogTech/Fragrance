@@ -65,8 +65,8 @@ function GalleryArt({ item, name, priority = false, thumbnail = false }: { item:
       </div>
     </>
   )
-  return <ProductImage src={item.src} alt={alt} sizes={sizes} fit={item.kind === 'illustration' || item.kind === 'detail' ? 'cover' : 'contain'} priority={priority}
-    className={item.kind === 'detail' ? 'scale-[1.3]' : ''} />
+  return <ProductImage src={item.src} alt={alt} sizes={sizes} fit={item.kind === 'illustration' || item.kind === 'studio' ? 'cover' : 'contain'} priority={priority}
+    className="" />
 }
 
 const clampZoom = (value: number) => Math.max(1, Math.min(3, value))
@@ -132,7 +132,7 @@ function Gallery({ product }: { product: ProductDetails }) {
       if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1) }
       else if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1) }
     }}>
-      <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-[#E6DAC4] bg-[#F5EFE4]">
+      <div className="shri-detail-gallery-frame">
         <div className="absolute inset-0 overflow-hidden" style={{touchAction: zoomed ? 'none' : 'pan-y'}}
           onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}
           onPointerLeave={e=> { if(e.pointerType==='mouse')setHovered(false) }}>
@@ -394,7 +394,7 @@ function ProductPage({ product, catalog, inBag, subtotal, isWished, onAdd, onWis
 
   return (
     <>
-      <main className="mx-auto max-w-7xl px-4 pb-12 pt-3 sm:px-6 sm:pt-6 lg:px-8">
+      <main className="shri-detail-shell">
         <nav aria-label="Breadcrumb" className="mb-3 text-[13px] text-[#6B4A35] sm:mb-5">
           <ol className="flex items-center gap-x-2 whitespace-nowrap">
             <li>
@@ -418,14 +418,15 @@ function ProductPage({ product, catalog, inBag, subtotal, isWished, onAdd, onWis
           </ol>
         </nav>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
+        <div className="shri-detail-layout">
           <div className="min-w-0 lg:sticky lg:top-[calc(var(--shri-nav-h)+16px)] lg:self-start">
             <Gallery product={product} />
           </div>
 
           <div className="min-w-0 space-y-6">
-            <div>
-              <h1 className="text-balance text-2xl font-semibold leading-tight text-[#3D0D14] sm:text-3xl lg:text-[34px]">
+            <div className="shri-detail-copy">
+              <div className="bloom-eyebrow shri-collection-kicker">{product.parentCategory}</div>
+              <h1 className="shri-detail-title">
                 {product.name}
               </h1>
               {product.fragranceNotes && (

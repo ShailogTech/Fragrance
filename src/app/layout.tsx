@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { LazyToaster } from "@/components/LazyToaster";
 import { WhatsAppEngagement } from "@/components/WhatsAppEngagement";
+import { StorefrontTransitions } from "@/components/StorefrontTransitions";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -84,6 +85,7 @@ export default function RootLayout({
         className={`${inter.variable} ${rupee.variable} ${playfairDisplay.variable} ${dmSans.variable} antialiased bg-background text-foreground`}
       >
         <AnalyticsTracker />
+        <StorefrontTransitions />
         {children}
         <WhatsAppEngagement />
         <LazyToaster />

@@ -62,7 +62,7 @@ function ProductImageSource({
     <>
       {status === 'loading' && (
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-[#F5EFE4]" data-product-image-status="loading">
-          <span className="h-5 w-5 rounded-full border-2 border-[#D9C7A8] border-t-[#8A4B12] motion-safe:animate-spin" />
+          <span className="shri-image-spinner" />
         </span>
       )}
       {variants?.length ? (
