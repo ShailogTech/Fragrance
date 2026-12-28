@@ -141,11 +141,11 @@ test('one mailbox cannot be flooded', async () => {
 test('order emails go out only after payment, once', async () => {
   const [me, id] = [await customer(), await product()]
   const address = `buyer-${randomBytes(4).toString('hex')}@example.test`
-  const body = orderBody([{ id, quantity: 1 }], 649)
+  const body = orderBody([{ id, quantity: 1 }], 600)
   const { data } = await me('POST', '/api/orders', { ...body, customer: { ...body.customer, email: address } })
   await new Promise((r) => setTimeout(r, 300))
   assert.equal(mailsTo(address).length, 0)
-  const event = { orderId: data.order.id, paymentId: 'p1', amountPaise: 64900, outcome: 'paid' }
+  const event = { orderId: data.order.id, paymentId: 'p1', amountPaise: 60000, outcome: 'paid' }
   await Promise.all([webhook(event), webhook(event)])
   assert.match(await mailTo(address), new RegExp(data.order.id))
   await new Promise((r) => setTimeout(r, 300))

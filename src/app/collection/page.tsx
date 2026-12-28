@@ -3,7 +3,7 @@ import { JsonLd } from '@/components/JsonLd'
 import { absoluteUrl, breadcrumbLd } from '@/lib/seo'
 import { ClientStateProvider } from '@/lib/client-state'
 import { adminProductsSeed, type AdminProduct } from '@/lib/catalog-data'
-import { loadCatalogForPage, loadMinOrderValue } from '@/lib/storefront'
+import { loadCatalogForPage } from '@/lib/storefront'
 import { CollectionView } from './_components/CollectionView'
 import { collectionHref, resolveCollection } from './_components/filters'
 
@@ -53,7 +53,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function CollectionPage({ searchParams }: Props) {
-  const [catalog, minOrder] = await Promise.all([loadCatalogForPage(), loadMinOrderValue()])
+  const catalog = await loadCatalogForPage()
   const { title, category, sub, q, products } = await resolve(searchParams, catalog)
   const crumbs = [
     { name: 'Home', path: '/' },
@@ -80,7 +80,7 @@ export default async function CollectionPage({ searchParams }: Props) {
           ]}
         />
       )}
-      <CollectionView minOrder={minOrder} />
+      <CollectionView />
     </ClientStateProvider>
   )
 }

@@ -1,0 +1,111 @@
+
+/* Concept 03: the approved Bloom → Fragrance visual system. Scope to customer surfaces. */
+body:has(.shri-brand-header) {
+  --ivory:#f5e8d0; --paper:#fff7e7; --wine:#551a20; --gold:#f3b632; --moss:#496148;
+  --ink:#2a241f; --terra:#bd613d; --line:rgba(85,26,32,.2);
+  --background:var(--ivory); --foreground:var(--ink);
+  font-family:var(--font-rupee),var(--font-dm-sans),Arial,sans-serif;
+}
+body:has(.shri-brand-header) :is(main,[data-storefront]) :is(h1,h2) {
+ font-family:var(--font-playfair),Georgia,serif; letter-spacing:-.035em;
+}
+body:has(.shri-brand-header) [class~="bg-[#FAF6EE]"] {background-color:#f5e8d0}
+body:has(.shri-brand-header) [class~="bg-[#FFFDF8]"] {background-color:#fff7e7}
+body:has(.shri-brand-header) [class~="bg-[#F5EFE4]"] {background-color:#f8ecd8}
+body:has(.shri-brand-header) [class~="bg-[#5E121B]"] {background-color:#551a20}
+body:has(.shri-brand-header) [class~="text-[#5E121B]"] {color:#551a20}
+body:has(.shri-brand-header) [class~="border-[#E6DAC4]"] {border-color:#551a2033}
+.shri-brand-header,.shri-brand-mobile{background:#f5e8d0f7!important}
+.shri-brand-wordmark{font-family:var(--font-playfair),Georgia,serif;letter-spacing:.01em!important;line-height:1.12;font-weight:600}
+.shri-delivery-announce{padding:6px 12px;background:#551a20;color:#fff7e7;text-align:center;font-size:11px;line-height:1.45;letter-spacing:.02em}
+.shri-brand-footer > div:nth-child(2){background:#551a20}
+.shri-brand-footer > div:first-child{background:#fff7e7}
+.shri-brand-footer > div:first-child h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(25px,4vw,54px);font-weight:400}
+.shri-bloom-home{position:relative;background:var(--ivory);color:var(--ink);isolation:isolate}
+.shri-bloom-home h1,.shri-bloom-home h2,.shri-bloom-home h3{font-family:var(--font-playfair),Georgia,serif;letter-spacing:-.05em}
+.bloom-eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;display:flex;align-items:center;gap:9px;line-height:1.45;color:var(--wine)}
+.bloom-eyebrow:before{content:"";width:24px;height:1px;background:currentColor;flex-shrink:0}
+.bloom-hero{min-height:calc(100svh - var(--shri-nav-h));padding:50px 6.6vw 65px;display:grid;grid-template-columns:1fr 1.08fr;gap:7vw;align-items:center;position:relative;isolation:isolate;overflow:hidden}
+.bloom-hero:after{content:"";position:absolute;inset:0;z-index:-3;background:radial-gradient(ellipse at 70% 45%,rgba(243,182,50,.25),transparent 59%),repeating-linear-gradient(105deg,rgba(85,26,32,.02) 0 1px,transparent 1px 7px)}
+.bloom-hero-content{z-index:3}.bloom-hero-content .bloom-eyebrow{margin-bottom:20px}
+.shri-bloom-home .bloom-hero h1{font-size:clamp(52px,6.6vw,115px);line-height:1.02;color:var(--wine);font-weight:400;letter-spacing:-.065em}
+.bloom-hero h1 em,.bloom-ritual h2 em,.bloom-shop h2 em{font-weight:400;color:#a54c30;font-style:italic}
+.bloom-intro{max-width:480px;margin:23px 0 30px;font-size:17px;line-height:1.65;color:#624a40}
+.bloom-cta{background:var(--wine);color:var(--paper);border:1px solid var(--wine);border-radius:999px;padding:15px 20px 15px 24px;display:inline-flex;align-items:center;justify-content:space-between;gap:30px;font-size:13px;font-weight:700;min-height:49px;transition:background .2s,transform .2s}
+.bloom-cta:hover{background:#713139;transform:translateY(-2px)}
+.bloom-cta:focus-visible,.bloom-text-link:focus-visible,.bloom-category:focus-visible,.bloom-filters button:focus-visible,.bloom-quick-card a:focus-visible{outline:3px solid #8d451f;outline-offset:3px}
+.bloom-hero-meta{display:flex;align-items:center;gap:14px;margin-top:34px;font-size:11px;letter-spacing:.08em;color:#78523d;text-transform:uppercase;line-height:1.6}
+.bloom-hero-meta:before{content:"";width:35px;height:1px;background:var(--terra);flex-shrink:0}
+.bloom-hero-stage{position:relative;justify-self:center;width:min(100%,660px);aspect-ratio:1.03;isolation:isolate}
+.bloom-arch{position:absolute;inset:1% 8% 0 2%;border-radius:48% 48% 8% 8%/45% 45% 6% 6%;overflow:hidden;border:1px solid var(--wine);background:var(--ivory);box-shadow:0 22px 56px #551a2021}
+.bloom-arch img{border:7px solid var(--ivory);border-radius:inherit}
+.bloom-arch-outline{position:absolute;inset:-2% 5% 3% 0;border:1px solid #bd613d80;border-radius:48% 48% 8% 8%/45% 45% 6% 6%;z-index:-1}
+.bloom-photo-note{position:absolute;top:9%;right:0;display:grid;place-items:center;transform:rotate(11deg);width:108px;height:108px;background:var(--gold);border-radius:50%;color:var(--wine);border:1px solid var(--wine);box-shadow:0 5px 0 #551a2030;padding:10px;text-align:center;font-size:10px;text-transform:uppercase;letter-spacing:.14em;font-weight:700;line-height:1.4}
+.bloom-photo-note span{font-size:28px;line-height:1}
+.bloom-quick-card{position:absolute;right:-4%;bottom:3%;background:var(--paper);border:1px solid var(--wine);box-shadow:8px 8px 0 #551a2020;padding:15px 19px;width:242px;max-width:80%;border-radius:5px;z-index:4}
+.shri-bloom-home .bloom-quick-card h2{font-size:28px;line-height:1.1;color:var(--wine);font-weight:400}
+.bloom-quick-row{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+.bloom-quick-row b{font-size:20px;color:var(--wine);white-space:nowrap}
+.bloom-quick-card .bloom-eyebrow{font-size:9px;color:#8e452c;margin-bottom:10px}.bloom-quick-card .bloom-eyebrow:before{display:none}
+.bloom-quick-card a{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;border-top:1px solid var(--line);padding:10px 0 0;margin-top:12px;font-weight:700;font-size:12px}
+.bloom-hero-smoke{position:absolute;width:66%;height:99%;right:-2%;top:0;pointer-events:none;z-index:2;mix-blend-mode:screen;opacity:.55}.bloom-hero-smoke path{fill:none;stroke:#fff1c8;stroke-width:1.7;stroke-linecap:round}
+.bloom-hero-smoke .bloom-smoke-shadow{stroke-width:9;opacity:.18;filter:blur(3px)}
+.bloom-botanical{position:absolute;z-index:-1;width:330px;height:330px;color:var(--terra);opacity:.2;left:-125px;bottom:-140px;transform:rotate(-10deg)}
+.bloom-hero-bottom{position:absolute;left:6.6vw;right:6.6vw;bottom:14px;display:flex;justify-content:space-between;align-items:center;color:var(--wine);font-size:10px;letter-spacing:.13em;text-transform:uppercase;pointer-events:none}
+.bloom-ticker{background:var(--wine);color:var(--paper);padding:14px 5vw;overflow:hidden;border-block:1px solid var(--wine)}
+.bloom-ticker>div{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;font-family:var(--font-playfair),serif;font-size:clamp(15px,1.6vw,23px);letter-spacing:-.025em}
+.bloom-ticker span{display:flex;gap:15px;align-items:center}.bloom-ticker i{font-size:18px;color:var(--gold);font-family:var(--font-dm-sans),sans-serif}
+.bloom-early-shop{padding:30px 6.6vw 34px;background:var(--paper);border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr repeat(3,1fr);gap:14px;align-items:center}
+.bloom-early-shop h2{font-size:clamp(30px,3vw,52px);font-weight:400;color:var(--wine);line-height:1.03}.bloom-early-shop .bloom-eyebrow{color:#8e452c;margin-bottom:9px}
+.bloom-category{display:flex;align-items:center;gap:13px;border:1px solid var(--line);border-radius:10px;padding:9px;text-align:left;background:var(--ivory);min-width:0;transition:transform .2s}
+.bloom-category:hover{transform:translateY(-3px)}.bloom-category-image{position:relative;width:80px;height:86px;flex-shrink:0;overflow:hidden;border-radius:6px}.bloom-category strong{font-size:15px;color:var(--wine);line-height:1.2}.bloom-category small{display:block;font-size:11px;color:#765e50;margin-top:5px}
+.bloom-ritual{padding:95px 6.6vw;background:#f8ecd8;position:relative;isolation:isolate;display:grid;grid-template-columns:1.1fr .9fr;gap:6vw;align-items:center;min-height:650px}
+.bloom-ritual-art{position:relative;width:100%;max-width:690px}.bloom-portrait{border-radius:48% 48% 28px 28px/42% 42% 28px 28px;overflow:hidden;border:1px solid #9e614c;padding:8px;background:var(--ivory);box-shadow:8px 9px var(--gold)}
+.bloom-portrait img{border-radius:inherit;width:100%;aspect-ratio:1;object-fit:cover}
+.bloom-portrait-label{position:absolute;bottom:-10px;left:-8px;padding:10px 14px;background:var(--wine);color:var(--paper);border-radius:2px;transform:rotate(-5deg);font-size:10px;letter-spacing:.13em;text-transform:uppercase}
+.bloom-portrait-round{position:absolute;right:-10px;top:13%;width:100px;height:100px;background:var(--paper);border:1px dashed var(--wine);border-radius:50%;display:grid;place-content:center;font-size:10px;text-align:center;line-height:1.3;color:var(--wine);transform:rotate(10deg)}
+.bloom-portrait-round b{font-family:var(--font-playfair),serif;display:block;font-size:32px;line-height:.9}
+.bloom-ritual-copy .bloom-eyebrow,.bloom-shop .bloom-eyebrow{color:#8e452c;margin-bottom:18px}
+.bloom-ritual-copy h2,.bloom-shop-top h2,.bloom-gift-copy h2{font-size:clamp(43px,5vw,80px);font-weight:400;line-height:1.04;color:var(--wine)}
+.bloom-ritual-copy>p:not(.bloom-eyebrow){font-size:16px;margin:18px 0 26px;max-width:465px;line-height:1.65;color:#624a40}
+.bloom-ritual-steps{border-top:1px solid var(--line);list-style:none;padding:0}.bloom-ritual-steps li{display:grid;grid-template-columns:38px 1fr auto;gap:14px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
+.bloom-ritual-steps li>span:first-child{font-family:var(--font-playfair),serif;color:#a54c30;font-size:27px}.bloom-ritual-steps h3{font-size:23px;font-weight:400;color:var(--wine);line-height:1.15}.bloom-ritual-steps p{font-size:12px;line-height:1.4;color:#765e50;margin-top:3px}.bloom-ritual-steps li>span:last-child{color:var(--moss);font-size:22px}
+.bloom-text-link{display:inline-flex;gap:7px;align-items:center;font-size:14px;color:var(--wine);font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:44px}
+.bloom-ritual-copy .bloom-text-link{margin-top:10px}
+.bloom-shop{padding:80px 6.6vw 65px;background:var(--ivory);position:relative}
+.bloom-shop-top{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:25px}
+.bloom-counter-note{display:flex;align-items:center;gap:14px;max-width:320px;line-height:1.5;font-size:13px;color:#624a40}
+.bloom-counter-note img{width:76px;height:76px;object-fit:cover;border:1px solid var(--line);border-radius:50%}
+.bloom-catalog-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:12px 0;border-block:1px solid var(--line)}
+.bloom-filters,.bloom-catalog-tools{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.bloom-filters button{padding:9px 15px;border:1px solid var(--line);border-radius:999px;color:var(--wine);font-weight:700;font-size:13px;min-height:44px;background:var(--paper)}
+.bloom-filters button[aria-pressed="true"]{background:var(--wine);color:var(--paper)}
+.bloom-catalog-tools :is(input,select){min-width:0;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:10px 12px;font-size:14px;color:var(--wine);min-height:44px}
+.bloom-product-count{font-size:13px;color:#624a40;margin:16px 0}
+.bloom-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;align-items:stretch}
+.bloom-card-grid article{border-radius:8px!important;border-color:var(--line);background:var(--paper);box-shadow:0 4px 12px #551a200b}
+.bloom-card-grid article h3{font-size:clamp(17px,1.6vw,25px)!important;font-weight:500;letter-spacing:-.035em}
+.bloom-card-grid article button:not([aria-pressed]){border-radius:999px}
+.bloom-empty{padding:30px;text-align:center;border:1px dashed var(--line);color:#765e50;border-radius:8px}
+.bloom-shop-note{border-top:1px solid var(--line);margin-top:24px;padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:#624a40;line-height:1.6}
+.bloom-gift{min-height:620px;background:var(--moss);color:var(--paper);position:relative;overflow:hidden;padding:90px 6.6vw;display:grid;grid-template-columns:1fr 1fr;gap:7vw;align-items:center;isolation:isolate}
+.bloom-gift:after{content:"";position:absolute;inset:0;z-index:-2;opacity:.12;background:repeating-linear-gradient(100deg,#fff4d9 0 .5px,transparent .5px 7px)}
+.bloom-gift-copy .bloom-eyebrow{color:var(--gold);margin-bottom:20px}.bloom-gift-copy h2{color:var(--paper)}.bloom-gift-copy h2 em{color:var(--gold);font-style:italic}.bloom-gift-copy>p:not(.bloom-eyebrow){margin:20px 0 28px;max-width:490px;font-size:16px;color:#fff7e7;line-height:1.65}.bloom-gift .bloom-cta{background:var(--gold);color:var(--wine);border-color:var(--gold)}
+.bloom-gift-art{position:relative;max-width:630px;padding:6px 55px 60px 0}.bloom-gift-maker{border:1px solid var(--gold);border-radius:48% 48% 8px 8px/40% 40% 8px 8px;overflow:hidden;box-shadow:8px 8px var(--gold)}.bloom-gift-art img{width:100%;aspect-ratio:1;object-fit:cover}.bloom-gift-pack{position:absolute;right:0;bottom:0;width:49%;border:5px solid var(--paper);box-shadow:0 12px 30px #172d1d79;transform:rotate(5deg);background:var(--paper)}.bloom-gift-pack small{display:block;color:var(--wine);font-size:10px;padding:7px 8px;letter-spacing:.08em;text-transform:uppercase}
+.shri-bloom-home .scent-copy .bloom-eyebrow{color:#f3cf8f}
+@media(max-width:1023px){.bloom-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.bloom-early-shop{grid-template-columns:repeat(3,1fr)}.bloom-early-shop>div:first-child{grid-column:1/-1}}
+@media(max-width:768px){
+ .bloom-hero{min-height:0;grid-template-columns:1fr;gap:30px;padding:35px 5.5vw 50px}
+ .bloom-hero-content .bloom-eyebrow{margin-bottom:12px}.shri-bloom-home .bloom-hero h1{font-size:clamp(48px,12vw,78px)}
+ .bloom-intro{font-size:15px;margin:17px 0 18px}.bloom-hero-meta{margin-top:16px;font-size:10px}
+ .bloom-hero-stage{width:95%;max-width:480px}.bloom-photo-note{width:78px;height:78px;font-size:8px;right:-2%}.bloom-photo-note span{font-size:21px}
+ .bloom-quick-card{right:-2%;width:205px;padding:10px 13px}.shri-bloom-home .bloom-quick-card h2{font-size:24px}
+ .bloom-quick-row b{font-size:16px}.bloom-ticker>div{justify-content:center;gap:6px 12px}.bloom-ticker span{gap:9px}
+ .bloom-early-shop{padding:24px 5vw;gap:8px}.bloom-category{flex-direction:column;gap:6px;padding:6px;text-align:center;height:100%}.bloom-category-image{width:100%;height:76px}.bloom-category strong{font-size:12px}.bloom-category small{font-size:10px;line-height:1.25}
+ .bloom-ritual,.bloom-gift{min-height:0;grid-template-columns:1fr;padding:46px 5.5vw;gap:36px}.bloom-ritual-art{width:92%;margin:auto}.bloom-portrait-round{width:76px;height:76px;font-size:9px}.bloom-portrait-round b{font-size:26px}
+ .bloom-shop{padding:45px 5vw}.bloom-shop-top{align-items:flex-start;flex-direction:column;gap:13px}.bloom-counter-note img{width:60px;height:60px}
+ .bloom-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bloom-catalog-tools{width:100%}.bloom-catalog-tools input{width:calc(55% - 4px)}.bloom-catalog-tools select{width:calc(45% - 4px)}.bloom-shop-note{align-items:flex-start;flex-direction:column}
+ .bloom-gift-art{width:94%;padding:4px 33px 37px 0;margin:auto}
+}
+@media(max-width:360px){.bloom-card-grid article h3{font-size:16px!important}.bloom-category strong{font-size:11px}.bloom-category small{font-size:9px}.bloom-quick-card{width:175px}.bloom-quick-row b{font-size:14px}.bloom-quick-card h2{font-size:22px!important}}
+@media(prefers-reduced-motion:reduce){.bloom-cta,.bloom-category{transition:none}.bloom-cta:hover,.bloom-category:hover{transform:none}}

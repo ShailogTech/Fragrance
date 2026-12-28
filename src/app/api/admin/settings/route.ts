@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server'
-import { MAX_PRICE } from '@/lib/catalog-validation'
 import { isMongoConfigured } from '@/lib/mongodb'
 import { authErrorResponse, readJsonObject, requireAdmin, serverErrorResponse } from '@/lib/server-auth'
 import { getSettings, publicSettings, saveSettings } from '@/lib/settings'
 import { ADMIN_EMAILS } from '@/lib/auth-core'
 import { SITE_URL } from '@/lib/seo'
-import { MIN_ORDER_VALUE } from '@/lib/constants'
 
 export const dynamic = 'force-dynamic'
 
@@ -88,16 +86,8 @@ export async function PUT(req: Request) {
 
     const patch: Parameters<typeof saveSettings>[0] = {}
 
-    if (body.minOrderValue !== undefined) {
-      if (!Number.isInteger(body.minOrderValue) || body.minOrderValue < 0 || body.minOrderValue > MAX_PRICE) {
-        return NextResponse.json(
-          { ok: false, error: 'Minimum order value must be a whole rupee amount of 0 or more.' },
-          { status: 400 },
-        )
-      }
-      patch.minOrderValue = body.minOrderValue
-    } else if (current.minOrderValue == null) {
-      patch.minOrderValue = MIN_ORDER_VALUE
+    if (body.minOrderValue !== undefined && body.minOrderValue !== 0) {
+      return NextResponse.json({ ok: false, error: 'There is no minimum order value.' }, { status: 400 })
     }
 
     if (body.shiprocket) {

@@ -1,471 +1,133 @@
 'use client'
 
-import { useState, useCallback, useMemo } from 'react'
-import dynamic from 'next/dynamic'
-import Link from '@/components/ShopLink'
-import {
-  ShoppingBag,
-  Heart,
-  ArrowRight,
-  Check,
-  Package,
-} from 'lucide-react'
-import {
-  BRAND_LOGO_URL,
-  isProductBestSeller,
-  isProductOnHomepage,
-  isProductVisible,
-  parseProductPrice,
-  resolveParentCategory,
-  resolveProductImage,
-  resolveProductOriginalPrice,
-  resolveSubcategory,
-  searchCatalogProducts,
-  sortCatalogProducts,
-  type AdminProduct,
-} from '@/lib/catalog-data'
+import { useMemo, useState } from 'react'
 import Image from 'next/image'
-import { ProductImage } from '@/components/ProductImage'
-import { PromoHero } from '@/components/PromoHero'
-import { heroSlidesToPromo, type HeroConfig } from '@/lib/hero-shared'
+import Link from '@/components/ShopLink'
+import { ArrowUpRight } from 'lucide-react'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
+import { ProductImage } from '@/components/ProductImage'
+import { ProductCard } from '@/app/collection/_components/ProductCard'
+import { BagBar, BottomBarSpacer } from '@/app/collection/_components/BagProgress'
+import { BloomJourney } from '@/components/BloomJourney'
+import {
+  isProductVisible, isProductOnHomepage, resolveProductDetails, searchCatalogProducts,
+  sortCatalogProducts, type AdminProduct,
+} from '@/lib/catalog-data'
 import { ClientStateProvider, useClientState } from '@/lib/client-state'
+import { DELIVERY_NOTE } from '@/lib/delivery'
+import { createDefaultHeroConfig, heroConfigsEqual, heroSlidesToPromo, type HeroConfig } from '@/lib/hero-shared'
+import { PromoHero } from '@/components/PromoHero'
 
-const BestsellerCarousel3D = dynamic(
-  () => import('@/components/BestsellerCarousel3D').then((m) => m.BestsellerCarousel3D),
-)
-
-interface StoreProduct {
-  id: number
-  name: string
-  category: string
-  parentCategory: string
-  subcategory: string
-  price: number
-  originalPrice: number
-  image: string
-  status: string
-  stock: number
-  showOnHomepage: boolean
-  isBestSeller: boolean
-}
-
-function mapCatalogProducts(raw: AdminProduct[]): StoreProduct[] {
-  return sortCatalogProducts(raw)
-    .filter(isProductVisible)
-    .map((p, idx) => {
-      const price = parseProductPrice(p.price)
-      return {
-        id: p.id,
-        name: p.name,
-        category: p.category || 'Agarbathis',
-        parentCategory: resolveParentCategory(p),
-        subcategory: resolveSubcategory(p),
-        price,
-        originalPrice: resolveProductOriginalPrice(p, price),
-        image: resolveProductImage(p, idx),
-        status: p.status || 'Active',
-        stock: p.stock ?? 0,
-        showOnHomepage: isProductOnHomepage(p, idx),
-        isBestSeller: isProductBestSeller(p),
-      }
-    })
-}
-
-function ProductShowcaseCard({
-  product,
-  isWished,
-  justAdded,
-  onToggleWishlist,
-  onAddToCart,
-}: {
-  product: StoreProduct
-  isWished: boolean
-  justAdded: boolean
-  onToggleWishlist: (p: StoreProduct) => void
-  onAddToCart: (p: StoreProduct) => void
-}) {
-  const isOutOfStock = product.status === 'Out of Stock' || product.stock === 0
-
-  return (
-    <article className="group bg-[#FFFDF8] border border-[#E6DAC4] rounded-2xl overflow-hidden flex flex-col justify-between shadow-[0_10px_24px_-14px_rgba(94,18,27,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(94,18,27,0.24)]">
-      <div>
-        <div className="relative aspect-square w-full bg-[#FAF6EE] border-b border-[#E6DAC4] overflow-hidden p-2.5 sm:p-3">
-          <Link
-            href={`/products/${product.id}`}
-            aria-label={`View ${product.name}`}
-            className="relative block w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B88A3B]"
-          >
-            <ProductImage
-              src={product.image}
-              alt={product.name}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              fit="contain"
-            />
-          </Link>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggleWishlist(product)
-            }}
-            title={isWished ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-            aria-label={isWished ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-            className="absolute top-2.5 right-2.5 z-10 h-11 w-11 rounded-full bg-white/95 border border-[#E6DAC4] flex items-center justify-center gap-1 text-[11px] font-semibold text-[#5E121B] hover:border-[#5E121B] transition-all cursor-pointer shadow-xs"
-          >
-            <Heart className={`w-3.5 h-3.5 shrink-0 ${isWished ? 'fill-[#5E121B] text-[#5E121B]' : ''}`} />
-          </button>
-
-          {isOutOfStock && (
-            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#5E121B] text-[#FAF6EE] text-[11px] font-semibold uppercase tracking-wider">
-              Sold Out
-            </span>
-          )}
-        </div>
-
-        <Link
-          href={`/products/${product.id}`}
-          className="block w-full text-center pt-3 px-3 focus-visible:outline-none"
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7A5C38] truncate">
-            {product.parentCategory}
-            {product.subcategory && product.subcategory !== product.parentCategory
-              ? ` · ${product.subcategory}`
-              : ''}
-          </p>
-          <h3 className="text-[13px] sm:text-[14px] font-bold text-[#2D1410] leading-snug line-clamp-2 min-h-[2.4rem] flex items-center justify-center mt-0.5 hover:text-[#5E121B]">
-            {product.name}
-          </h3>
-          <div className="flex items-baseline justify-center gap-2 mt-1">
-            <p className="text-sm sm:text-[15px] font-bold text-[#5E121B] tabular-nums">
-              ₹{product.price}
-            </p>
-            {product.originalPrice > product.price && (
-              <span className="text-xs text-[#7A5C38] line-through tabular-nums">
-                ₹{product.originalPrice}
-              </span>
-            )}
-          </div>
-        </Link>
-      </div>
-
-      <div className="p-3 pt-2.5 flex justify-center">
-        <button
-          type="button"
-          disabled={isOutOfStock}
-          onClick={() => onAddToCart(product)}
-          className="inline-flex items-center justify-center gap-1.5 w-full max-w-56 h-11 rounded-full bg-[#5E121B] hover:bg-[#450B12] disabled:opacity-50 text-[#FAF6EE] text-sm font-semibold transition-colors cursor-pointer shadow-xs"
-        >
-          {justAdded ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-[#E5C16C]" />
-              <span>Added</span>
-            </>
-          ) : (
-            <>
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>{isOutOfStock ? 'Sold out' : 'Add to Bag'}</span>
-            </>
-          )}
-        </button>
-      </div>
-    </article>
-  )
-}
+const jasminePhoto = '/images/products/jasmine-02-photoshoot.jpg'
+const categories = [
+  { title: 'Agarbathis', caption: 'Floral & everyday notes', photo: jasminePhoto, href: '/collection?category=Agarbathis' },
+  { title: 'Sambrani & resins', caption: 'Traditional fragrance', photo: '/images/products/sambarani-02-photoshoot.jpg', href: '/collection?category=Sambrani+Cups' },
+  { title: 'Combos & gifting', caption: 'Share the ritual', photo: '/images/products/divine-fragrance-collections-02-photoshoot.jpg', href: '/collection?category=Combos' },
+] as const
+const rituals = [
+  ['01','Choose your note','Floral, warm or traditionally resinous.'],
+  ['02','Light with care','Use a heat-safe holder in a ventilated room.'],
+  ['03','Make it yours','Morning pooja, a quiet evening or gifting.'],
+] as const
 
 function HomeContent({ hero }: { hero: HeroConfig }) {
-  const heroSlides = useMemo(() => heroSlidesToPromo(hero.slides), [hero])
-  const {
-    wishlist,
-    addToCart,
-    handleToggleWishlist,
-    catalogProducts: rawCatalog,
-    searchQuery,
-    setSearchQuery,
-  } = useClientState()
-
-  const [justAdded, setJustAdded] = useState<number | null>(null)
-
-  const allVisibleProducts = useMemo(() => mapCatalogProducts(rawCatalog), [rawCatalog])
-
-  const handleAddProduct = useCallback(
-    (product: Pick<StoreProduct, 'id' | 'name' | 'price' | 'image'>) => {
-      const ok = addToCart(product)
-      if (ok) {
-        setJustAdded(product.id)
-        setTimeout(() => setJustAdded((curr) => (curr === product.id ? null : curr)), 1400)
-      }
-    },
-    [addToCart],
-  )
-
-  const signatureProducts = useMemo(() => {
-    const q = searchQuery.trim()
-    if (q) {
-      // Shared catalog search keeps English, Tamil and keyword queries aligned
-      // with the navbar and collection page.
-      const matchIds = new Set(
-        searchCatalogProducts(rawCatalog, q, 500).map((r) => r.id),
-      )
-      return allVisibleProducts.filter((p) => matchIds.has(p.id))
-    }
-    const featured = allVisibleProducts.filter((p) => p.showOnHomepage)
-    return (featured.length >= 4 ? featured : allVisibleProducts).slice(0, 4)
-  }, [allVisibleProducts, rawCatalog, searchQuery])
-
-  const bestSellerProducts = useMemo(() => {
-    const sellers = allVisibleProducts.filter((p) => p.isBestSeller)
-    return sellers.length >= 5 ? sellers : allVisibleProducts
-  }, [allVisibleProducts])
-
-  const ritualCategories = useMemo(
-    () => [
-      {
-        title: 'Agarbathis',
-        subtitle: 'Temple Agarbathis',
-        href: '/collection?category=Agarbathis',
-        image: '/images/products/champa-02-photoshoot.jpg',
-        alt: 'Champa Divine Fragrance agarbathi pack',
-      },
-      {
-        title: 'Sambrani Cups',
-        subtitle: 'Sambrani & Resins',
-        href: '/collection?category=Sambrani+Cups',
-        image: '/images/products/chandanmala-cup.jpg',
-        alt: 'Chandanmala sambrani cup pack',
-      },
-      {
-        title: 'Combos',
-        subtitle: 'Gift Hampers',
-        href: '/collection?category=Combos',
-        image: '/images/products/divine-fragrance-collections-02-photoshoot.jpg',
-        alt: 'Divine Fragrance Collections gift box',
-      },
-      {
-        title: 'Our Picks',
-        subtitle: 'Popular picks',
-        href: '/collection?category=Best+Sellers',
-        image: '/images/products/jasmine-02-photoshoot.jpg',
-        alt: 'Jasmine Divine Fragrance agarbathi pack',
-      },
-    ],
-    [],
-  )
+  const { catalogProducts: raw, catalogReady, searchQuery, setSearchQuery, cartCount } = useClientState()
+  const [category,setCategory] = useState('All products')
+  const [sort,setSort] = useState('default')
+  const catalog = useMemo(()=>catalogReady ? sortCatalogProducts(raw).filter(isProductVisible) : [],[raw,catalogReady])
+  const jasmine = useMemo(()=>catalog.find(p=>p.name.toLowerCase().trim()==='jasmine' || p.name.toLowerCase().trim()==='jasmine divine fragrance'),[catalog])
+  const featured = jasmine ? resolveProductDetails(jasmine) : null
+  const actualCategories=useMemo(()=>['All products',...Array.from(new Set(catalog.map(p=>p.category).filter(Boolean)))],[catalog])
+  const products = useMemo(()=>{
+    const q=searchQuery.trim()
+    const ids = q ? new Set(searchCatalogProducts(catalog,q,500).map(p=>p.id)) : null
+    return catalog.filter(p=>(category==='All products'||p.category===category)&&(!ids||ids.has(p.id)))
+      .sort((a,b)=>{
+        if(sort==='low'||sort==='high')return (sort==='low'?1:-1)*(resolveProductDetails(a).price-resolveProductDetails(b).price)
+        return Number(isProductOnHomepage(b,catalog.indexOf(b)))-Number(isProductOnHomepage(a,catalog.indexOf(a)))
+      }).map((p,i)=>resolveProductDetails(p,i))
+  },[catalog,searchQuery,category,sort])
+  // Keep explicit admin-managed promotions available, without reintroducing
+  // the obsolete default promotional carousel in the approved redesign.
+  const customPromo = hero.visible && !heroConfigsEqual(hero,createDefaultHeroConfig()) && heroSlidesToPromo(hero.slides).length > 0
 
   return (
     <>
-      <Navbar />
-
-      <main className="flex-1">
-        {/* ====== NIRMALAYA-INSPIRED PROMOTIONAL HERO (managed in Admin → Hero Section Manager) ====== */}
-        {hero.visible && heroSlides.length > 0 && (
-          <PromoHero
-            id="home"
-            slides={heroSlides}
-            hero={hero}
-            ariaLabel="Featured collection hero"
-          />
-        )}
-
-        {/* ====== DISCOVER BY RITUAL CATEGORY SECTION (BURGUNDY) ====== */}
-        <section className="py-10 sm:py-12 bg-gradient-to-b from-[#4E0D15] via-[#5E121B] to-[#3B0A10] text-[#FAF6EE] border-b border-[#D4A853]/30">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-center gap-4 mb-6 sm:mb-8">
-              <span className="hidden sm:block h-px w-20 bg-[#D4A853]/55" />
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#FAF6EE] text-center">
-                Discover by Ritual
-              </h2>
-              <span className="hidden sm:block h-px w-20 bg-[#D4A853]/55" />
-            </div>
-
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
-              {ritualCategories.map((cat) => (
-                <Link
-                  key={cat.title}
-                  href={cat.href}
-                  className="group relative aspect-square rounded-xl overflow-hidden bg-[#FAF6EE] border border-[#D4A853]/35 shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:border-[#D4A853]/70"
-                >
-                  <ProductImage
-                    src={cat.image}
-                    alt={cat.alt}
-                    sizes="(max-width: 1023px) 50vw, 360px"
-                    className="transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#1A0508]/92 via-[#1A0508]/30 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 z-[3] p-3.5 sm:p-4 flex items-end justify-between gap-2 text-[#FAF6EE]">
-                    <div className="min-w-0">
-                      <p className="text-xs uppercase tracking-[0.1em] text-[#E5C16C] opacity-95">
-                        {cat.subtitle}
-                      </p>
-                      <h3 className="text-base sm:text-lg font-semibold leading-tight mt-0.5">
-                        {cat.title}
-                      </h3>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[#FAF6EE]/90 transition-transform duration-200 group-hover:translate-x-1 shrink-0" />
-                  </div>
-                </Link>
-              ))}
-            </div>
+      <Navbar/>
+      <main className="shri-bloom-home">
+        <section className="bloom-hero" id="home">
+          <div className="bloom-hero-content">
+            <p className="bloom-eyebrow">Scents for meaningful moments</p>
+            <h1>A little ritual,<br/><em>a lot of calm.</em></h1>
+            <p className="bloom-intro">Bring a sense of occasion to everyday pooja, evenings at home and thoughtful gifting. Discover the fragrances of Shri, rooted in the rituals of South India.</p>
+            <Link className="bloom-cta" href="/collection">Find your fragrance <ArrowUpRight aria-hidden="true" size={20}/></Link>
+            <p className="bloom-hero-meta">Incense sticks · Sambrani cups · Gift collections</p>
           </div>
+          <div className="bloom-hero-stage">
+            <div className="bloom-arch-outline"/>
+            <div className="bloom-arch"><ProductImage src={jasminePhoto} alt="Shri Jasmine Divine Fragrance incense pack" sizes="(max-width: 768px) 90vw, 49vw" priority/></div>
+            <div className="bloom-photo-note" aria-hidden="true"><span>✷</span>Your daily<br/>ritual</div>
+            {featured ? (
+              <div className="bloom-quick-card"><p className="bloom-eyebrow">Featured fragrance</p>
+                <div className="bloom-quick-row"><h2>{featured.name}</h2><b>₹{featured.price.toLocaleString('en-IN')}</b></div>
+                <Link href={`/products/${featured.id}`}>Explore product <ArrowUpRight aria-hidden="true" size={16}/></Link>
+              </div>
+            ) : <div className="bloom-quick-card"><p className="bloom-eyebrow">Jasmine in bloom</p><Link href="/collection">Explore the collection <ArrowUpRight aria-hidden="true" size={16}/></Link></div>}
+          </div>
+          <svg className="bloom-hero-smoke" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true"><path className="bloom-smoke-shadow" d="M612 800 C700 711 520 630 618 540 S770 380 624 291 S522 127 650 10"/><path d="M612 800 C700 711 520 630 618 540 S770 380 624 291 S522 127 650 10"/><path transform="translate(15 0)" d="M612 800 C700 711 520 630 618 540 S770 380 624 291 S522 127 650 10"/></svg>
+          <svg className="bloom-botanical" viewBox="0 0 300 300" aria-hidden="true"><g stroke="currentColor" strokeWidth="2" fill="none"><path d="M150 285 Q173 200 154 80"/><path d="M155 220 Q48 216 59 142 Q127 149 155 220M159 174 Q233 164 240 90 Q177 99 159 174M156 120 Q74 118 72 47 Q145 58 156 120"/><g transform="translate(154 64)"><ellipse rx="19" ry="44"/><ellipse rx="19" ry="44" transform="rotate(60)"/><ellipse rx="19" ry="44" transform="rotate(120)"/><circle r="11"/></g></g></svg>
+          <div className="bloom-hero-bottom"><span>01 / The opening note</span><span>Scroll to discover ↓</span></div>
         </section>
 
-        {/* ====== 6. THE SIGNATURE COLLECTION PRODUCT SHOWCASE (WARM IVORY) ====== */}
-        <section id="products" className="py-10 sm:py-14 bg-[#FAF6EE]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-center gap-4 mb-8 sm:mb-10">
-              <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#5E121B] text-center whitespace-nowrap">
-                {searchQuery.trim() ? 'Search Results' : 'The Signature Collection'}
-              </h2>
-              <span className="hidden sm:block h-px flex-1 max-w-[160px] bg-[#D9C7A8]" />
-            </div>
+        <div className="bloom-ticker" aria-label="Jasmine blossoms, morning pooja, sandalwood warmth, quiet evenings and thoughtful gifts">
+          <div aria-hidden="true">{['Jasmine blossoms','Morning pooja','Sandalwood warmth','Quiet evenings','A thoughtful gift'].map(t=><span key={t}>{t}<i>✷</i></span>)}</div>
+        </div>
+        <section className="bloom-early-shop" aria-label="Shop by collection">
+          <div><p className="bloom-eyebrow">Discover the shop</p><h2>Find your ritual.</h2></div>
+          {categories.map(c=><Link key={c.title} href={c.href} className="bloom-category"><span className="bloom-category-image"><ProductImage src={c.photo} alt="" sizes="120px"/></span><span><strong>{c.title}</strong><small>{c.caption}</small></span></Link>)}
+        </section>
+        <BloomJourney/>
 
-            {searchQuery.trim() && (
-              <div className="mb-6 flex items-center justify-between text-xs sm:text-sm text-[#7A5C38] bg-[#F5EFE4] px-4 py-2.5 rounded-lg border border-[#E6DAC4]">
-                <span>
-                  Showing {signatureProducts.length} results for{' '}
-                  <strong className="text-[#5E121B]">&ldquo;{searchQuery}&rdquo;</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-[#5E121B] font-semibold underline underline-offset-2 cursor-pointer"
-                >
-                  Clear search
-                </button>
-              </div>
-            )}
-
-            {signatureProducts.length > 0 ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
-                {signatureProducts.map((product) => (
-                  <ProductShowcaseCard
-                    key={product.id}
-                    product={product}
-                    isWished={wishlist.includes(product.id)}
-                    justAdded={justAdded === product.id}
-                    onToggleWishlist={(p) =>
-                      handleToggleWishlist({
-                        id: p.id,
-                        name: p.name,
-                        category: p.parentCategory,
-                        price: p.price,
-                        originalPrice: p.originalPrice,
-                        image: p.image,
-                        inStock: p.status !== 'Out of Stock' && p.stock > 0,
-                      })
-                    }
-                    onAddToCart={handleAddProduct}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-14 rounded-xl border border-dashed border-[#D9C7A8] bg-[#FDFBF7]">
-                <Package className="w-9 h-9 text-[#B88A3B]/60 mx-auto mb-2.5" />
-                <p className="text-sm font-medium text-[#5E121B]">
-                  No products match your search.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="mt-2 text-xs font-semibold text-[#9E6822] underline underline-offset-2 cursor-pointer"
-                >
-                  Reset search
-                </button>
-              </div>
-            )}
+        <section className="bloom-ritual" id="ritual">
+          <div className="bloom-ritual-art">
+            <div className="bloom-portrait"><Image src="/images/bloom-v3/ritual-woman.jpg" width={1024} height={1024} sizes="(max-width: 768px) 88vw, 45vw" alt="Original editorial illustration of a woman enjoying her morning incense ritual"/></div>
+            <span className="bloom-portrait-label">Illustrated moments · No. 01</span><span className="bloom-portrait-round"><b>01</b>THE<br/>DAILY PAUSE</span>
+          </div>
+          <div className="bloom-ritual-copy">
+            <p className="bloom-eyebrow">The beauty of everyday</p><h2>Make space for <em>the little things.</em></h2>
+            <p>In a busy day, a familiar fragrance can mark a moment that belongs to you. Pick a scent, light it carefully, and savour the occasion.</p>
+            <ol className="bloom-ritual-steps">{rituals.map(([num,title,desc])=><li key={num}><span>{num}</span><div><h3>{title}</h3><p>{desc}</p></div><span aria-hidden="true">✷</span></li>)}</ol>
+            <Link href="/our-story" className="bloom-text-link">Our story <ArrowUpRight aria-hidden="true" size={17}/></Link>
           </div>
         </section>
-
-        {/* ====== 7. PREMIUM BRAND STORY BANNER (DEEP MAROON ON MOBILE, BEIGE ON DESKTOP) ====== */}
-        <section
-          id="heritage"
-          className="relative overflow-hidden bg-gradient-to-b from-[#4E0D15] via-[#5E121B] to-[#3B0A10] text-[#FAF6EE] lg:bg-none lg:bg-[#E9D7C8] lg:text-[#2D1410] border-y border-[#D4A853]/30 lg:border-0"
-        >
-          {/* Blended Background Image on Right */}
-          <div className="hidden md:block absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden">
-            <Image
-              src="/images/product6.png"
-              alt="Shri Fragrance Sacred Incense Ritual"
-              fill
-              sizes="(min-width: 768px) 50vw, 0px"
-              loading="lazy"
-              className="object-cover object-center opacity-50"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#5E121B] via-[#5E121B]/60 to-transparent lg:from-[#E9D7C8] lg:via-[#E9D7C8]/60" />
-            <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full border border-[#D4A853]/15 pointer-events-none" />
-            <div className="absolute -right-4 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-[#D4A853]/20 pointer-events-none" />
+        <section className="bloom-shop" id="products">
+          <div className="bloom-shop-top"><div><p className="bloom-eyebrow">The fragrance counter</p><h2>Find your <em>favourite.</em></h2></div>
+            <div className="bloom-counter-note"><Image src="/images/bloom-v3/maker.jpg" alt="Editorial illustration of an incense arranger" width={96} height={96}/><p>Discover familiar notes: floral, resinous and the scents you love to share.</p></div>
           </div>
-
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-            <div className="flex flex-col md:flex-row items-center md:items-center gap-6 md:gap-10 max-w-2xl">
-              <div className="shrink-0">
-                <div className="inline-flex items-center justify-center rounded-full bg-[#FAF6EE] p-2 border border-[#E5C16C]/70 lg:bg-transparent lg:p-0 lg:border-0">
-                  <Image
-                    src={BRAND_LOGO_URL}
-                    alt="Shri Fragrance official logo"
-                    width={96}
-                    height={96}
-                    className="h-14 w-auto sm:h-16 object-contain"
-                  />
-                </div>
-              </div>
-
-              <div className="text-center md:text-left">
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#FAF6EE] lg:text-[#2D1410]">
-                  Our Brand Story
-                </h2>
-                <p className="mt-3 text-sm sm:text-base text-[#FAF6EE]/85 lg:text-[#2D1410]/85 leading-relaxed max-w-xl">
-                  At SHRI, we believe that fragrance is more than just a pleasant aroma; it is an
-                  expression of devotion, tradition and the beautiful connection between people and
-                  nature. Inspired by the rich spiritual heritage of South India, SHRI was envisioned
-                  to bring the essence of traditional worship into everyday life.
-                </p>
-
-                <div className="mt-6">
-                  <Link
-                    href="/our-story"
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#E5C16C]/70 bg-[#FAF6EE] text-[#5E121B] hover:bg-white lg:border-[#5E121B]/75 lg:bg-[#5E121B] lg:text-[#FAF6EE] lg:hover:bg-[#450B12] text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <span>Discover Our Story →</span>
-                  </Link>
-                </div>
-              </div>
-            </div>
+          <div className="bloom-catalog-controls">
+            <div className="bloom-filters" aria-label="Filter fragrances">{actualCategories.map(item=><button key={item} type="button" aria-pressed={category===item} onClick={()=>setCategory(item)}>{item}</button>)}</div>
+            <div className="bloom-catalog-tools"><input type="search" aria-label="Search fragrances" placeholder="Search fragrances..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)}/><select aria-label="Sort products" value={sort} onChange={e=>setSort(e.target.value)}><option value="default">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
           </div>
+          {!catalogReady ? <p role="status" className="bloom-empty">Loading the live collection. <Link href="/collection">Open the shop</Link></p> : <>
+            <p className="bloom-product-count" role="status">{products.length} {products.length===1?'product':'products'}</p>
+            <div className="bloom-card-grid">{products.map(p=><ProductCard key={p.id} product={p} headingLevel="h3"/>)}</div>
+            {!products.length && <p className="bloom-empty">No matching fragrances. <button type="button" className="bloom-text-link" onClick={()=>{setCategory('All products');setSearchQuery('')}}>Clear filters</button></p>}
+          </>}
+          <div className="bloom-shop-note"><p>{DELIVERY_NOTE}<br/>No minimum order · Prepaid only.</p><Link className="bloom-text-link" href="/collection">View all products <ArrowUpRight size={17} aria-hidden="true"/></Link></div>
         </section>
-
-        {/* ====== 8. BEST SELLERS 3D CAROUSEL SECTION ====== */}
-        <BestsellerCarousel3D
-          products={bestSellerProducts}
-          wishlist={wishlist}
-          justAdded={justAdded}
-          onToggleWishlist={(p) =>
-            handleToggleWishlist({
-              id: p.id,
-              name: p.name,
-              category: p.parentCategory,
-              price: p.price,
-              originalPrice: p.originalPrice,
-              image: p.image,
-              inStock: p.status !== 'Out of Stock' && p.stock > 0,
-            })
-          }
-          onAddToCart={handleAddProduct}
-        />
+        <section className="bloom-gift" id="gifts">
+          <div className="bloom-gift-copy"><p className="bloom-eyebrow">More than a purchase</p><h2>A gift of <em>fragrance.</em><br/>A little piece of home.</h2><p>For festivals, housewarmings and visits to people you love. A familiar scent, a beautiful pack, a thoughtful gesture.</p><Link className="bloom-cta" href="/gifts">Explore gifting <ArrowUpRight aria-hidden="true" size={20}/></Link></div>
+          <div className="bloom-gift-art"><div className="bloom-gift-maker"><Image src="/images/bloom-v3/gift-ritual.jpg" alt="Original illustration of a thoughtful gift exchange" width={1024} height={1024} sizes="(max-width: 768px) 80vw, 40vw"/></div><div className="bloom-gift-pack"><div className="relative aspect-square"><ProductImage src="/images/products/divine-fragrance-collections-02-photoshoot.jpg" alt="Shri Divine Fragrance Collections gift box" sizes="(max-width: 768px) 44vw, 220px"/></div><small>Divine Fragrance Collections</small></div></div>
+        </section>
+        {customPromo && <PromoHero id="store-promotions" slides={heroSlidesToPromo(hero.slides)} hero={hero} ariaLabel="Current store promotions"/>}
       </main>
-
-      <Footer />
+      <Footer/>
+      <BagBar/>
+      {cartCount>0 && <BottomBarSpacer/>}
     </>
   )
 }
-
 export default function HomeClient({ hero, catalog }: { hero: HeroConfig; catalog?: AdminProduct[] }) {
-  return (
-    <ClientStateProvider initialCatalog={catalog}>
-      <HomeContent hero={hero} />
-    </ClientStateProvider>
-  )
+  return <ClientStateProvider initialCatalog={catalog}><HomeContent hero={hero}/></ClientStateProvider>
 }

@@ -10,7 +10,7 @@ import { trackAnalyticsEvent } from '@/lib/analytics-client'
 import { expireSession, getSession } from '@/lib/auth'
 import { cartSubtotal, priceCart } from '@/lib/cart-pricing'
 import { useClientState } from '@/lib/client-state'
-import { SHIPPING_EXPRESS, SHIPPING_STANDARD } from '@/lib/constants'
+import { checkoutTotal, deliveryFee, DELIVERY_NOTE } from '@/lib/delivery'
 import {
   cancelOrder,
   completeMockPayment,
@@ -51,7 +51,7 @@ function discountFor(coupon: Coupon | null, subtotal: number): number {
   return Math.min(subtotal, Math.max(0, Math.round(raw)))
 }
 
-export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: number; paymentLabel: string | null }) {
+export function CheckoutView({ paymentLabel }: { paymentLabel: string | null }) {
   const router = useRouter()
   const { cart, catalogProducts, catalogReady, refreshCatalog, removeFromCart, isHydrated } = useClientState()
 
@@ -76,8 +76,8 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
   const lines = useMemo(() => priceCart(cart, catalogProducts, catalogReady), [cart, catalogProducts, catalogReady])
   const subtotal = cartSubtotal(lines)
   const discount = discountFor(coupon, subtotal)
-  const shippingFee = form.method === 'express' ? SHIPPING_EXPRESS : SHIPPING_STANDARD
-  const total = subtotal - discount + shippingFee
+  const shippingFee = deliveryFee(form.state, subtotal, discount)
+  const total = shippingFee === null ? null : checkoutTotal(subtotal, discount, shippingFee)
   // While paying for an earlier order, the summary shows that order, not the cart.
   const summary = resumed
     ? {
@@ -98,7 +98,7 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
         express: form.method === 'express',
         total: created?.order.total ?? total,
       }
-  const cartBlocked = subtotal < minOrderValue || lines.some((l) => l.problem)
+  const cartBlocked = lines.length === 0 || lines.some((l) => l.problem)
 
   // Loads saved details and, at the same time, proves the session is valid.
   useEffect(() => {
@@ -175,7 +175,7 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
   }
 
   const placeOrder = async () => {
-    if (busy || cartBlocked) return
+    if (busy || cartBlocked || total === null || Object.keys(validateForm(form)).length > 0) return
     setBusy(true)
     setMessage(null)
     const order = {
@@ -188,7 +188,7 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
         state: form.state,
         pincode: form.pincode.trim(),
         notes: form.notes.trim() || undefined,
-        method: form.method,
+        method: 'standard' as const,
       },
       couponCode: discount > 0 ? coupon?.code : undefined,
     }
@@ -320,9 +320,7 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
   } else if (cartBlocked && step !== 'pay') {
     body = (
       <Notice title="Your cart needs a quick look" action={<Link href="/cart" className={PRIMARY}>Go to cart</Link>}>
-        {subtotal < minOrderValue
-          ? `Add ${rupees(minOrderValue - subtotal)} more to reach our ${rupees(minOrderValue)} minimum order.`
-          : 'An item is sold out or has fewer packs left than you chose.'}
+        An item is sold out or has fewer packs left than you chose.
       </Notice>
     )
   } else {
@@ -370,15 +368,15 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
                 <div className="rounded-xl bg-[#FAF6EE] p-4 text-sm leading-relaxed text-[#4A2A1E]">
                   <p className="font-semibold text-[#2D1410]">{form.name} · {form.phone}</p>
                   <p>{form.address}, {form.city}, {form.state} {form.pincode}</p>
-                  <p>{form.method === 'express' ? 'Express' : 'Standard'} delivery · updates to {form.email}</p>
+                  <p>Standard delivery · updates to {form.email}</p>
                   <button type="button" onClick={() => goTo('address')} className="min-h-11 font-semibold text-[#5E121B] underline">
                     Edit delivery details
                   </button>
                 </div>
                 <CouponBox applied={discount > 0 ? coupon : null} subtotal={subtotal} onChange={setCoupon} />
-                <button type="button" onClick={() => void placeOrder()} disabled={busy} className={`${PRIMARY} mt-6 w-full`}>
+                <button type="button" onClick={() => void placeOrder()} disabled={busy || total === null} className={`${PRIMARY} mt-6 w-full`}>
                   {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {busy ? 'Starting payment…' : `Continue to pay ${rupees(total)}`}
+                  {busy ? 'Starting payment…' : total === null ? 'Choose delivery state' : `Continue to pay ${rupees(total)}`}
                 </button>
                 <p className="mt-2 text-center text-xs text-[#6B4A32]">
                   Prepaid orders only. Your order is confirmed once the payment succeeds.
@@ -422,13 +420,13 @@ export function CheckoutView({ minOrderValue, paymentLabel }: { minOrderValue: n
             <dl className="mt-4 space-y-2 border-t border-[#E6DAC4] pt-3 text-sm text-[#4A2A1E]">
               <SummaryRow label="Subtotal" value={rupees(summary.subtotal)} />
               {summary.discount > 0 && <SummaryRow label={`Coupon ${summary.couponCode}`} value={`−${rupees(summary.discount)}`} />}
-              <SummaryRow label={summary.express ? 'Express delivery' : 'Standard delivery'} value={rupees(summary.shippingFee)} />
+              <SummaryRow label={summary.express ? 'Express delivery' : 'Standard delivery'} value={summary.shippingFee === null ? 'Select state' : summary.shippingFee === 0 ? 'Free' : rupees(summary.shippingFee)} />
               <div className="flex items-baseline justify-between border-t border-[#E6DAC4] pt-3 text-[#5E121B]">
                 <dt className="font-bold">Total</dt>
-                <dd className="text-2xl font-bold tabular-nums">{rupees(summary.total)}</dd>
+                <dd className="text-2xl font-bold tabular-nums">{summary.total === null ? 'After state selection' : rupees(summary.total)}</dd>
               </div>
             </dl>
-            <p className="mt-1 text-xs text-[#6B4A32]">Taxes included.</p>
+            <p className="mt-2 text-xs text-[#6B4A32]">{DELIVERY_NOTE} Taxes included.</p>
           </aside>
         </div>
       </>

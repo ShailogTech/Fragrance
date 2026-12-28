@@ -22,6 +22,7 @@ import {
 import { Input } from '@/components/ui/input'
 import Image from 'next/image'
 import { ProductImage } from '@/components/ProductImage'
+import { AnnouncementBar } from '@/components/AnnouncementBar'
 import { useClientState } from '@/lib/client-state'
 import {
   BRAND_LOGO_URL,
@@ -593,7 +594,8 @@ export function Navbar() {
 
   return (
     <>
-      <header ref={headerRef} className="sticky inset-x-0 top-0 z-40 hidden w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 shadow-[0_1px_0_rgba(184,138,59,0.08)] backdrop-blur-md lg:block">
+      <header ref={headerRef} className="shri-brand-header sticky inset-x-0 top-0 z-40 hidden w-full border-b border-[#E6DAC4] bg-[#FBF7F0]/95 shadow-[0_1px_0_rgba(184,138,59,0.08)] backdrop-blur-md lg:block">
+        <AnnouncementBar/>
         {/* ================= DESKTOP HEADER (two spacious rows, Nirmalaya-inspired) ================= */}
         <div className="hidden lg:block">
           {/* Row 1: Brand, large search bar, Account menu + Cart */}
@@ -612,7 +614,7 @@ export function Navbar() {
                 className="h-11 w-auto shrink-0 object-contain xl:h-12"
               />
               <span className="flex flex-col leading-none">
-                <span className="whitespace-nowrap text-[17px] font-semibold tracking-[0.08em] text-[#5E121B] xl:text-[19px]">
+                <span className="shri-brand-wordmark whitespace-nowrap text-[17px] font-semibold tracking-[0.08em] text-[#5E121B] xl:text-[19px]">
                   SHRI FRAGRANCE
                 </span>
                 <span className="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#85591F] xl:text-[10.5px]">
@@ -978,7 +980,8 @@ export function Navbar() {
 
       {/* ================= MOBILE & TABLET HEADER ================= */}
       {/* Row 1: Top bar scrolls off naturally when scrolling down */}
-      <div className={`relative w-full bg-[#FBF7F0]/95 lg:hidden ${mobileAccountOpen ? 'z-[60]' : 'z-40'}`}>
+      <div className={`shri-brand-mobile relative w-full bg-[#FBF7F0]/95 lg:hidden ${mobileAccountOpen ? 'z-[60]' : 'z-40'}`}>
+        <AnnouncementBar/>
         <div className="mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-2 px-2.5 sm:px-4">
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
               <button
@@ -1011,7 +1014,7 @@ export function Navbar() {
                   className="h-7 w-auto shrink-0 object-contain sm:h-8"
                 />
                 <span className="flex min-w-0 flex-col leading-none">
-                  <span className="truncate text-[13px] font-semibold tracking-[0.04em] text-[#5E121B] sm:text-[15px]">
+                  <span className="shri-brand-wordmark truncate text-[13px] font-semibold tracking-[0.04em] text-[#5E121B] sm:text-[15px]">
                     SHRI FRAGRANCE
                   </span>
                 </span>

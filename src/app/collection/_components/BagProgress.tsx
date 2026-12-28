@@ -3,20 +3,21 @@
 import { useEffect } from 'react'
 import Link from '@/components/ShopLink'
 import { useClientState } from '@/lib/client-state'
+import { amountToFreeDelivery, qualifiesForFreeDelivery, FREE_DELIVERY_ABOVE } from '@/lib/delivery'
 
-/** How far the bag is from the store minimum. */
-export function BagProgress({ subtotal, minOrder }: { subtotal: number; minOrder: number }) {
-  const missing = Math.max(0, minOrder - subtotal)
+/** An optional saving, never a checkout gate. Before checkout coupons. */
+export function BagProgress({ subtotal }: { subtotal: number }) {
+  const missing = amountToFreeDelivery(subtotal)
   return (
     <div className="tabular-nums">
       <p className="text-sm leading-snug">
         <strong>₹{subtotal}</strong>{' '}
-        {missing > 0 ? `of ₹${minOrder} minimum. Add ₹${missing} more.` : 'in your bag. Minimum reached.'}
+        {qualifiesForFreeDelivery(subtotal) ? 'in your bag. Free delivery before discounts.' : `in your bag. Add ₹${missing} for free delivery before discounts.`}
       </p>
       <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-current/20">
         <div
           className="h-full rounded-full bg-[#B88A3B] transition-[width] duration-300 motion-reduce:transition-none"
-          style={{ width: `${minOrder > 0 ? Math.min(100, (subtotal / minOrder) * 100) : 100}%` }}
+          style={{ width: `${Math.min(100, (subtotal / (FREE_DELIVERY_ABOVE + 1)) * 100)}%` }}
         />
       </div>
     </div>
@@ -36,7 +37,7 @@ export function useBottomBarSpace(active: boolean) {
 }
 
 /** Fixed bar on browsing pages, shown once something is in the bag. */
-export function BagBar({ minOrder }: { minOrder: number }) {
+export function BagBar() {
   const { cart } = useClientState()
   const count = cart.reduce((sum, i) => sum + i.quantity, 0)
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0)
@@ -55,7 +56,7 @@ export function BagBar({ minOrder }: { minOrder: number }) {
         >
           <div className="mx-auto flex max-w-3xl items-center gap-3 py-3 pl-4 pr-22 sm:gap-6">
             <div className="min-w-0 flex-1">
-              <BagProgress subtotal={subtotal} minOrder={minOrder} />
+              <BagProgress subtotal={subtotal} />
             </div>
             <Link
               href="/cart"

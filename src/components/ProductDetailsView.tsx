@@ -252,7 +252,7 @@ function ShareButton({ name }: { name: string }) {
   )
 }
 
-export function ProductDetailsView({ productId, minOrder }: { productId: number; minOrder: number }) {
+export function ProductDetailsView({ productId }: { productId: number }) {
   const { cart, wishlist, catalogProducts, addToCart, handleToggleWishlist } = useClientState()
   const product = useMemo(() => {
     const match = catalogProducts.find((p) => p.id === productId && isProductVisible(p))
@@ -266,7 +266,6 @@ export function ProductDetailsView({ productId, minOrder }: { productId: number;
         <ProductPage
           product={product}
           catalog={catalogProducts}
-          minOrder={minOrder}
           inBag={cart.find((i) => i.id === product.id)?.quantity ?? 0}
           subtotal={cart.reduce((sum, i) => sum + i.price * i.quantity, 0)}
           isWished={wishlist.includes(product.id)}
@@ -301,7 +300,6 @@ export function ProductDetailsView({ productId, minOrder }: { productId: number;
 interface ProductPageProps {
   product: ProductDetails
   catalog: AdminProduct[]
-  minOrder: number
   inBag: number
   subtotal: number
   isWished: boolean
@@ -309,7 +307,7 @@ interface ProductPageProps {
   onWish: () => void
 }
 
-function ProductPage({ product, catalog, minOrder, inBag, subtotal, isWished, onAdd, onWish }: ProductPageProps) {
+function ProductPage({ product, catalog, inBag, subtotal, isWished, onAdd, onWish }: ProductPageProps) {
   const [quantity, setQuantity] = useState(1)
   const [status, setStatus] = useState('')
   const [buyBoxVisible, setBuyBoxVisible] = useState(true)
@@ -492,7 +490,7 @@ function ProductPage({ product, catalog, minOrder, inBag, subtotal, isWished, on
                   </p>
                   {subtotal > 0 && (
                     <div className="text-[#3D0D14]">
-                      <BagProgress subtotal={subtotal} minOrder={minOrder} />
+                      <BagProgress subtotal={subtotal} />
                     </div>
                   )}
                 </>
@@ -510,7 +508,7 @@ function ProductPage({ product, catalog, minOrder, inBag, subtotal, isWished, on
                   when it will be back.
                 </p>
               )}
-              <OrderFacts minOrder={minOrder} />
+              <OrderFacts />
             </div>
 
             <div className="-ml-2 -mt-3 flex flex-wrap items-center">
@@ -613,7 +611,7 @@ function ProductPage({ product, catalog, minOrder, inBag, subtotal, isWished, on
           <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               {subtotal > 0 ? (
-                <BagProgress subtotal={subtotal} minOrder={minOrder} />
+                <BagProgress subtotal={subtotal} />
               ) : (
                 <>
                   <p className="text-lg font-bold leading-tight tabular-nums">₹{total}</p>

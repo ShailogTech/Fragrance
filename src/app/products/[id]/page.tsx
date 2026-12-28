@@ -6,10 +6,9 @@ import { JsonLd } from '@/components/JsonLd'
 import { ProductDetailsView } from '@/components/ProductDetailsView'
 import { adminProductsSeed, isProductVisible, resolveProductDetails } from '@/lib/catalog-data'
 import { ClientStateProvider } from '@/lib/client-state'
-import { SHIPPING_STANDARD } from '@/lib/constants'
 import { getPaymentProvider } from '@/lib/payments'
 import { absoluteUrl, breadcrumbLd, SITE_NAME } from '@/lib/seo'
-import { loadCatalogForPage, loadMinOrderValue } from '@/lib/storefront'
+import { loadCatalogForPage } from '@/lib/storefront'
 
 // Price and stock change with every sale and admin edit.
 export const dynamic = 'force-dynamic'
@@ -55,9 +54,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductDetailPage({ params }: Props) {
   const { id } = await params
-  const [{ catalog, product }, minOrder, requestHeaders] = await Promise.all([
+  const [{ catalog, product }, requestHeaders] = await Promise.all([
     loadProduct(id),
-    loadMinOrderValue(),
     headers(),
   ])
   const url = absoluteUrl(`/products/${product.id}`)
@@ -89,16 +87,7 @@ export default async function ProductDetailPage({ params }: Props) {
                     priceCurrency: 'INR',
                     itemCondition: 'https://schema.org/NewCondition',
                     availability: `https://schema.org/${product.inStock ? 'InStock' : 'OutOfStock'}`,
-                    eligibleTransactionVolume: {
-                      '@type': 'PriceSpecification',
-                      minPrice: minOrder,
-                      priceCurrency: 'INR',
-                    },
-                    shippingDetails: {
-                      '@type': 'OfferShippingDetails',
-                      shippingRate: { '@type': 'MonetaryAmount', value: SHIPPING_STANDARD, currency: 'INR' },
-                      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
-                    },
+
                   },
                 }
               : {}),
@@ -114,7 +103,7 @@ export default async function ProductDetailPage({ params }: Props) {
         ]}
       />
       {/* A new product starts with its own quantity, image and messages. */}
-      <ProductDetailsView key={product.id} productId={product.id} minOrder={minOrder} />
+      <ProductDetailsView key={product.id} productId={product.id} />
     </ClientStateProvider>
   )
 }

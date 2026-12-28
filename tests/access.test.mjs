@@ -8,7 +8,7 @@ after(closeDb)
 test('customers cannot see or change each other’s orders', async () => {
   const [alice, bob] = await Promise.all([customer(), customer()])
   const id = await product()
-  const { data } = await alice('POST', '/api/orders', orderBody([{ id, quantity: 1 }], 649))
+  const { data } = await alice('POST', '/api/orders', orderBody([{ id, quantity: 1 }], 600))
   const path = `/api/orders/${data.order.id}`
   assert.equal((await alice('GET', path)).status, 200)
   for (const res of [
@@ -68,7 +68,7 @@ test('nobody can sign up as the administrator, and logging out ends the session'
 
 test('payments stay off when the visitor is not on this machine', async () => {
   const me = await customer()
-  const res = await me('POST', '/api/orders', orderBody([{ id: 1, quantity: 1 }], 649), { 'X-Forwarded-Host': 'shop.example', 'X-Forwarded-Proto': 'https' })
+  const res = await me('POST', '/api/orders', orderBody([{ id: 1, quantity: 1 }], 600), { 'X-Forwarded-Host': 'shop.example', 'X-Forwarded-Proto': 'https' })
   assert.equal(res.data.ok, false)
 })
 

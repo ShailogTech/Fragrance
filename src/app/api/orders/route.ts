@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { Db } from 'mongodb'
 import { NextResponse } from 'next/server'
 import { normalizeCouponCode } from '@/lib/coupons'
+import { isIndianState } from '@/lib/delivery'
 import { getDb, isMongoConfigured } from '@/lib/mongodb'
 import { authErrorResponse, createLimiter, readJsonObject, requireUserStrict, serverErrorResponse, type VerifiedUser } from '@/lib/server-auth'
 import { getOrderCatalog, orderProjection, withLiveCatalog } from '@/lib/order-catalog'
@@ -106,8 +107,10 @@ function parseCheckout(body: Record<string, unknown>) {
     state: text(s.state, 60),
     pincode: text(s.pincode, 6),
     ...(notes ? { notes } : {}),
-    method: s.method === 'express' ? ('express' as const) : ('standard' as const),
+    method: 'standard' as const,
   }
+  if (!isIndianState(shipment.state)) throw bad('Choose a valid Indian delivery state.')
+  if (s.method !== undefined && s.method !== 'standard') throw bad('Standard delivery is the available delivery method.')
   if (!shipment.address || !shipment.city || !shipment.state) throw bad('Please complete the delivery address.')
   if (!/^[1-9]\d{5}$/.test(shipment.pincode)) throw bad('Please enter a valid 6-digit PIN code.')
 
@@ -176,7 +179,7 @@ async function placeOrder(req: Request, user: VerifiedUser, provider: PaymentPro
       throw new OrderError(429, 'TOO_MANY_UNPAID', 'You have several unpaid orders. Please cancel one from My Orders first.')
     }
 
-    const priced = await priceOrder(db, { items: input.items, couponCode: input.couponCode, method: input.shipment.method })
+    const priced = await priceOrder(db, { items: input.items, couponCode: input.couponCode, state: input.shipment.state })
     if (input.expectedTotal !== priced.total) {
       // Never charge an amount the customer has not seen.
       throw new OrderError(409, 'TOTAL_CHANGED', `Prices were updated. Your new total is ₹${priced.total}. Please review and confirm.`, {

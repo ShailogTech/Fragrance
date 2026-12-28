@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./bloom-store.css";
+@import "./bloom-journey.css";
 
 @custom-variant dark (&:is(.dark *));
 

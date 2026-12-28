@@ -14,7 +14,7 @@ import { ProductCard } from './ProductCard'
 
 const focusRing = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#5E121B]'
 
-export function CollectionView({ minOrder }: { minOrder: number }) {
+export function CollectionView() {
   const searchParams = useSearchParams()
   const { cartCount, catalogProducts, setSearchQuery } = useClientState()
   const view = useMemo(() => resolveCollection(catalogProducts, searchParams), [catalogProducts, searchParams])
@@ -86,7 +86,7 @@ export function CollectionView({ minOrder }: { minOrder: number }) {
         {view.text && (
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#4B2E1E] sm:text-base">{view.text}</p>
         )}
-        <OrderFacts minOrder={minOrder} className="mt-3 border-l-2 border-[#B88A3B] pl-3" />
+        <OrderFacts className="mt-3 border-l-2 border-[#B88A3B] pl-3" />
 
         {/* Below 1024px the header shows the same categories. */}
         <nav aria-label="Product categories" className="mt-6 hidden flex-wrap gap-2 lg:flex">
@@ -203,7 +203,7 @@ export function CollectionView({ minOrder }: { minOrder: number }) {
 
       <Footer />
       {cartCount > 0 && <BottomBarSpacer />}
-      <BagBar minOrder={minOrder} />
+      <BagBar />
     </div>
   )
 }

@@ -11,13 +11,12 @@ import type { Db } from 'mongodb'
 import { recordActivity } from './activity-log'
 import { isProductVisible, parseProductPrice } from './catalog-data'
 import { disabledCategories, invalidateCatalog, seedCatalogIfEmpty, type ProductDoc as CatalogDoc } from './catalog-server'
-import { SHIPPING_EXPRESS, SHIPPING_STANDARD } from './constants'
+import { checkoutTotal, deliveryFee, isIndianState } from './delivery'
 import { evaluateCoupon, normalizeCouponCode, type CouponRecord } from './coupons'
 import { sendOrderConfirmation, sendOwnerNewOrderAlert, sendShippingNotification, type MailOrderView } from './mailer'
 import { getDb } from './mongodb'
 import type { OrderStatus } from './order-status'
 import type { PaymentEvent, PaymentProvider } from './payments/types'
-import { getSettings } from './settings'
 import { getShippingProvider, type ShipmentRecord } from './shipping'
 
 /** How long unpaid orders keep their stock. */
@@ -142,8 +141,10 @@ export interface PricedOrder {
 /** Price a cart from the catalog. Client prices are never consulted. */
 export async function priceOrder(
   db: Db,
-  input: { items: Array<{ id: number; quantity: number }>; couponCode?: unknown; method: 'standard' | 'express' },
+  input: { items: Array<{ id: number; quantity: number }>; couponCode?: unknown; state: string },
 ): Promise<PricedOrder> {
+  if (!isIndianState(input.state)) throw new OrderError(400, 'INVALID', 'Choose a valid Indian delivery state.')
+  if (input.items.length === 0) throw new OrderError(400, 'INVALID', 'Your cart is empty.')
   const quantities = new Map<number, number>()
   for (const { id, quantity } of input.items) quantities.set(id, (quantities.get(id) ?? 0) + quantity)
 
@@ -182,11 +183,6 @@ export async function priceOrder(
     items.push({ id, name: product.name, price, quantity })
   }
 
-  const { minOrderValue } = await getSettings()
-  if (subtotal < minOrderValue) {
-    throw new OrderError(400, 'BELOW_MINIMUM', `Minimum order value is ₹${minOrderValue}.`)
-  }
-
   let discountAmount = 0
   let couponCode: string | undefined
   const code = normalizeCouponCode(input.couponCode)
@@ -197,14 +193,15 @@ export async function priceOrder(
     couponCode = result.coupon.code
   }
 
-  const shippingFee = input.method === 'express' ? SHIPPING_EXPRESS : SHIPPING_STANDARD
+  const shippingFee = deliveryFee(input.state, subtotal, discountAmount)
+  if (shippingFee === null) throw new OrderError(400, 'INVALID', 'Choose a valid Indian delivery state.')
   return {
     items,
     subtotal,
     discountAmount,
     couponCode,
     shippingFee,
-    total: Math.max(0, subtotal - discountAmount) + shippingFee,
+    total: checkoutTotal(subtotal, discountAmount, shippingFee),
   }
 }
 

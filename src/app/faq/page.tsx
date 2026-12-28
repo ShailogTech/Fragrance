@@ -8,7 +8,7 @@ import { ClientStateProvider } from '@/lib/client-state'
 import { buildFaq } from '@/lib/faq'
 import { getPaymentProvider } from '@/lib/payments'
 import { breadcrumbLd } from '@/lib/seo'
-import { loadCatalogForPage, loadMinOrderValue } from '@/lib/storefront'
+import { loadCatalogForPage } from '@/lib/storefront'
 
 const description =
   'Minimum order, payment, delivery cost and order tracking at Shri Fragrance, and how agarbathi, sambrani, loban and dhoop differ.'
@@ -20,8 +20,8 @@ export const metadata: Metadata = {
 }
 
 export default async function FaqPage() {
-  const [catalog, minOrder, requestHeaders] = await Promise.all([loadCatalogForPage(), loadMinOrderValue(), headers()])
-  const groups = buildFaq({ minOrder, ordersOpen: getPaymentProvider({ headers: requestHeaders }) !== null })
+  const [catalog, requestHeaders] = await Promise.all([loadCatalogForPage(), headers()])
+  const groups = buildFaq({ ordersOpen: getPaymentProvider({ headers: requestHeaders }) !== null })
 
   return (
     <ClientStateProvider initialCatalog={catalog}>

@@ -4,7 +4,6 @@ import { getPublicCatalog } from '@/lib/catalog-server'
 import { buildFaq } from '@/lib/faq'
 import { getPaymentProvider } from '@/lib/payments'
 import { absoluteUrl } from '@/lib/seo'
-import { loadMinOrderValue } from '@/lib/storefront'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +15,7 @@ export async function GET(req: Request) {
   } catch {
     return new Response('The catalog is unavailable. Please try again later.\n', { status: 503 })
   }
-  const faq = buildFaq({ minOrder: await loadMinOrderValue(), ordersOpen: getPaymentProvider(req) !== null })
+  const faq = buildFaq({ ordersOpen: getPaymentProvider(req) !== null })
   const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
   const body = [

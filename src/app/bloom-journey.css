@@ -1,0 +1,74 @@
+.scent-journey{height:285vh;position:relative;isolation:isolate;background:#551a20}
+.scent-stage{position:sticky;top:var(--shri-nav-h,134px);height:calc(100vh - var(--shri-nav-h,134px));min-height:360px;overflow:hidden;isolation:isolate;color:#fff6e5;background:#551a20}
+.scent-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 79% 48%,#9d5b44 0%,#551a20 64%);z-index:-3}
+.scent-bg.two{background:radial-gradient(ellipse at 20% 45%,#75856c 0%,#344f3d 68%);opacity:0}
+.scent-bg.three{background:radial-gradient(ellipse at 78% 55%,#ad6736 0%,#6b291f 70%);opacity:0}
+.scent-stage:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 9px,#f5e8d00b 10px);pointer-events:none;z-index:-2}
+.scent-number{position:absolute;left:6.6vw;top:5%;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#f3cf8f}
+.scent-instruction{position:absolute;right:6.6vw;top:5%;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#f3cf8f}
+.scent-copy{position:absolute;width:37%;top:25%;left:6.6vw;opacity:0;transform:translateY(15px);pointer-events:none;z-index:3;will-change:transform,opacity}
+.scent-copy.s2{left:auto;right:6.6vw;text-align:right}
+.scent-copy h2{font-size:clamp(46px,5.8vw,100px);line-height:.99;letter-spacing:-.06em;margin-top:16px}
+.scent-copy h2 em{color:#f3c56c;font-style:italic}
+.scent-copy p{font-size:clamp(14px,1.1vw,18px);max-width:400px;margin-top:20px;color:#f7e6ca}
+.scent-copy.s2 p{margin-left:auto}
+.scent-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
+.scent-track path{fill:none;stroke-linecap:round}
+.scent-guide{stroke:#f4d091;stroke-opacity:.18;stroke-width:.22;stroke-dasharray:.5 1.4}
+.scent-ribbon{stroke:#f6d485;stroke-width:1.2;opacity:.25;filter:blur(.7px)}
+.scent-thread{stroke:#ffedb6;stroke-width:.25;opacity:.84}
+.scent-thread2{stroke:#fff5d8;stroke-width:.12;opacity:.7}
+.scent-float{position:absolute;left:0;top:0;width:min(8.8vw,calc((100vh - var(--shri-nav-h,134px)) * .125),126px);aspect-ratio:304/1459;pointer-events:none;z-index:4;will-change:transform;filter:drop-shadow(11px 25px 12px #190e0990)}
+.pack-shape{position:absolute;inset:0;overflow:hidden;clip-path:polygon(0 0.3%,92% 0%,100% .8%,100% 97.7%,92% 100%,0 99.3%)}
+.pack-shape img{position:absolute;left:-212.83%;top:-4.94%;width:526.32%;height:auto;max-width:none}
+.scent-halo{position:absolute;left:0;top:0;width:clamp(230px,32vw,540px);aspect-ratio:1;border-radius:50%;z-index:0;pointer-events:none;transform:translate(-50%,-50%);background:radial-gradient(circle,#f3b63233 0%,#f5e8d00d 57%,transparent 70%);border:1px solid #f3d39824;will-change:transform}
+.scent-halo:after{content:"";position:absolute;inset:14%;border-radius:50%;border:1px dashed #f3d39835}
+.petal{position:absolute;left:0;top:0;width:24px;height:45px;border-radius:90% 12% 82% 18%;background:linear-gradient(150deg,#fff9e4,#dfb76c);box-shadow:2px 3px 7px #39171360;pointer-events:none;z-index:2;opacity:.9;will-change:transform}
+.scent-caption{position:absolute;bottom:5%;left:6.6vw;right:6.6vw;display:flex;justify-content:space-between;align-items:center;gap:24px;color:#f2d7ab;text-transform:uppercase;font-size:10px;letter-spacing:.16em;z-index:5}
+.scent-steps{display:flex;align-items:center;gap:8px;width:min(300px,40vw)}.scent-steps i{height:2px;flex:1;background:#f3e1b94d}.scent-steps i.active{background:#f3b632}
+.scent-scroll{border:1px solid #f3cf8f;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:20px}
+.scent-journey{height:350vh}
+.scent-float{width:min(32vw,calc((100vh - var(--shri-nav-h,134px))*.54),420px);aspect-ratio:1;filter:none;z-index:4;overflow:visible}
+.scent-float .pack-shape{width:24%;height:84%;left:38%;top:8%;filter:drop-shadow(10px 18px 15px #190e0970);will-change:transform,opacity}
+.scent-float .flower-art,.scent-float .stick-art{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform,opacity}
+.scent-float .flower-art{filter:drop-shadow(0 14px 18px #20120b60)}
+.scent-float .stick-art{filter:drop-shadow(4px 10px 9px #1a110b70)}
+.scent-smoke{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:hidden;mix-blend-mode:screen}
+.scent-smoke path{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;will-change:stroke-dashoffset,opacity}
+.scent-smoke .veil{stroke:#f2dfc8;stroke-width:15;opacity:.18;filter:blur(7px)}
+.scent-smoke .wisp{stroke:#fff1d4;stroke-width:1.35;opacity:.7}
+.scent-smoke .wisp-alt{stroke:#e0d2a9;stroke-width:.75;opacity:.52}
+.scent-copy.s4{left:6.6vw;right:auto;text-align:left}.scent-copy.s3{left:auto;right:6.6vw;text-align:right}.scent-copy.s3 p{margin-left:auto}
+.scent-bg.four{background:radial-gradient(ellipse at 67% 45%,#aa8056 0%,#6b4737 38%,#402622 76%);opacity:0}
+.bloom-fragrance-trail{position:absolute;left:0;width:100%;pointer-events:none;z-index:21;overflow:hidden;display:none;mix-blend-mode:multiply}
+.bloom-fragrance-trail path{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.bloom-fragrance-trail .ribbon{stroke:#c5a568;stroke-width:3;opacity:.12}
+.bloom-fragrance-trail .fine{stroke:#9e7650;stroke-width:.28;opacity:.52}
+.bloom-fragrance-trail .fine2{stroke:#d6a74d;stroke-width:.45;opacity:.38}
+.scent-summary{display:none}
+
+.scent-journey{height:325svh}
+.scent-stage{top:var(--shri-nav-h);height:calc(100svh - var(--shri-nav-h));min-height:310px}
+.scent-copy h2{font-family:var(--font-playfair),Georgia,serif;font-weight:400;color:#fff6e5}
+.scent-copy.s1{opacity:1;transform:none}
+.scent-stage .scent-float{transform:translate3d(76vw,40vh,0) translate(-50%,-50%)}
+.scent-float .flower-art{opacity:1}.scent-float .pack-shape,.scent-float .stick-art{opacity:0}
+.scent-summary{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;display:block}
+@media(max-width:768px) {
+ .scent-journey{height:290svh}.scent-copy,.scent-copy.s2,.scent-copy.s3,.scent-copy.s4{left:6vw;right:6vw;width:auto;top:12%;text-align:center}
+ .scent-copy h2{font-size:clamp(30px,9vw,63px);margin-top:7px}.scent-copy p{font-size:13px;max-width:95%;margin:9px auto 0;line-height:1.45}
+ .scent-copy .bloom-eyebrow{justify-content:center;font-size:10px}.scent-float{width:min(64vw,calc((100svh - var(--shri-nav-h))*.40),288px)}
+ .scent-instruction{display:none}.scent-number{font-size:9px}.scent-halo{width:66vw}
+ .scent-caption{bottom:3%;gap:12px;font-size:9px}.scent-scroll{width:30px;height:30px}.petal{width:13px;height:25px}
+ .scent-smoke .veil{stroke-width:7}.scent-smoke .wisp{stroke-width:.9}.scent-smoke .wisp-alt{stroke-width:.6}
+ .bloom-fragrance-trail .ribbon{stroke-width:1.4}.bloom-fragrance-trail .fine{stroke-width:.2}.bloom-fragrance-trail .fine2{stroke-width:.25}
+}
+@media(max-height:440px) and (orientation:landscape){.scent-journey{height:auto}.scent-stage{display:none}.scent-summary{position:relative;display:grid;width:auto;height:auto;margin:0;padding:24px 6vw;clip-path:none;white-space:normal;grid-template-columns:repeat(2,1fr);gap:16px;color:var(--wine);background:var(--ivory)}.scent-summary li{padding:16px;border:1px solid var(--line);border-radius:6px}}
+@media(prefers-reduced-motion:reduce){
+ .scent-journey{height:auto}.scent-stage,.bloom-fragrance-trail{display:none!important}
+ .scent-summary{position:relative;display:grid;width:auto;height:auto;margin:0;padding:24px 6vw;clip-path:none;white-space:normal;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;background:#f5e8d0;color:#551a20}
+ .scent-summary li{border:1px solid #551a2030;border-radius:8px;padding:12px}
+ .scent-summary b{color:#8e452c;display:block;font-size:11px;letter-spacing:.08em;margin-bottom:5px}
+ .scent-summary h3{font-family:var(--font-playfair),Georgia,serif;font-size:24px;line-height:1.1;margin:8px 0}
+ .scent-summary p{font-size:13px;line-height:1.5}
+}

@@ -2,7 +2,7 @@
 // Answers state only what the store itself does or shows. Delivery times and a
 // returns policy are left out until the owner confirms them.
 
-import { SHIPPING_EXPRESS, SHIPPING_STANDARD } from './constants'
+import { DELIVERY_NOTE } from './delivery'
 
 export interface FaqItem {
   id: string
@@ -16,14 +16,13 @@ export interface FaqGroup {
 }
 
 export interface StoreTerms {
-  minOrder: number
   /** False while no payment gateway is connected. */
   ordersOpen: boolean
 }
 
 const CONTACT = 'WhatsApp or call +91 90803 21831, or write to info@shrifragrance.com'
 
-export function buildFaq({ minOrder, ordersOpen }: StoreTerms): FaqGroup[] {
+export function buildFaq({ ordersOpen }: StoreTerms): FaqGroup[] {
   return [
     {
       title: 'Ordering and payment',
@@ -31,7 +30,7 @@ export function buildFaq({ minOrder, ordersOpen }: StoreTerms): FaqGroup[] {
         {
           id: 'minimum-order',
           question: 'Is there a minimum order?',
-          answer: `Yes. The products in your bag must add up to at least ₹${minOrder}, before delivery. You can mix any products to reach it.`,
+          answer: 'No. You can order any available quantity, even a single pack. Delivery charges are shown at checkout.',
           link: { href: '/collection', label: 'See all products and prices' },
         },
         {
@@ -61,7 +60,7 @@ export function buildFaq({ minOrder, ordersOpen }: StoreTerms): FaqGroup[] {
         {
           id: 'delivery-cost',
           question: 'How much does delivery cost?',
-          answer: `Standard delivery is ₹${SHIPPING_STANDARD} per order and express delivery is ₹${SHIPPING_EXPRESS} per order, whatever the size of the order. You choose one at checkout and see the full total before paying.`,
+          answer: `${DELIVERY_NOTE} Delivery is calculated from the merchandise subtotal, excluding shipping, after valid coupons. Exactly ₹500 is not eligible for free delivery.`,
         },
         {
           id: 'track',

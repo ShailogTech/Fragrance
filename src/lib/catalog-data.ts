@@ -662,12 +662,19 @@ const SEED_BY_ID = new Map<number, AdminProduct>(
   adminProductsSeed.map((p) => [p.id, p]),
 )
 
+function exactSeed(p: Partial<AdminProduct>): AdminProduct | undefined {
+  if (typeof p.id !== 'number' || !p.name) return undefined
+  const seed = SEED_BY_ID.get(p.id)
+  return seed?.name.trim().toLowerCase() === p.name.trim().toLowerCase() ? seed : undefined
+}
+
 export function resolveProductImage(p: Partial<AdminProduct>, _index = 0): string {
   if (p.image && p.image.trim().length > 0 && !/^\/images\/product\d+\.png$/i.test(p.image.trim())) {
     return p.image
   }
-  if (typeof p.id === 'number' && SEED_BY_ID.has(p.id)) {
-    return SEED_BY_ID.get(p.id)!.image || BRAND_LOGO_URL
+  const seed = exactSeed(p)
+  if (seed) {
+    return seed.image || BRAND_LOGO_URL
   }
   // Never borrow another product's photo just because this record has no image.
   // A neutral brand placeholder keeps the image/name pairing truthful until the
@@ -677,7 +684,7 @@ export function resolveProductImage(p: Partial<AdminProduct>, _index = 0): strin
 
 export function resolveProductImages(p: Partial<AdminProduct>, index = 0): string[] {
   const primary = resolveProductImage(p, index)
-  const seedImages = typeof p.id === 'number' ? SEED_BY_ID.get(p.id)?.images : undefined
+  const seedImages = exactSeed(p)?.images
   const rawList = Array.isArray(p.images) && p.images.length > 0 ? p.images : seedImages ?? []
   const unique = new Set<string>([primary])
   for (const url of rawList) {
@@ -711,7 +718,7 @@ export interface ProductDetailsView {
 }
 
 export function resolveProductDetails(p: AdminProduct, index = 0): ProductDetailsView {
-  const seed = SEED_BY_ID.get(p.id)
+  const seed = exactSeed(p)
   const parentCategory = resolveParentCategory(p)
   const subcategory = resolveSubcategory(p)
   const price = parseProductPrice(p.price)
@@ -891,7 +898,7 @@ export function resolveSubcategory(p: AdminProduct): string {
   if (cat && !ignored.has(cat)) {
     return cat
   }
-  const seedMatch = adminProductsSeed.find((s) => s.id === p.id)
+  const seedMatch = exactSeed(p)
   if (seedMatch?.subcategory) return seedMatch.subcategory
   const parent = resolveParentCategory(p)
   if (parent === 'Combos') return 'Festival Combos'

@@ -46,7 +46,7 @@ import {
 } from '@/lib/catalog'
 import { LOW_STOCK_THRESHOLD, effectiveStatus, validateProduct } from '@/lib/catalog-validation'
 import { ORDER_STATUSES, countsAsRevenue } from '@/lib/order-status'
-import { MIN_ORDER_VALUE } from '@/lib/constants'
+import { DELIVERY_NOTE } from '@/lib/delivery'
 import {
   Bar,
   BarChart,
@@ -635,7 +635,6 @@ export default function AdminDashboard() {
   const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null)
 
   // Settings states (persisted cleanly via /api/admin/settings & /api/auth/change-password)
-  const [minOrderValue, setMinOrderValue] = useState<string>(String(MIN_ORDER_VALUE))
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(LOW_STOCK_THRESHOLD)
   // Apply this admin's own low-stock limit instead of the server default.
   const products = useMemo(
@@ -828,18 +827,6 @@ export default function AdminDashboard() {
       /* ignore */
     }
 
-    void (async () => {
-      try {
-        const res = await fetch('/api/admin/settings', { headers: await authHeaders() })
-        const data = await res.json()
-        if (!active || !res.ok || !data.ok) return
-        if (typeof data.settings?.minOrderValue === 'number') {
-          setMinOrderValue(String(data.settings.minOrderValue))
-        }
-      } catch {
-        /* ignore */
-      }
-    })()
     return () => {
       active = false
     }
@@ -1064,19 +1051,13 @@ export default function AdminDashboard() {
 
   // ====== SETTINGS HANDLERS ======
   const saveStoreConfig = useCallback(async () => {
-    const parsedMin = minOrderValue.trim() === '' ? Number.NaN : Number(minOrderValue)
-    if (!Number.isInteger(parsedMin) || parsedMin < 0) {
-      setStoreConfigMsg({ ok: false, text: 'Enter the minimum order value in whole rupees (0 or more).' })
-      toast({ title: 'Invalid minimum order amount', variant: 'destructive' })
-      return
-    }
     setSavingStoreConfig(true)
     setStoreConfigMsg(null)
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: await authHeaders(),
-        body: JSON.stringify({ minOrderValue: parsedMin }),
+        body: JSON.stringify({ minOrderValue: 0 }),
       })
       const data = (await res.json()) as { ok?: boolean; error?: string }
       if (!res.ok || !data.ok) throw new Error(data.error || 'Could not update settings.')
@@ -1086,14 +1067,14 @@ export default function AdminDashboard() {
         /* ignore */
       }
       setStoreConfigMsg({ ok: true, text: 'Store settings saved.' })
-      toast({ title: 'Store settings saved', description: 'Checkout minimum order value and preferences updated.' })
+      toast({ title: 'Store settings saved', description: 'Delivery policy and stock preferences saved.' })
     } catch (e) {
       setStoreConfigMsg({ ok: false, text: (e as Error).message })
       toast({ title: 'Save failed', description: (e as Error).message, variant: 'destructive' })
     } finally {
       setSavingStoreConfig(false)
     }
-  }, [lowStockThreshold, minOrderValue, toast])
+  }, [lowStockThreshold, toast])
 
   const updateAdminPassword = useCallback(async () => {
     const { currentPassword, newPassword, confirmPassword } = pwd
@@ -2955,17 +2936,9 @@ export default function AdminDashboard() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="admin-minimum-order-value" className="text-xs font-medium text-[#7A5C38] mb-1 block">
-                Minimum Order Value (₹)
-              </label>
-              <Input
-                id="admin-minimum-order-value"
-                type="number"
-                value={minOrderValue}
-                onChange={(e) => setMinOrderValue(e.target.value)}
-                className="h-9 text-sm border-[#E6DAC4]"
-              />
+            <div className="rounded-lg border border-[#E6DAC4] bg-[#FAF6EE] p-3 text-sm">
+              <strong>No minimum cart order value</strong>
+              <p className="mt-1">{DELIVERY_NOTE}</p>
             </div>
             <div>
               <label htmlFor="admin-low-stock-alert-below-units" className="text-xs font-medium text-[#7A5C38] mb-1 block">

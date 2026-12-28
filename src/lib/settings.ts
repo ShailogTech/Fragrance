@@ -45,7 +45,7 @@ const DEFAULTS: StoreSettings = {
 export async function getSettings(): Promise<StoreSettings> {
   const db = await getDb()
   const doc = await db.collection<StoreSettings>('settings').findOne({ _id: 'store' })
-  return doc ? { ...DEFAULTS, ...doc } : DEFAULTS
+  return doc ? { ...DEFAULTS, ...doc, minOrderValue: 0 } : DEFAULTS
 }
 
 export async function saveSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
@@ -61,7 +61,7 @@ export async function saveSettings(patch: Partial<StoreSettings>): Promise<Store
 /** Settings safe to send to the admin UI (secrets stripped). */
 export function publicSettings(s: StoreSettings) {
   return {
-    minOrderValue: s.minOrderValue,
+    minOrderValue: 0,
     shiprocket: s.shiprocket
       ? {
           email: s.shiprocket.email,

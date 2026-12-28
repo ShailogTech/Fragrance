@@ -22,7 +22,12 @@ const rupee = localFont({
   declarations: [{ prop: "unicode-range", value: "U+20B9" }],
 });
 
-// Only the hero headlines use it.
+const dmSans = localFont({
+  src: [{ path: './fonts/dm-sans-regular.ttf', weight: '400' }, { path: './fonts/dm-sans-bold.ttf', weight: '700' }],
+  variable: '--font-dm-sans', display: 'swap', preload: false,
+});
+
+// Display type used throughout the storefront.
 const playfairDisplay = localFont({
   src: [
     { path: "./fonts/playfair-latin.woff2", style: "normal", weight: "400 900" },
@@ -76,7 +81,7 @@ export default function RootLayout({
   return (
     <html lang="en-IN" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${rupee.variable} ${playfairDisplay.variable} antialiased bg-background text-foreground`}
+        className={`${inter.variable} ${rupee.variable} ${playfairDisplay.variable} ${dmSans.variable} antialiased bg-background text-foreground`}
       >
         <AnalyticsTracker />
         {children}

@@ -1,7 +1,7 @@
 'use client'
 
 import type { InputHTMLAttributes } from 'react'
-import { SHIPPING_EXPRESS, SHIPPING_STANDARD } from '@/lib/constants'
+import { DELIVERY_NOTE, INDIAN_STATES, isIndianState } from '@/lib/delivery'
 
 export interface SavedAddress {
   id: number
@@ -23,14 +23,6 @@ export const EMPTY_FORM = {
 export type CheckoutForm = typeof EMPTY_FORM
 export type FormErrors = Partial<Record<keyof CheckoutForm, string>>
 
-const STATES = [
-  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
-  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
-  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
-  'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
-  'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
-]
-
 /** Same rules as POST /api/orders, in the order the fields appear. */
 export function validateForm(f: CheckoutForm): FormErrors {
   const errors: FormErrors = {}
@@ -41,7 +33,7 @@ export function validateForm(f: CheckoutForm): FormErrors {
   if (!f.address.trim()) errors.address = 'Enter the house number, street and area.'
   if (!/^[1-9]\d{5}$/.test(f.pincode.trim())) errors.pincode = 'Enter a 6-digit PIN code.'
   if (!f.city.trim()) errors.city = 'Enter the city or town.'
-  if (!STATES.includes(f.state)) errors.state = 'Choose a state.'
+  if (!isIndianState(f.state)) errors.state = 'Choose a state.'
   return errors
 }
 
@@ -118,35 +110,24 @@ export function AddressForm({ form, errors, addresses, onUse, onChange }: Props)
             id="checkout-state"
             name="state"
             autoComplete="address-level1"
-            value={STATES.includes(form.state) ? form.state : ''}
+            value={isIndianState(form.state) ? form.state : ''}
             onChange={(e) => onChange({ state: e.target.value })}
             aria-invalid={Boolean(errors.state)}
             aria-describedby={errors.state ? 'checkout-state-error' : undefined}
             className={`${CONTROL} ${border(errors.state)}`}
           >
             <option value="">Choose a state</option>
-            {STATES.map((s) => <option key={s}>{s}</option>)}
+            {INDIAN_STATES.map((s) => <option key={s}>{s}</option>)}
           </select>
           {errors.state && <p id="checkout-state-error" className="mt-1 text-sm text-red-700">{errors.state}</p>}
         </div>
         {field('notes', 'Delivery note (optional)', { autoComplete: 'off', maxLength: 300 })}
       </div>
 
-      <fieldset className="mt-5">
-        <legend className="mb-2 text-sm font-semibold text-[#2D1410]">Delivery speed</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {([
-            ['standard', 'Standard', '3–5 business days', SHIPPING_STANDARD],
-            ['express', 'Express', '1–2 business days', SHIPPING_EXPRESS],
-          ] as const).map(([method, name, time, fee]) => (
-            <label key={method} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${form.method === method ? 'border-[#5E121B] bg-[#FAF6EE]' : 'border-[#D9C7A8]'}`}>
-              <input type="radio" name="method" checked={form.method === method} onChange={() => onChange({ method })} className="h-5 w-5 accent-[#5E121B]" />
-              <span className="flex-1"><strong className="block text-[#2D1410]">{name}</strong><span className="text-[#6B4A32]">Usually {time}</span></span>
-              <span className="font-semibold text-[#2D1410]">₹{fee}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <p className="mt-5 rounded-xl border border-[#D9C7A8] bg-[#FAF6EE] p-3 text-sm leading-relaxed text-[#4A2A1E]">
+        <strong>Standard delivery</strong><br />{DELIVERY_NOTE}
+      </p>
+
     </>
   )
 }

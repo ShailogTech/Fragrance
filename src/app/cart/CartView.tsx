@@ -11,37 +11,38 @@ import { isProductBestSeller, isProductVisible, resolveProductDetails } from '@/
 import { useClientState } from '@/lib/client-state'
 import { useToast } from '@/hooks/use-toast'
 import { addToWishlist } from '@/lib/wishlist'
-import { SHIPPING_EXPRESS, SHIPPING_STANDARD } from '@/lib/constants'
+import { amountToFreeDelivery, DELIVERY_NOTE, qualifiesForFreeDelivery } from '@/lib/delivery'
+import { BagProgress } from '@/app/collection/_components/BagProgress'
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
 const PRIMARY =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#5E121B] px-6 text-sm font-bold text-[#FAF6EE] transition-colors hover:bg-[#450B12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B88A3B]'
 
-export function CartView({ minOrderValue }: { minOrderValue: number }) {
+export function CartView() {
   const { cart, catalogProducts, catalogReady, isHydrated, session, wishlist, ...actions } = useClientState()
   const { toast } = useToast()
 
   const lines = useMemo(() => priceCart(cart, catalogProducts, catalogReady), [cart, catalogProducts, catalogReady])
   const subtotal = cartSubtotal(lines)
   const count = lines.reduce((n, l) => n + l.quantity, 0)
-  const missing = Math.max(0, minOrderValue - subtotal)
+  const missing = amountToFreeDelivery(subtotal)
   const hasProblem = lines.some((l) => l.problem)
 
-  const suggestions = useMemo(() => {
+  const suggestions = (() => {
     const inCart = new Set(cart.map((l) => l.id))
     return catalogProducts
       .filter((p) => isProductVisible(p) && !inCart.has(p.id) && p.stock > 0 && p.status !== 'Out of Stock')
       .map((p, i) => ({ ...resolveProductDetails(p, i), best: isProductBestSeller(p) }))
       .filter((p) => p.price > 0)
-      // While below the minimum, lead with single packs that close the gap.
+      // Suggest useful single packs for the optional free-delivery threshold.
       .sort((a, b) =>
         missing > 0
           ? Number(b.price >= missing) - Number(a.price >= missing) || a.price - b.price
           : Number(b.best) - Number(a.best),
       )
       .slice(0, 4)
-  }, [cart, catalogProducts, missing])
+  })()
 
   const saveForLater = async (line: PricedLine) => {
     const { id, name, price, originalPrice, image } = line
@@ -95,33 +96,13 @@ export function CartView({ minOrderValue }: { minOrderValue: number }) {
                 <h2 className="text-base font-bold text-[#5E121B]">Order summary</h2>
                 <dl className="mt-4 space-y-2 text-sm text-[#4A2A1E]">
                   <Row label="Subtotal" value={rupees(subtotal)} />
-                  <Row label="Standard delivery" value={rupees(SHIPPING_STANDARD)} />
-                  <div className="flex items-baseline justify-between border-t border-[#E6DAC4] pt-3 text-[#5E121B]">
-                    <dt className="font-bold">Total</dt>
-                    <dd className="text-2xl font-bold tabular-nums">{rupees(subtotal + SHIPPING_STANDARD)}</dd>
-                  </div>
+                  <Row label="Delivery" value={qualifiesForFreeDelivery(subtotal) ? 'Free before coupons' : 'Calculated at checkout'} />
                 </dl>
-                <p className="mt-1 text-xs text-[#6B4A32]">
-                  Taxes included. Express delivery ({rupees(SHIPPING_EXPRESS)}) and coupons are at checkout.
-                </p>
-
-                {missing > 0 && (
-                  <div className="mt-4 rounded-lg bg-[#FBF1DC] p-3 text-sm text-[#5E121B]" role="status">
-                    <p>
-                      <strong>{rupees(missing)} more</strong> to reach our {rupees(minOrderValue)} minimum order.
-                    </p>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E6DAC4]" aria-hidden="true">
-                      <div
-                        className="h-full rounded-full bg-[#B88A3B] transition-[width] duration-300"
-                        style={{ width: `${Math.min(100, (subtotal / minOrderValue) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {missing > 0 ? (
-                  <a href="#add-more" className={`${PRIMARY} mt-4 w-full`}>Add {rupees(missing)} more</a>
-                ) : hasProblem ? (
+                <p className="mt-3 text-sm text-[#6B4A32]">{DELIVERY_NOTE} Taxes included; final total at checkout.</p>
+                <div className="mt-4 rounded-lg bg-[#FBF1DC] p-3 text-[#5E121B]" role="status">
+                  <BagProgress subtotal={subtotal} />
+                </div>
+                {hasProblem ? (
                   <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
                     Please fix the highlighted items to continue.
                   </p>
@@ -138,7 +119,7 @@ export function CartView({ minOrderValue }: { minOrderValue: number }) {
         {isHydrated && suggestions.length > 0 && (
           <section id="add-more" className="mt-10 scroll-mt-[calc(var(--shri-nav-h)+16px)]">
             <h2 className="text-lg font-bold text-[#5E121B]">
-              {lines.length > 0 && missing > 0 ? 'Add these to reach the minimum' : 'You may also like'}
+              {lines.length > 0 && missing > 0 ? 'A little more for free delivery' : 'You may also like'}
             </h2>
             <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {suggestions.map((p) => (

@@ -11,7 +11,7 @@ export function Footer() {
   const whatsappUrl = buildWhatsAppClickToChatUrl(buildGreetingCtaWhatsAppMessage())
 
   return (
-    <footer id="contact" className="border-t border-[#D9C7A8]">
+    <footer id="contact" className="shri-brand-footer border-t border-[#D9C7A8]">
       {/* Band 1: Champagne Cream Heritage & Contact Strip */}
       <div className="bg-[#F4EBDC] text-[#5E121B] border-b border-[#D9C7A8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-9">
@@ -22,7 +22,7 @@ export function Footer() {
                 <span>Sacred Heritage Since 2025</span>
               </p>
               <h2 className="text-base sm:text-xl font-bold text-[#3D0D14]">
-                Divine fragrance for every moment
+                Bring home a fragrance.
               </h2>
               <p className="hidden sm:block text-xs sm:text-sm text-[#6B4A35] max-w-2xl leading-relaxed">
                 Explore seasonal festival blends, newly crafted agarbathis, and curated pooja
