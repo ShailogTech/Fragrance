@@ -18,10 +18,9 @@ const MOBILE_PATH = 'M 70 68 C 87 58, 47 54, 36 67 C 17 76, 25 77, 45 68 C 65 58
 export function BloomJourney() {
   const journeyRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const trailRef = useRef<SVGSVGElement>(null)
   useEffect(() => {
-    const journey = journeyRef.current, stage = stageRef.current, beyond = trailRef.current
-    if (!journey || !stage || !beyond) return
+    const journey = journeyRef.current, stage = stageRef.current
+    if (!journey || !stage) return
     const main = journey.closest('main')
     if (!main) return
     const select = <T extends Element>(selector: string) => stage.querySelector<T>(selector)!
@@ -37,14 +36,13 @@ export function BloomJourney() {
     const petals = Array.from(stage.querySelectorAll<HTMLElement>('.petal'))
     const threads = Array.from(stage.querySelectorAll<SVGPathElement>('.scent-ribbon,.scent-thread,.scent-thread2'))
     const smokePaths = Array.from(stage.querySelectorAll<SVGPathElement>('.scent-smoke path'))
-    const trailPaths = Array.from(beyond.querySelectorAll<SVGPathElement>('path'))
     const label = select<HTMLElement>('.scent-label')
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0
     let previousProgress = -1
     const render = () => {
       frame = 0
-      if (motion.matches) { beyond.style.display = 'none'; return }
+      if (motion.matches) return
       const sr = stage.getBoundingClientRect(), jr = journey.getBoundingClientRect()
       const H = stage.clientHeight, W = stage.clientWidth, mobile = W <= 768
       const header = parseFloat(getComputedStyle(stage).top) || 0
@@ -102,16 +100,6 @@ export function BloomJourney() {
           })
         }
       }
-      // Aroma flows beyond the pinned sequence along the remaining homepage.
-      const top=journey.offsetTop+journey.offsetHeight-Math.min(110,H*.12)
-      const remain=Math.max(0,main.scrollHeight-top)
-      if (remain>0) {
-        beyond.style.display='block'; beyond.style.top=top+'px'; beyond.style.height=remain+'px'
-        const global=clamp((window.scrollY+innerHeight*.75-(main.getBoundingClientRect().top+scrollY+top))/Math.max(1,remain*.94))
-        trailPaths.forEach(e=>e.style.strokeDashoffset=String(1-global))
-        beyond.style.opacity=String(smooth((global+.005)/.04))
-        beyond.dataset.progress=global.toFixed(3)
-      } else beyond.style.display='none'
     }
     const schedule = () => { if (!frame) frame=requestAnimationFrame(render) }
     window.addEventListener('scroll',schedule,{passive:true})
@@ -151,7 +139,6 @@ export function BloomJourney() {
           {chapters.map(c=><li key={c.label}><b>{c.label}</b><h3>{c.title} {c.accent}</h3><p>{c.description}</p></li>)}
         </ol>
       </section>
-      <svg className="bloom-fragrance-trail" ref={trailRef} viewBox="0 0 100 1000" preserveAspectRatio="none" aria-hidden="true"><path className="ribbon" pathLength="1" d="M76 0 C95 45 99 82 69 111 S8 176 7 235 S95 334 93 402 S2 480 9 555 S91 650 95 729 S29 832 14 905 S70 980 78 1000"/><path className="fine" pathLength="1" d="M76 0 C95 45 99 82 69 111 S8 176 7 235 S95 334 93 402 S2 480 9 555 S91 650 95 729 S29 832 14 905 S70 980 78 1000"/><path className="fine2" pathLength="1" d="M78 0 C96 50 95 94 73 130 S11 182 10 250 S98 338 91 410 S5 492 12 570 S98 655 92 749 S29 843 18 911 S75 982 81 1000"/></svg>
     </>
   )
 }

@@ -40,11 +40,6 @@
 .scent-smoke .wisp-alt{stroke:#e0d2a9;stroke-width:.75;opacity:.52}
 .scent-copy.s4{left:6.6vw;right:auto;text-align:left}.scent-copy.s3{left:auto;right:6.6vw;text-align:right}.scent-copy.s3 p{margin-left:auto}
 .scent-bg.four{background:radial-gradient(ellipse at 67% 45%,#aa8056 0%,#6b4737 38%,#402622 76%);opacity:0}
-.bloom-fragrance-trail{position:absolute;left:0;width:100%;pointer-events:none;z-index:21;overflow:hidden;display:none;mix-blend-mode:multiply}
-.bloom-fragrance-trail path{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
-.bloom-fragrance-trail .ribbon{stroke:#c5a568;stroke-width:3;opacity:.12}
-.bloom-fragrance-trail .fine{stroke:#9e7650;stroke-width:.28;opacity:.52}
-.bloom-fragrance-trail .fine2{stroke:#d6a74d;stroke-width:.45;opacity:.38}
 .scent-summary{display:none}
 
 .scent-journey{height:325svh}
@@ -61,11 +56,10 @@
  .scent-instruction{display:none}.scent-number{font-size:9px}.scent-halo{width:66vw}
  .scent-caption{bottom:3%;gap:12px;font-size:9px}.scent-scroll{width:30px;height:30px}.petal{width:13px;height:25px}
  .scent-smoke .veil{stroke-width:7}.scent-smoke .wisp{stroke-width:.9}.scent-smoke .wisp-alt{stroke-width:.6}
- .bloom-fragrance-trail .ribbon{stroke-width:1.4}.bloom-fragrance-trail .fine{stroke-width:.2}.bloom-fragrance-trail .fine2{stroke-width:.25}
 }
 @media(max-height:440px) and (orientation:landscape){.scent-journey{height:auto}.scent-stage{display:none}.scent-summary{position:relative;display:grid;width:auto;height:auto;margin:0;padding:24px 6vw;clip-path:none;white-space:normal;grid-template-columns:repeat(2,1fr);gap:16px;color:var(--wine);background:var(--ivory)}.scent-summary li{padding:16px;border:1px solid var(--line);border-radius:6px}}
 @media(prefers-reduced-motion:reduce){
- .scent-journey{height:auto}.scent-stage,.bloom-fragrance-trail{display:none!important}
+ .scent-journey{height:auto}.scent-stage{display:none!important}
  .scent-summary{position:relative;display:grid;width:auto;height:auto;margin:0;padding:24px 6vw;clip-path:none;white-space:normal;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;background:#f5e8d0;color:#551a20}
  .scent-summary li{border:1px solid #551a2030;border-radius:8px;padding:12px}
  .scent-summary b{color:#8e452c;display:block;font-size:11px;letter-spacing:.08em;margin-bottom:5px}
